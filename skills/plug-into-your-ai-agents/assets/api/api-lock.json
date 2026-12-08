@@ -1,7 +1,7 @@
 {
  "api_title": "listeningmind-data-api",
- "spec_version": "v1.0.20",
- "synced_at": "2026-11-13",
+ "spec_version": "v1.0.29",
+ "synced_at": "2026-12-07",
  "endpoints": {
   "/cluster_finder": {
    "method": "POST",
@@ -436,6 +436,30 @@
    },
    "cost_by": null
   },
+  "/keyword_info/status": {
+   "method": "POST",
+   "operation_id": "keyword_info_status",
+   "summary": "ListeningMind 볼륨 데이터 갱신 상태 조회",
+   "description": "검색량 데이터의 볼륨 기준월(구글·네이버 각각 제공되는 최신 월, YYYY-MM)과 그 값을 마지막으로 확인한 시각(UTC)을 반환합니다. 국가 구분 없이 하나의 기준월을 사용합니다. 기준월은 매시 확인되므로 확인 시각이 1시간 넘게 지나 있으면 최근 확인이 실패한 것입니다. 무료(크레딧 차감 없음). DaaS(data) 키 전용.",
+   "params": {
+    "user_query": {
+     "type": "string",
+     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+    },
+    "is_skills": {
+     "type": "boolean",
+     "default": false,
+     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+    },
+    "skill_desc": {
+     "type": "object",
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+    }
+   },
+   "required": [],
+   "cost": null,
+   "cost_by": null
+  },
   "/path_finder": {
    "method": "POST",
    "operation_id": "path_finder",
@@ -587,6 +611,99 @@
    "operation_id": "serp",
    "summary": "SERP 조회",
    "description": "저장된 Google 검색 결과(SERP) 조회. 실시간 크롤이 아니라 수집·저장된 최신 SERP 스냅샷을 반환합니다. 응답의 collected_at 필드로 해당 스냅샷의 수집 시각(UTC)을 확인할 수 있습니다. features 파라미터로 특정 feature 타입 1개(예: ai_overview)만 필터링해 받을 수 있습니다(0개면 전체 반환).",
+   "params": {
+    "keyword": {
+     "type": "string",
+     "minLength": 1,
+     "description": "요청 키워드"
+    },
+    "gl": {
+     "type": "string",
+     "enum": [
+      "kr",
+      "jp",
+      "us"
+     ],
+     "description": "국가 코드"
+    },
+    "num": {
+     "type": "integer",
+     "enum": [
+      10,
+      20
+     ],
+     "default": 20,
+     "description": "SERP에 표출할 결과 수"
+    },
+    "device": {
+     "type": "string",
+     "default": "mobile",
+     "description": "요청 환경"
+    },
+    "features": {
+     "type": "array",
+     "maxItems": 1,
+     "items": {
+      "type": "string",
+      "enum": [
+       "ai_overview",
+       "organic_results",
+       "people_also_search_for",
+       "related_searches",
+       "people_also_ask_for",
+       "video_results",
+       "short_videos",
+       "images",
+       "knowledge_panel",
+       "featured_snippet",
+       "sitelinks",
+       "app_results",
+       "top_stories"
+      ]
+     },
+     "description": "응답에 포함할 SERP feature 타입(최대 1개, 초과 시 422). 지정 시 해당 타입 블록만 반환하고, 0개(미지정·빈 리스트)면 전체 feature를 반환. 단일 문자열도 허용(예: \"ai_overview\"). 허용값: ai_overview, organic_results, people_also_search_for, related_searches, people_also_ask_for, video_results, short_videos, images, knowledge_panel, featured_snippet, sitelinks, app_results, top_stories"
+    },
+    "user_query": {
+     "type": "string",
+     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+    },
+    "is_skills": {
+     "type": "boolean",
+     "default": false,
+     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+    },
+    "skill_desc": {
+     "type": "object",
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+    },
+    "response_format": {
+     "type": "string",
+     "enum": [
+      "json",
+      "download_url"
+     ],
+     "default": "json",
+     "description": "응답 데이터 전달 방식 - `json`: data 필드에 직접 포함(기본) - `download_url`: 데이터를 파일로 GitHub 저장소에 올리고 응답의 download에 다운로드 메타데이터(주소·sha256·크기)만 담는다(LLM/스킬 경유 대용량 조회용)"
+    }
+   },
+   "required": [
+    "keyword",
+    "gl"
+   ],
+   "cost": {
+    "*": {
+     "input": 10,
+     "output": 0,
+     "output_unit": "출력 과금(키워드 1개 기준)"
+    }
+   },
+   "cost_by": null
+  },
+  "/serp/live": {
+   "method": "POST",
+   "operation_id": "serp_live",
+   "summary": "실시간 SERP 수집",
+   "description": "요청 시점에 Google 검색 결과(SERP)를 실시간으로 수집해 반환합니다. 저장된 스냅샷을 읽는 /serp 와 요청·응답 형식은 같고, collected_at 은 이번 요청의 수집 완료 시각(UTC)입니다. 수집에 수십 초~수 분이 걸릴 수 있으므로 클라이언트 타임아웃을 충분히(5분 권장) 두세요. features 파라미터로 특정 feature 타입 1개(예: ai_overview)만 필터링해 받을 수 있습니다(0개면 전체 반환). SERP 결과가 있을 때만 과금하며 수집 실패(500) 시에는 과금하지 않습니다. DaaS(data) 키 전용.",
    "params": {
     "keyword": {
      "type": "string",

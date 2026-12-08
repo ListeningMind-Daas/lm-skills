@@ -1,7 +1,7 @@
 ---
 name: plug-into-your-ai-agents
 description: |
-  ListeningMind DaaS API의 **운영 명세(openapi.json)에 있는 엔드포인트 전부**(현재 10개)를
+  ListeningMind DaaS API의 **운영 명세(openapi.json)에 있는 엔드포인트 전부**(현재 12개)를
   사용자의 AI 에이전트에 **도구 정의(function calling)**로 꽂고,
   호출 전 **예산 가드**와 `cost_detail` 기반 **크레딧 원장**을 붙인 뒤, 모의 응답 **dry-run을 통과**시킨다.
   도구 목록·인자·단가는 손으로 적지 않고 **명세에서 만든다** — `sync`가 운영 명세 변경(새 엔드포인트·
@@ -23,7 +23,7 @@ description: |
   만들지, 분석 결론을 내지 않는다.
 license: MIT
 metadata:
-  version: "0.4.3"
+  version: "0.4.4"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder,cluster_finder,path_finder,serp,trend_finder; flags=monthly,expand; traps=T1,T2,T3,T4,T5,T6,T7 -->
@@ -101,7 +101,9 @@ metadata:
 | `cluster_finder/keyword_list` → `lm_cluster_keyword_list` | 같은 그래프의 키워드 목록만 | **30 + 2 × 반환 키워드** | 명세값 · **실측 대조 전** `[가정]` |
 | `path_finder` → `lm_path_finder` | 세션 인접 경로 | **50 + 40 × 경로 안 고유 키워드** | 명세 = 실측 |
 | `path_finder/keyword_list` → `lm_path_keyword_list` | 경로에 나온 키워드 목록만 | **30 + 2 × 반환 키워드** | 명세값 · **실측 대조 전** `[가정]` |
-| `serp` → `lm_serp` | 저장된 SERP 스냅샷 블록 | **30 × 키워드** (출력 무과금) | 명세 = 실측(계약 §1) |
+| `serp` → `lm_serp` | 저장된 SERP 스냅샷 블록 | **10 × 키워드** (출력 무과금) | 명세(v1.0.29 · 그 전 30) · 계약 §1 v1.5 |
+| `serp/live` → `lm_serp_live` | 지금 수집한 SERP 블록(저장본이 없거나 오래됐을 때만) | **30 × 키워드** (출력 무과금) | 명세값 · **실측 대조 전** `[가정]` |
+| `keyword_info/status` → `lm_keyword_info_status` | 검색량 데이터 갱신 상태 | 명세에 단가 없음 → 추정 0 · 원장에 `[데이터 공백]` | — |
 | `trend_finder/issue_list` → `lm_trend_finder` | 시드 주변 급부상 이슈 | **50 + 2 × 반환 이슈** · 빈 결과는 0 | 명세 + 빈 결과 0은 실측(계약 §1) |
 | `usage/summary` → `lm_usage_summary` | 계정 기간 사용량 집계 | 명세에 단가 없음 → 추정 0 · 원장에 `[데이터 공백]` | — |
 
@@ -142,11 +144,11 @@ cluster 500 · path 300 · trend 1,000이라 비워 보내면 추정을 넘는�
 (`halted_after_overrun`).
 
 **번들 시나리오의 예산 실례** (선크림 · kr · 예산 1,500 · cluster·path는 실측 응답 원문, 나머지는 합성):
-스크리닝 5키워드 `1×5=5` → intent `30×1+2×10=50` → `all` 4키워드 `10×4=40` → cluster(limit 10, 추정
+월별 검색량 1키워드 `1×1=1` → 스크리닝 5키워드 `1×5=5` → intent `30×1+2×10=50` → `all` 4키워드 `10×4=40` → cluster(limit 10, 추정
 `150+50×11=700`) 노드 11 `150+50×11=700` → path(limit 3, 추정 `50+40×9=410`) 경로 키워드 7 `50+40×7=330`
 → cluster 키워드 목록(limit 10, 추정 `30+2×11=52`) 11개 `30+2×11=52` → path 키워드 목록(limit 3, 추정
-`30+2×9=48`) 7개 `30+2×7=44` → serp `30×1=30` → trend(limit 20, 추정 `50+2×20=90`) 이슈 7건 `50+2×7=64`
-→ usage 0 = **1,315**. 이어진 cluster(limit 20) 추정 `150+50×21=1,200`은 남은 185를 넘어 차단된다.
+`30+2×9=48`) 7개 `30+2×7=44` → serp `10×1=10` → trend(limit 20, 추정 `50+2×20=90`) 이슈 7건 `50+2×7=64`
+→ usage 0 = **1,296**. 이어진 cluster(limit 20) 추정 `150+50×21=1,200`은 남은 204를 넘어 차단된다.
 
 ## 번들 자산
 
@@ -160,7 +162,7 @@ cluster 500 · path 300 · trend 1,000이라 비워 보내면 추정을 넘는�
 | `scripts/selftest.py` | 공유 스크립트 계약 검증 (공유 사본) | 스킬 수정 후 |
 | `scripts/selftest_tools.py` | `lm_tools.py` 계약 검증 — 문서 예시 명령·명세 추적(자동 추가·단가 변경·삭제)을 그대로 실행 | 스킬 수정 후 |
 | `scripts/series_dedup.py` | 같은 검색의 중복 판정·치환 규칙 (공유 사본 — `lm_tools.py`가 가져다 쓴다) | STEP 3 |
-| `assets/dryrun/scenario.sunscreen-kr.json` | dry-run 시나리오 14단계 (기대 결과 포함 · 도구 10종 전부) | STEP 4 |
+| `assets/dryrun/scenario.sunscreen-kr.json` | dry-run 시나리오 14단계 (기대 결과 포함 · 검토된 도구 중 10종) | STEP 4 |
 | `assets/dryrun/fixtures/*.json` | 도구별 모의 응답 — cluster·path는 실측 응답 원문, keyword_info·intent는 합성(429·마지막 달 급락·결측 월·저기저·절단 · keyword_info는 `echo_keywords`로 요청 키워드 이름을 따른다), serp는 실측 구조에 합성 문장, keyword_list 2종은 같은 요청의 실측 응답에서 옮긴 합성, trend는 spot-trends 합성 픽스처, usage는 명세 모양의 합성 | STEP 4 |
 | `assets/dryrun/real-shapes/*.json` | 실측 응답 모양 4건(cluster 기본·`all` 두 모양 · path · keyword_info 변형 동반 — keyword_info 지표 수치는 가상값) — 응답 파싱 회귀용 | 스킬 수정 후 |
 | `references/agent-wiring.md` | 에이전트 루프에 디스패처 끼우는 법 · 사용자 시나리오 픽스처 쓰는 법 · 명세 갱신 절차 | STEP 0·3·4 |
@@ -169,7 +171,7 @@ cluster 500 · path 300 · trend 1,000이라 비워 보내면 추정을 넘는�
 
 ```
 1. 에이전트 프레임워크 — Claude tool use / OpenAI function calling / 파이썬 함수를 받는 프레임워크
-2. 쓸 도구 — 검토된 10종 전부가 기본이지만 줄이는 것이 좋다. path_finder는 여정이 판단에 필요할 때만,
+2. 쓸 도구 — 검토된 12종 전부가 기본이지만 줄이는 것이 좋다. path_finder는 여정이 판단에 필요할 때만,
    구조가 필요 없으면 keyword_list 도구로. 검토 전(자동 추가) 도구는 사람이 응답을 본 뒤에만 연다
 3. 시장(gl) — 세션당 단일 값으로 확정 (명세상 kr · us · jp). 런타임에 `market`으로 잠근다
    (`Runtime(market="kr")` · `--market kr` — 값을 모르면 `auto`: 처음 보낸 호출의 gl로 잠근다)
@@ -393,7 +395,7 @@ rt = make_runtime_from_env(budget=1500, ledger_path="ledger.jsonl", raw_dir="raw
 
 ```
 tools.claude.json / tools.openai.json
-  검토된 도구 10종(또는 --tools로 고른 것) — name, description(명세 버전·단가 포함),
+  검토된 도구 12종(또는 --tools로 고른 것) — name, description(명세 버전·단가 포함),
   input_schema(Claude) 또는 function.parameters(OpenAI)
 
 ledger.jsonl

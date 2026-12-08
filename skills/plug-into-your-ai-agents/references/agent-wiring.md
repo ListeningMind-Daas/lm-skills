@@ -21,7 +21,7 @@ rt = make_runtime_from_env(budget=1500, ledger_path="ledger.jsonl", raw_dir="raw
 #                tools=TOOLS, sleep=lambda s: None)
 ```
 
-`tools`를 런타임에 주지 않으면 검토된 도구(현재 10종)가 모두 열린다 — 도구 JSON에서 뺀 도구도 에이전트가
+`tools`를 런타임에 주지 않으면 검토된 도구(현재 12종)가 모두 열린다 — 도구 JSON에서 뺀 도구도 에이전트가
 이름을 추측해 부르면 나간다. 명세에서 자동 추가된 «검토 전» 도구는 `tools`에 이름을 넣어야만 열린다. 이미 만든 JSON이 있으면 `tools_from_definitions("tools.claude.json")`로 읽어 넘긴다.
 `variant_rules`는 시장의 철자 변형 치환 사전이다(인라인 dict · JSON 문자열 · 사전 파일 · themes.json의
 `rules.변형치환`) — 없으면 공백 규칙만 쓰고, 한국어 선/썬 같은 변형은 따로 센다.

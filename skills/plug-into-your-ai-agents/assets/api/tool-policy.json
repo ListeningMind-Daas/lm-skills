@@ -103,6 +103,21 @@
    "annotate": "serp",
    "guide": "키워드의 구글 검색결과 화면(SERP) 블록을 돌려준다. 실시간 크롤이 아니라 수집·저장된 최신 스냅샷이다 — 답에는 lm_meta.collected_at(수집 시각)을 적고 «지금 순위»라고 말하지 않는다. features로 블록 유형 1개(예: ai_overview · organic_results · people_also_ask_for)만 받을 수 있다. 블록 수와 무관하게 키워드 1개당 과금된다."
   },
+  "/serp/live": {
+   "name": "lm_serp_live",
+   "estimate": "exact",
+   "count": "none",
+   "annotate": "serp",
+   "guide": "키워드 하나의 구글 검색결과 화면(SERP)을 지금 수집해 돌려준다. 저장본(lm_serp)이 없거나 오래됐을 때만 쓴다 — 단가가 lm_serp보다 높고 수집에 시간이 걸린다. 답에는 lm_meta.collected_at(수집 시각)을 적는다. 블록 수와 무관하게 키워드 1개당 과금된다.",
+   "cost_unverified": true
+  },
+  "/keyword_info/status": {
+   "name": "lm_keyword_info_status",
+   "estimate": "unpriced",
+   "count": "none",
+   "annotate": "generic",
+   "guide": "검색량(볼륨) 데이터의 갱신 상태를 돌려준다(명세 요약 · 응답 필드는 실측 대조 전). 데이터를 조회하지 않는 상태 확인이다 — 기준월(T1)은 이 응답만으로 정하지 않고 lm_keyword_info 응답의 월별 값으로 확인한다."
+  },
   "/trend_finder/issue_list": {
    "name": "lm_trend_finder",
    "estimate": "limit",

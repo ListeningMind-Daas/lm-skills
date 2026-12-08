@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """SERP 조회 대상 게이트 — find-taste-words STEP 4.
 
-serp는 `30 × 키워드`로 과금된다. 유니버스 전량에 걸면 300개 유니버스가 9,000이다. 그래서 `ads_metrics`(1)로
+serp는 `10 × 키워드`로 과금된다(운영 명세 v1.0.29 · 계약 §1 v1.5). 유니버스 전량에 걸면 300개 유니버스가 3,000이다. 그래서 `ads_metrics`(1)로
 검색량을 확보한 유니버스에서 **규칙으로** 상위 G개만 고른다(손으로 고르면 재현되지 않는다).
 
-  대상 단위   = canonical 그룹(같은 검색 중복 `dup_of` 행 · 경계 밖 `exclude` 제외) — 표기변형 둘에 30을 두 번 내지 않는다(계약 T5)
+  대상 단위   = canonical 그룹(같은 검색 중복 `dup_of` 행 · 경계 밖 `exclude` 제외) — 표기변형 둘에 단가를 두 번 내지 않는다(계약 T5)
   대표 검색어 = 그룹 안 volume_total 최댓값 행
   A 줄(규모)  = volume_total ≥ --min-volume 인 그룹을 검색량 순으로 --top 개
   B 줄(감각)  = 감각어·감정어가 이미 든 그룹(사전 매칭 · 카테고리어 가림) 중 A에 없는 것을 검색량 순으로 --top-taste 개
-  상한        = --max-credits 를 주면 G ≤ floor(max_credits ÷ 30) — B 줄 끝부터 자른다
-  크레딧      = 30 × G
+  상한        = --max-credits 를 주면 G ≤ floor(max_credits ÷ 10) — B 줄 끝부터 자른다
+  크레딧      = 10 × G
 
 lexicon의 category_terms가 비어 있지 않으면 그중 하나를 포함하는 그룹만 대상이 된다(카테고리 경계).
 
-    python3 scripts/serp_gate.py --universe keyword_universe.csv --lexicon themes.커피원두.json --keyword 커피원두 --top 10 --top-taste 5 --max-credits 450 -o serp_targets.json
+    python3 scripts/serp_gate.py --universe keyword_universe.csv --lexicon themes.커피원두.json --keyword 커피원두 --top 10 --top-taste 5 --max-credits 150 -o serp_targets.json
 """
 import argparse, csv, json, pathlib, sys
 
@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 from series_dedup import canon as _canon  # noqa: E402
 from taste_words import load_lexicon, scan, utf8_console  # noqa: E402
 
-SERP_UNIT = 30   # 계약 §1 — serp `30 × 키워드`
+SERP_UNIT = 10   # 계약 §1 v1.5 — serp `10 × 키워드` (운영 명세 v1.0.29)
 
 
 def main():

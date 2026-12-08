@@ -29,7 +29,7 @@ import argparse, csv, datetime, json, math, os, pathlib, re, sys, time, urllib.e
 SKILL = "read-search-context"
 CONF_DIR = pathlib.Path(os.environ.get("LM_CONFIG_DIR") or pathlib.Path.home() / ".config" / "listeningmind")
 # 크레딧 결정식의 상수 — references/lm-data-contract.md §1
-PATH_IN, PATH_OUT, KW_ADS, SERP_IN = 50, 40, 1, 30
+PATH_IN, PATH_OUT, KW_ADS, SERP_IN = 50, 40, 1, 10   # serp 10 = 운영 명세 v1.0.29 · 계약 §1 v1.5
 RATIO_OBSERVED = (0.56, 1.40)        # 경로당 고유 검색어 비율의 관측 범위(상한 · 하한이 아니다)
 TOOLS = {"keyword_info": "keyword_info", "path_finder": "path_finder", "serp": "serp",
          "keyword_info_monthly": "keyword_info/monthly_volume"}

@@ -29,7 +29,7 @@ CMDS = {
     "coverage": 'python3 scripts/coverage_curve.py --metrics metrics_ads.json --rules themes.커피원두.json --themes themes.커피원두.json '
                 '--round "S1·시드=seeds.json" --round "R1·확장=intent_r1_커피원두.json@20,intent_r1_커피원두맛.json@50"',
     "gate": 'python3 scripts/serp_gate.py --universe keyword_universe.csv --lexicon themes.커피원두.json --keyword 커피원두 '
-            '--top 10 --top-taste 5 --max-credits 450 -o serp_targets.json',
+            '--top 10 --top-taste 5 --max-credits 150 -o serp_targets.json',
     "ledger": 'python3 scripts/taste_ledger.py --ledger calls_ledger.json --step 확장 --tool intent_finder '
               '--raw intent_r1_커피원두.json --purpose "연관 검색어 확장"',
     "words": 'python3 scripts/taste_words.py --universe keyword_universe.csv --lexicon themes.커피원두.json --keyword 커피원두 '
@@ -166,14 +166,14 @@ def main():
         rc, out = run(CMDS["gate"], t); check(rc == 0, "serp_gate 실패", out)
         gate = json.loads((t / "serp_targets.json").read_text(encoding="utf-8"))
         canons = [x["canonical"] for x in gate["targets"]]
-        check(len(canons) == len(set(canons)), "SERP 대상에 같은 canonical 그룹이 두 번 — 표기변형에 30을 두 번 낸다 (T5)", canons)
-        check(gate["credits"] == 30 * len(gate["targets"]), "SERP 크레딧이 30 × G 가 아니다", gate["credits"])
+        check(len(canons) == len(set(canons)), "SERP 대상에 같은 canonical 그룹이 두 번 — 표기변형에 단가를 두 번 낸다 (T5)", canons)
+        check(gate["credits"] == 10 * len(gate["targets"]), "SERP 크레딧이 10 × G 가 아니다", gate["credits"])
         check(any(x["lane"].startswith("B") for x in gate["targets"]), "B·감각 줄이 비었다", gate["targets"])
-        rc, out = run(CMDS["gate"].replace("--max-credits 450", "--max-credits 300").replace("serp_targets.json", "g300.json"), t)
-        g3 = json.loads((t / "g300.json").read_text(encoding="utf-8"))
-        check(rc == 0 and len(g3["targets"]) == 10 and g3["credits"] == 300 and g3["cut_by_budget"]
+        rc, out = run(CMDS["gate"].replace("--max-credits 150", "--max-credits 100").replace("serp_targets.json", "g100.json"), t)
+        g3 = json.loads((t / "g100.json").read_text(encoding="utf-8"))
+        check(rc == 0 and len(g3["targets"]) == 10 and g3["credits"] == 100 and g3["cut_by_budget"]
               and all(x["lane"].startswith("A") for x in g3["targets"]),
-              "예산 상한(300 → G ≤ 10)을 지키지 않거나 B 줄부터 자르지 않는다", g3)
+              "예산 상한(100 → G ≤ 10)을 지키지 않거나 B 줄부터 자르지 않는다", g3)
 
         # ── 원장 (STEP 1·2·3·5)
         rc, out = run(CMDS["ledger"], t); check(rc == 0 and "C1" in out, "taste_ledger 실패", out)

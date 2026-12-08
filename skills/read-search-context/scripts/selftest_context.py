@@ -83,7 +83,7 @@ def main():
 
         # ── STEP 1 견적 · 실행 기록 · 시드 확인
         rc, out = run("collect.py", "quote", "--limit", "100", "--serp", "18")
-        ok(rc == 0 and "4702" in out and "상한이 아니다" in out and "월별 검색량" in out, "quote: 문서의 계산 예(4,702 · 월별 검색량 포함)와 같고 상한이 아님을 밝힌다", out)
+        ok(rc == 0 and "4342" in out and "상한이 아니다" in out and "월별 검색량" in out, "quote: 문서의 계산 예(4,342 · 월별 검색량 포함)와 같고 상한이 아님을 밝힌다", out)
         rc, out = run("collect.py", "quote", "--limit", "30", "--serp", "18", "--budget", "2000")
         ok(rc == 0 and "최대 33개" in out, "quote --budget: 관측 r 1.40 에서도 상한 안에 드는 경로 수를 낸다", out)
         rc, out = run("collect.py", "init", "--seed", "캠핑의자", "--gl", "xx", "--budget", "100")
@@ -179,7 +179,7 @@ def main():
         ok(FAKE_KEY not in blob and "LM-API-KEY" not in blob, "실행 폴더 어디에도 키 · 요청 헤더가 없다")
 
         # 예산 가드 — 계획이 남은 예산을 넘으면 부르지 않는다 · 남은 예산만큼만 serp
-        rc, out = run("collect.py", "init", "--seed", "캠핑의자", "--budget", "100")
+        rc, out = run("collect.py", "init", "--seed", "캠핑의자", "--budget", "30")
         r2 = pathlib.Path(out.strip().splitlines()[-1])
         rc, out = run("collect.py", "paths", "--run", str(r2))
         ok(r2 != r, "init: 같은 초에 다시 만들어도 앞 실행 폴더를 덮지 않는다", r2)
