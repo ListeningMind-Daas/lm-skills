@@ -3,7 +3,7 @@
   "title": "커피원두 취향 언어 · 문구에 쓸 낱말과 피할 낱말",
   "subtitle": "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다 · 연관 검색어 · 검색결과 화면 문구 · kr",
   "skill": "find-taste-words",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "layout": "consulting",
   "unit": "품목",
   "exhibit_level": "취향 표현(낱말 · 함께 쓰인 묶음)",

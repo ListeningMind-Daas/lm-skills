@@ -3,7 +3,7 @@
   "title": "선크림 시즌 수요 예측 · 다음 6개월",
   "subtitle": "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다 · 검색량 기준 · 데이터 기준월 2026-10",
   "skill": "forecast-season-demand",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "layout": "consulting",
   "unit": "품목",
   "exhibit_level": "세그먼트",

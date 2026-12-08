@@ -470,6 +470,7 @@ def four_steps(tmp, fails):
     BR = str(SKILL / "scripts" / "build_report.py")
     RES, OWN = f"out/rank_summary_{CAT}.json", "아식스"
     base = [RES, "--ledger", "ledger.jsonl", "--own", OWN]
+    ASM = base + ["--spelling", "both"]                # 픽스처는 자사 · 견줄 상대의 순위가 세는 기준에 따라 달라진다 → 조립에 기준 선택이 필요하다
     AN = json.loads((FX / "analysis.json").read_text(encoding="utf-8"))
     check = lambda ok, why, d="": fails.append(("네 단계", why, d)) if not ok else None
 
@@ -498,9 +499,9 @@ def four_steps(tmp, fails):
         an = json.loads(json.dumps(AN))
         mut(an)
         (tmp / f"{tag}.json").write_text(json.dumps(an, ensure_ascii=False, indent=1), encoding="utf-8")
-        return run([BR, "assemble", RES, "--ledger", "ledger.jsonl"] + (["--own", OWN] if own else []) + ["--analysis", f"{tag}.json", "-o", f"{tag}_report.json"] + list(extra), tmp)
+        return run([BR, "assemble", RES, "--ledger", "ledger.jsonl"] + (["--own", OWN, "--spelling", "both"] if own else []) + ["--analysis", f"{tag}.json", "-o", f"{tag}_report.json"] + list(extra), tmp)
 
-    rc, out = run([BR, "assemble"] + base + ["--analysis", "out/analysis.template.json", "-o", "tpl_report.json"], tmp)
+    rc, out = run([BR, "assemble"] + ASM + ["--analysis", "out/analysis.template.json", "-o", "tpl_report.json"], tmp)
     check(rc == 1 and not (tmp / "tpl_report.json").exists(), "작성 틀(analysis.template.json)을 그대로 조립했다", out[-300:])
 
     def m_plain(an): an["support"][0] = "아식스는 전년 열두 달보다 {{B2_ABS}} 늘었다."
@@ -538,12 +539,41 @@ def four_steps(tmp, fails):
     check(rc != 0, "순위에 없는 자사 브랜드를 받고도 진행했다", out[-200:])
     run([BR, "brief"] + base, tmp)
 
+    # 결론에 닿는 표기 문제 — 기준 선택 없이는 조립하지 않는다 · 두 기준 병기 · 확인한 보수 기준
+    check("결론에 닿는 표기 문제" in brief and "--spelling both" in brief, "brief 가 결론에 닿는 표기 문제와 조립 선택지를 알리지 않는다")
+    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "-o", "nospell.json"], tmp)
+    check(rc == 1 and "결정 필요" in out and "--spelling both" in out and not (tmp / "nospell.json").exists(),
+          "자사 · 견줄 상대의 순위가 세는 기준에 따라 달라지는데 기준 선택 없이 조립했다", out[-300:])
+    rc, out = run([BR, "assemble"] + base + ["--spelling", "conservative", "--analysis", "analysis.json", "-o", "noby.json"], tmp)
+    check(rc == 1 and "--spelling-by" in out, "확인한 사람 없이 보수 기준으로 확정했다", out[-200:])
+    rc, out = run([BR, "assemble"] + base + ["--spelling", "conservative", "--spelling-by", "시험 담당", "--analysis", "analysis.json", "-o", "cons.json"], tmp)
+    cs = json.loads((tmp / "cons.json").read_text(encoding="utf-8")) if rc == 0 else {}
+    if cs:
+        sm = next(sc for sc in cs["sections"] if sc["kind"] == "summary")["blocks"]
+        check("세는 기준에 따라 달라지는 결론" not in cs["lede_html"] and any("보수 기준으로 확정했습니다(확인 시험 담당)" in x for x in sm[-2]["items"])
+              and not any(q["q"].startswith("표기를 모두 더해 세면") for q in sm[-1]["questions"]),
+              "보수 기준 확정 — 병기 줄이 남았거나 확인 기록 · 다음 질문 정리가 없다")
+    else:
+        check(False, "확인한 사람을 적은 보수 기준 확정을 조립하지 못한다", out[-300:])
+    def m_nostd(an): an["lede"] = an["lede"].replace("보수 기준으로 ", "")
+    rc, out = assemble_with(m_nostd, "nostd")
+    check(rc == 1 and "세는 기준" in out, "답에 세는 기준이 없는데 조립했다", out[-300:])
+    rc, out = run([BR, "assemble"] + ASM + ["--analysis", "analysis.json", "-o", "both.json"], tmp)
+    bo = json.loads((tmp / "both.json").read_text(encoding="utf-8")) if rc == 0 else {}
+    if bo:
+        qs = next(sc for sc in bo["sections"] if sc["kind"] == "summary")["blocks"][-1]["questions"]
+        check("세는 기준에 따라 달라지는 결론" in bo["lede_html"] and "{{OWN_GAP_HI}}" in bo["lede_html"] and "아디다스" in bo["lede_html"]
+              and "두 기준을 함께" in bo["boundary"] and qs[0]["q"].startswith("표기를 모두 더해 세면"),
+              "두 기준 병기 — 답 카드의 병기 줄 · 경계 문장 · 맨 앞 다음 질문이 없다", bo.get("lede_html", "")[-200:])
+    else:
+        check(False, "두 기준 병기로 조립하지 못한다", out[-300:])
+
     # 검토 — 과제 · 지문 · --require-review
     rev = tmp / "out" / "review.json"
     rev.unlink(missing_ok=True)
-    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "-o", "rr.json", "--require-review"], tmp)
+    rc, out = run([BR, "assemble"] + ASM + ["--analysis", "analysis.json", "-o", "rr.json", "--require-review"], tmp)
     check(rc == 1 and "PASS 기록이 없다" in out, "--require-review 인데 검토 기록 없이 조립했다", out[-200:])
-    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "-o", "draft.json"], tmp)
+    rc, out = run([BR, "assemble"] + ASM + ["--analysis", "analysis.json", "-o", "draft.json"], tmp)
     dr = json.loads((tmp / "draft.json").read_text(encoding="utf-8")) if rc == 0 else {}
     check(rc == 0 and "판정 전 초안" in dr.get("boundary", "") and dr["meta"].get("review") == "none"
           and dr["meta"].get("unit") == "품목" and dr["meta"].get("exhibit_level") == "브랜드" and dr["meta"].get("own") == OWN
@@ -566,7 +596,7 @@ def four_steps(tmp, fails):
     check(rc == 0 and "쓰지 않은 검토자" in task and "OWN_GAP_NOW" in task and "판정: PASS | REVISE" in task and "**자사**" in task and "**검색량 기준**" in task,
           "review-task 가 과제(공통 기준 + 스킬 기준 · 사실 · 해석)를 내지 않는다", out[-200:])
     run([BR, "review", RES, "--analysis", "analysis.json", "--verdict", "PASS", "--by", "시험 검토자", "--date", "2026-11-28"], tmp)
-    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "-o", "ok.json", "--require-review"], tmp)
+    rc, out = run([BR, "assemble"] + ASM + ["--analysis", "analysis.json", "-o", "ok.json", "--require-review"], tmp)
     ok = json.loads((tmp / "ok.json").read_text(encoding="utf-8")) if rc == 0 else {}
     check(rc == 0 and ok["meta"]["review"] == "PASS" and "초안" not in ok["boundary"] and "반영 전" not in ok["boundary"], "PASS 기록이 있는데 초안 표시가 남았다", out[-200:])
     rc, out = assemble_with(lambda an: an["support"].__setitem__(1, "호카는 같은 기간 {{B3_ABS}} 늘고 있습니다."), "edited", extra=["--require-review"])
@@ -581,11 +611,13 @@ def four_steps(tmp, fails):
     sha = __import__("hashlib").sha256((FX / "analysis.json").read_bytes()).hexdigest()[:16]
     last = next((r for r in reversed(log) if r["sha"] == sha), None)
     check(last is not None, "견본 해석(assets/fixtures/analysis.json)이 검토 기록(review.json)의 지문과 다르다 — 해석을 고쳤으면 다시 검토받는다")
-    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "--subtitle-note", NOTE, "--estimate", "244", "-o", "ex.json"]
+    rc, out = run([BR, "assemble"] + ASM + ["--analysis", "analysis.json", "--subtitle-note", NOTE, "--estimate", "244", "-o", "ex.json"]
                   + (["--require-review"] if last and last["verdict"] == "PASS" else []), tmp)
     if rc:
         check(False, "견본 해석을 조립하지 못한다", out[-300:])
         return
+    if os.environ.get("LM_WRITE_EXAMPLE"):                # 견본 다시 만들기 — 빌더 출력을 그대로 견본으로 쓴다
+        shutil.copyfile(tmp / "ex.json", SKILL / "assets" / "report.example.json")
     strip = lambda r: [c.pop("at", None) for c in r["provenance"]["calls"]] and r
     got, ex = strip(json.loads((tmp / "ex.json").read_text(encoding="utf-8"))), strip(json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8")))
     check(got["meta"]["subtitle"].startswith(NOTE + " · "), "--subtitle-note 표시가 부제 앞에 붙지 않는다", got["meta"]["subtitle"])

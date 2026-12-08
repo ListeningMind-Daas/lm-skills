@@ -21,7 +21,7 @@ description: |
   검색결과 화면은 비용 때문에 이 스킬에서 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,path_finder,keyword_info; flags=monthly,expand,share,report; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->

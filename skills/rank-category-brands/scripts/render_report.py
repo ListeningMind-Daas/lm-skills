@@ -809,11 +809,12 @@ def implication_html(b, facts):
 def next_html(b, facts):
     st = "".join(f"<li>{sub_facts(x, facts)}</li>" for x in b.get("steps") or [])
     qs = ""
-    for q in b.get("questions") or []:
+    many = len(b.get("questions") or []) > 1          # 둘 이상이면 번호와 구분선으로 질문을 가른다
+    for n, q in enumerate(b.get("questions") or [], 1):
         br = "".join(f'<li><b>{sub_facts(esc(x.get("if")), facts)}</b> → {sub_facts(esc(x.get("then")), facts)}</li>' for x in q.get("branches") or [])
         meta = " · ".join(v for v in (f"확인 방법 {sub_facts(esc(q['how']), facts)}" if q.get("how") else "",
                                       f"추가 비용 {sub_facts(esc(q['cost']), facts)}" if q.get("cost") else "") if v)
-        qs += f'<div class="nq"><p><b>다음 질문</b> {sub_facts(esc(q.get("q")), facts)}</p><ul>{br}</ul>{f"<p class=note>{meta}</p>" if meta else ""}</div>'
+        qs += f'<div class="nq{" sep" if many else ""}"><p><b>다음 질문{f" {n}" if many else ""}</b> {sub_facts(esc(q.get("q")), facts)}</p><ul>{br}</ul>{f"<p class=note>{meta}</p>" if meta else ""}</div>'
     return f'<div class="next"><h3>다음 단계</h3>{f"<ol>{st}</ol>" if st else ""}{qs}</div>'
 
 
@@ -1032,7 +1033,7 @@ html.dash .note{font-size:12.5px}
 .impl{margin:0;font-size:14.5px;font-weight:600}.impl small{font-weight:400;color:var(--mute)}
 table.recs td{vertical-align:top}table.recs td:first-child{width:40px}.ph{border:1px dashed var(--warn);background:var(--warn-bg);border-radius:4px;padding:0 4px;font-size:12px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}.risks h3,.next h3{margin:0 0 6px}
-.risks ul,.next ol,.next ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--body)}.nq{margin-top:8px}.nq p{margin:0;font-size:13px}
+.risks ul,.next ol,.next ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--body)}.nq{margin-top:8px}.nq.sep{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.nq p{margin:0;font-size:13px}.nq p.note{margin-top:4px}
 h2.bk{font-size:13px;color:var(--mute);margin:8px 0 0}
 @media print{html.dash .dwrap{max-width:none;padding:0}nav.tabs{display:none}details.fold>summary::after{content:none}}
 """

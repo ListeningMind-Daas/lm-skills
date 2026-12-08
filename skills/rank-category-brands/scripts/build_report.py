@@ -233,6 +233,13 @@ def prepare(S, rank, trend, seg, kmap, calls, own=None):
                 F("OWN_GAP_CHG", abs(onow - nnow) - abs(oly - nly), "건", "real", f"{own} 와 {near['name']} 의 차이 변화(최근 − 전년 · 음수면 좁혀짐)", signed=True)
                 direction.pop("OWN_GAP_CHG", None)
 
+    # ── 결론에 닿는 표기 문제 — 자사 · 견줄 상대의 순위나 «가장 가까운 브랜드»가 세는 기준에 따라 달라지는가
+    key_flip = []
+    if O:
+        key_flip = [x for x in ([own] if O["own"]["flip"] else []) + ([O["near"]["name"]] if O["near"] and O["near"]["flip"] else [])
+                    + ([O["near_hi"]["name"]] if O["near_hi"] else [])]
+        key_flip = list(dict.fromkeys(key_flip))
+
     # ── 품목과 다르게 움직이는 브랜드 후보
     cands = []
 
@@ -399,13 +406,13 @@ def prepare(S, rank, trend, seg, kmap, calls, own=None):
                           "how": "부록의 별칭 누락 의심 검색어를 사전에 넣고 같은 응답으로 재계산", "cost": "추가 크레딧 없음 · 저장 응답",
                           "branches": [{"if": "브랜드 쪽으로 옮겨 가면", "then": "브랜드 순위와 할 일 순서를 새 값으로 교체"},
                                        {"if": "그대로면", "then": "판정 보류 해제 후 지금 순위 사용"}]})
-    elif flips:
-        questions.append({"q": f"표기를 모두 더해 세면 순위가 달라지는 브랜드({', '.join(S['rank_flips'])})의 검색어는 같은 검색입니까",
+    if flips and (key_flip or not sus):
+        questions.insert(0 if key_flip else len(questions), {"q": f"표기를 모두 더해 세면 순위가 달라지는 브랜드({', '.join(S['rank_flips'])})의 검색어는 같은 검색입니까",
                           "how": "받침 자료의 비중 표에서 두 기준 값이 다른 브랜드의 검색어를 사전 담당자가 대조", "cost": "추가 크레딧 없음 · 저장 결과",
                           "branches": [{"if": "같은 검색이면", "then": "표기 합산 순위로 교체"}, {"if": "다른 제품 검색이면", "then": "보수 기준 순위 유지"}]})
     return {"S": S, "W": W, "genre": genre, "brands": brands, "B": B, "by_name": by_name, "nb": nb, "facts": facts, "cands": cands, "own": own, "O": O,
             "ex_vol": ex_vol, "ex_yoy": ex_yoy, "table_yoy": table_yoy, "line3": line3, "struct": struct, "table_cand": table_cand, "risks": risks,
-            "questions": questions, "calls": calls, "sus": sus, "hold": hold, "flips": flips, "gated": gated, "direction": direction,
+            "questions": questions, "calls": calls, "key_flip": key_flip, "sus": sus, "hold": hold, "flips": flips, "gated": gated, "direction": direction,
             "c_yoy": c_yoy, "kpi_ids": [f for f in ("C_VOL", "C_ABS", "C_YOY", "NB_SHARE") if f in facts],
             "total_ids": [f for f in ("C_VOL", "C_LY", "C_NOW", "C_ABS", "C_YOY") if f in facts],
             "targets": [s["name"] for s in B] + [UPPER, NONBRAND]}
@@ -466,6 +473,9 @@ def cmd_brief(a):
           f"- 전년 검색량이 작거나 빈 달이 있어 증감률을 내지 않은 브랜드: {', '.join(D['gated']) or '없음'} · 답 · 헤드라인의 주어로 쓰지 않는다",
           f"- 세 해 흐름을 계산하지 못한 브랜드: {', '.join(S.get('chg3y_unavailable') or []) or '없음'}",
           f"- 별칭 누락 의심: {'있음 · 브랜드 없는 검색의 비중은 판정 보류' if D['sus'] else '없음'}",
+          *([f"- **결론에 닿는 표기 문제**: {' · '.join(D['key_flip'])} · 자사나 견줄 상대의 순위가 세는 기준에 따라 달라진다. 답(lede)에 세는 기준(«보수 기준»)을 붙여 쓴다 · "
+             "`assemble`은 `--spelling both`(두 기준을 답에 나란히) 또는 `--spelling conservative --spelling-by <확인한 사람>`(다른 검색임을 확인) 없이는 조립하지 않는다"]
+            if D["key_flip"] else []),
           f"- 할 일의 `target` 으로 쓸 수 있는 이름: {' · '.join(D['targets'])}"]
     (out / "brief.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     (out / "facts.json").write_text(json.dumps(f, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -544,6 +554,9 @@ def check_skill(an, D):
             need(not bad, f"{w}: 별칭 누락 의심으로 판정을 보류한 사실({' · '.join(bad)})을 답 · 헤드라인 · 그래서 · 할 일에 쓰지 않는다")
         need(not any(x.get("target") == NONBRAND for x in an.get("actions") or []), "별칭 누락 의심이 있는 동안 «브랜드 없는 검색»을 할 일의 대상으로 두지 않는다")
     acts = an.get("actions") or []
+    if D["key_flip"]:
+        need(any(x in G.plain(an.get("lede")) for x in ("보수 기준", "표기")),
+             f"lede: 자사 · 견줄 상대({' · '.join(D['key_flip'])})의 순위가 세는 기준에 따라 달라진다 · 답에 세는 기준(«보수 기준»)을 붙여 쓴다")
     if own:
         need(own in G.plain(an.get("lede")) or "자사" in G.plain(an.get("lede")), f"lede: 자사({own})를 받았다 · 답이 자사의 결정에 닿아야 한다(자사 이름 또는 «자사»)")
         need(any(x.get("target") == own for x in acts), f"actions: 자사({own})를 대상으로 한 할 일이 하나 이상 있어야 한다")
@@ -603,6 +616,30 @@ def cmd_assemble(a):
         print("✗ 쓰지 않은 검토자의 PASS 기록이 없다(해석을 고쳤으면 다시 검토받는다) · `review-task` → 검토 → `review`", file=sys.stderr)
         return 1
     S, W, genre, facts, own = D["S"], D["W"], D["genre"], D["facts"], D["own"]
+    O, kf, spell_line, spell_note = D["O"], D["key_flip"], "", ""
+    if kf and not a.spelling:
+        print(f"✗ 결정 필요 · 자사나 견줄 상대({' · '.join(kf)})의 순위가 세는 기준(보수 기준 / 표기 합산)에 따라 달라진다. 하나를 골라 다시 조립한다:\n"
+              "  - `--spelling both` · 어느 기준이 맞는지 확인 전 · 답 카드에 두 기준의 결론을 나란히 적는다\n"
+              "  - `--spelling conservative --spelling-by <확인한 사람>` · 표기가 다른 검색어가 서로 다른 검색임을 사전 담당자가 확인했다 · 보수 기준으로 확정한다\n"
+              "  표기가 같은 검색으로 확인되면 `--spelling both`로 두고 답(lede)을 표기 합산 기준으로 다시 쓴 뒤 검토받는다", file=sys.stderr)
+        return 1
+    if kf and a.spelling == "conservative" and not (a.spelling_by or "").strip():
+        print("✗ `--spelling conservative`는 확인한 사람(`--spelling-by`)을 함께 적는다 · 확인 전이면 `--spelling both`", file=sys.stderr)
+        return 1
+    if kf and a.spelling == "both":
+        o, n_, nh = O["own"], O["near"], O["near_hi"]
+        bits = ([f"자사 {own}의 순위는 {ref_(o['code'] + '_RANK_HI')}(보수 기준 {ref_('OWN_RANK')})"] if o["flip"] else [])
+        if nh:
+            bits.append(f"검색량이 가장 가까운 브랜드는 {n_['name']} 대신 {nh['name']}(차이 {ref_('OWN_GAP_HI')})")
+        elif n_ and n_["flip"]:
+            bits.append(f"견줄 상대 {n_['name']}의 순위는 {ref_(n_['code'] + '_RANK_HI')}(보수 기준 {ref_(n_['code'] + '_RANK')})")
+        spell_line = "<br><b>세는 기준에 따라 달라지는 결론</b> 표기를 모두 더해 세면 " + "입니다. ".join(bits) + "입니다. 어느 기준이 맞는지는 확인 전입니다."
+        spell_note = " 자사와 견줄 상대의 순위는 세는 기준에 따라 달라져 답에 두 기준을 함께 적었습니다."
+    elif kf:
+        by = a.spelling_by.strip()
+        D["risks"] = [x for x in D["risks"] if not x.startswith("표기를 모두 더해 세면 순위가 달라지는")] + [
+            f"표기를 모두 더해 세면 순위가 달라지는 브랜드({', '.join(S['rank_flips'])})는 표기가 다른 검색어가 서로 다른 검색임을 확인해 보수 기준으로 확정했습니다(확인 {by})."]
+        D["questions"] = [q for q in D["questions"] if not q["q"].startswith("표기를 모두 더해 세면")]
     cmap = {k["id"]: k for k in D["cands"]}
     messages = []
     for i, m in enumerate(an["messages"], 1):
@@ -647,7 +684,7 @@ def cmd_assemble(a):
                                   "source": "keyword_info 응답(1차 선별 · 월별 조회)", "limits": "의심이며 판정 아님 · 사전을 고쳐 재계산한 뒤 판단 [추정]"}})
     boundary = (f"{S['analysis_end_month']}까지의 {genre} 품목 브랜드 검색 관심 순위입니다. 판매 · 원인 · 기준월 이후 변화는 관측하지 않았습니다."
                 + ("" if own else " 자사 브랜드를 받지 않아 자사 관점은 생략했습니다.")
-                + (" 브랜드 없는 검색의 비중은 별칭 누락 의심으로 판정을 보류했습니다." if D["sus"] else "") + G.draft_note(rv))
+                + (" 브랜드 없는 검색의 비중은 별칭 누락 의심으로 판정을 보류했습니다." if D["sus"] else "") + spell_note + G.draft_note(rv))
     kpi_label = {"C_VOL": f"품목 검색량({W['y0']})", "C_ABS": "품목 전년 대비 증감", "C_YOY": "품목 전년 대비 증감률",
                  "NB_SHARE": "브랜드 없는 검색 · 품목 안 검색량 기준 비중" + (" (판정 보류)" if D["sus"] else "")}
     report = {
@@ -655,7 +692,7 @@ def cmd_assemble(a):
                  "skill": "rank-category-brands", "version": skill_version(), "layout": "consulting",
                  "unit": UPPER, "exhibit_level": LOWER, "review": rv["verdict"] if rv else "none", **({"own": own} if own else {})},
         "boundary": boundary,
-        "lede_html": f"{an['lede']}<br><b>먼저 할 일</b> {first['id']} · {first['title']}",
+        "lede_html": f"{an['lede']}<br><b>먼저 할 일</b> {first['id']} · {first['title']}{spell_line}",
         "support": an["support"],
         "kpis": [{"fact": f, "label": kpi_label[f]} for f in D["kpi_ids"]],
         "scope": {"collected_at": S["queried_at"], "latest_month": S["analysis_end_month"], "gl": S["gl"],
@@ -697,6 +734,9 @@ def main():
     p.add_argument("-o", "--out", required=True)
     p.add_argument("--estimate", type=float, help="호출 전 안내한 견적(1 × K1 + 10 × K2)")
     p.add_argument("--subtitle-note", default="", help="부제 앞에 붙일 표시 · 견본은 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»")
+    p.add_argument("--spelling", choices=["both", "conservative"],
+                   help="자사 · 견줄 상대의 순위가 세는 기준에 따라 달라질 때 필수 · both = 확인 전(답에 두 기준 병기) · conservative = 다른 검색임을 확인(보수 기준 확정)")
+    p.add_argument("--spelling-by", default="", help="--spelling conservative 일 때 표기를 확인한 사람")
     p.add_argument("--require-review", action="store_true", help="쓰지 않은 검토자의 PASS 기록이 없으면 조립하지 않는다")
     a = ap.parse_args()
     return {"brief": cmd_brief, "review-task": cmd_review_task, "review": G.cmd_review, "assemble": cmd_assemble}[a.cmd](a)

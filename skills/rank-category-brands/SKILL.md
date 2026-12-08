@@ -22,7 +22,7 @@ description: |
   "시장 점유율"을 요청받아도 검색량 기준 근사로 고쳐 말하고 진행한다.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly,share,report; traps=T1,T2,T3,T4,T5,T6,T8 -->
@@ -310,12 +310,22 @@ python3 scripts/build_report.py review out/rank_summary_running-shoes-kr.json --
 REVISE면 고쳐 다시 받고, **세 번째 REVISE에서 멈추고**(종료 코드 3) 사람에게 넘긴다.
 
 ```bash
-python3 scripts/build_report.py assemble out/rank_summary_running-shoes-kr.json --ledger ledger.jsonl --own 아식스 --analysis analysis.json --estimate 244 -o report.json
+python3 scripts/build_report.py assemble out/rank_summary_running-shoes-kr.json --ledger ledger.jsonl --own 아식스 --spelling both --analysis analysis.json --estimate 244 -o report.json
 python3 scripts/render_report.py report.json -o report.html
 ```
 
 `assemble`은 공통 검사(`analysis_gate.py`)와 이 스킬 고유 검사를 통과해야 `report.json`을 낸다. 어긋나면 종료 코드 1과 고칠 목록을 낸다.
 검토 PASS가 없으면 경계 문장에 초안 표시가 붙는다(`--require-review`를 주면 PASS 없이는 조립하지 않는다).
+
+**결론에 닿는 표기 문제** — 자사나 견줄 상대(검색량이 가장 가까운 브랜드)의 순위가 세는 기준(보수 기준 / 표기 합산)에 따라 달라지면 `assemble`은 기준 선택 없이 조립하지 않는다(종료 코드 1 · «결정 필요»).
+사용자에게 물어 하나를 고른다. 결론과 무관한 브랜드만 순위가 달라질 때는 묻지 않고 위험 줄로 남긴다.
+
+| 선택 | 언제 | 한 장에 남는 것 |
+|---|---|---|
+| `--spelling both` | 어느 기준이 맞는지 확인 전 | 답 카드에 «세는 기준에 따라 달라지는 결론»(두 기준의 자사 순위 · 가장 가까운 브랜드) · 경계 문장 · 맨 앞 다음 질문 |
+| `--spelling conservative --spelling-by <확인한 사람>` | 표기가 다른 검색어가 서로 다른 검색임을 사전 담당자가 확인 | 보수 기준 확정과 확인한 사람(위험 줄) · 표기 질문 없음 |
+
+표기가 같은 검색으로 확인되면 `--spelling both`로 두고 답을 표기 합산 기준으로 다시 쓴 뒤 검토받는다. 답(lede)에는 세는 기준(«보수 기준» 또는 «표기 합산»)을 붙여 쓴다 — 없으면 해석 검사가 막는다.
 `provenance.calls`는 `ledger.jsonl`에서 만든다. 렌더러가 계약 위반을 찾으면 렌더하지 않는다 — 고칠 곳은 해석이나 결과이지 사실 목록에 숫자를 손으로 넣는 것이 아니다.
 
 ## 산출물
