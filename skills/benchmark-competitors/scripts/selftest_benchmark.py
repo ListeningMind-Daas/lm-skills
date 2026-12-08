@@ -190,11 +190,11 @@ def regressions(tmp):
     if "nikep" in picked or "나이키도스" in picked:
         f.append(("P1-2", "구글 공유 행이 2단 대상에 들어갔다", str(picked)))
     # v1.3 P0 네이버 분리 변형 — 구글만 공유하고 네이버 볼륨이 다른 쌍(합성 값 · 고치기 전에는 하한·상한 순위가 뒤집힌다)
-    cfg_n = {"rules": {"변형치환": {}}, "brands": ["헤라", "달바"], "category_terms": ["선크림"],
+    cfg_n = {"rules": {"변형치환": {}}, "brands": ["헤라", "구달"], "category_terms": ["선크림"],
              "themes": [], "no_match": {"with_brand": "브랜드·제품명", "without_brand": "코어·일반"}}
     (tmp / "n.json").write_text(json.dumps(cfg_n, ensure_ascii=False), encoding="utf-8")
     n2 = [mrow("헤라 썬크림", 20000, 220000, cpc=0.4, ci=95), mrow("헤라 선크림", 20000, 120000, cpc=0.4, ci=95),
-          mrow("달바 선크림", 30000, 300000, cpc=0.5, ci=90), mrow("선크림", 200000, 300000, cpc=1.0, ci=93)]
+          mrow("구달 선크림", 30000, 300000, cpc=0.5, ci=90), mrow("선크림", 200000, 300000, cpc=1.0, ci=93)]
     n1 = [{"keyword": d["keyword"], "ads_metrics": d["ads_metrics"]} for d in n2]
     (tmp / "n_s1.json").write_text(json.dumps({"data": n1}, ensure_ascii=False), encoding="utf-8")
     (tmp / "n_s2.json").write_text(json.dumps({"data": n2}, ensure_ascii=False), encoding="utf-8")

@@ -6,7 +6,8 @@ API 호출도 크레딧도 필요 없다. 픽스처는 일부러 함정을 밟�
   T5 — 시드 표기 흔들림(런닝화/러닝화/런닝 화) · 표기변형 인접 · 같은 그룹 다른 볼륨(하한≠상한) · 완전 중복 행 · 같은 검색 중복
   T7 — 반환 = limit 인 본 호출(절단)과 반환 < limit 인 본 호출 · 대체된 파일럿
   T8 — 브랜드 없이 끝나는 경로 · 미등록 브랜드(호카) · 브랜드 비교 검색
-  그 밖 — 브랜드 시드 · path_finder 시드 표기 변경 · 예산 초과 시드 · [추정] 없는 메모
+  그 밖 — 브랜드 시드 · path_finder 시드 표기 변경 · 예산 초과 시드
+  리포트(0.2.0) — 후보 계산(brief) → 해석 파일 검사(틀 · 합쇼체 · 사실 목록 밖 숫자 · 작은 분모 비율 · 판매 말 · 부재 단정) → 검토 지문 → 조립 · 견본 일치
   별칭 대조(0.1.1 P0 회귀) — 라틴+한글 혼합 짧은 별칭의 공백 변형(`sk 매직`) · 짧은 라틴 별칭 경계(`hp`↔`hp코리아`/`php`) ·
     `on`↔`running` · 별칭 누락 의심 경고(`alias_misses`)
 
@@ -15,6 +16,8 @@ API 호출도 크레딧도 필요 없다. 픽스처는 일부러 함정을 밟�
 import csv, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import analysis_gate as AG  # noqa: E402
 ROOT = HERE.parent
 SKILL = ROOT / "SKILL.md"
 FIX = ROOT / "assets" / "fixtures"
@@ -108,15 +111,42 @@ def alias_cases():
     return bad
 
 
+NOTE = "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다"
+
+
+def mini_analysis(cands):
+    """시험용 최소 해석 — 후보 번호만 받아 모양과 글 규칙을 지키는 문장을 만든다(견본이 아니다 · 숫자를 쓰지 않는다)."""
+    ks = [k["id"] for k in cands[:2]]
+    msg = lambda about, head: {"about": about, "head": head, "points": ["받은 경로에서 계산한 후보입니다.", "지난 경로가 작아 개수로만 읽습니다."],
+                               "so_what": "더 큰 표본에서 같은 순서인지에 따라 뜻이 달라질 수 있습니다 (가설)"}
+    msgs = [msg([k], f"후보 {i} 자리는 여정 전체와 다르게 움직입니다") for i, k in enumerate(ks, 1)]
+    if len(msgs) < 2:
+        msgs.append(msg(["total"], "여정 전체에서는 자리별 차이가 뚜렷하지 않습니다"))
+    return {"lede": "받은 경로가 작아 가설이지만, 경쟁 브랜드에 먼저 닿는 자리부터 진입 정보를 채우는 쪽이 맞습니다.",
+            "headings": {"summary": "자리마다 처음 닿는 브랜드가 다릅니다"},
+            "support": ["받은 경로에서 자리별 경로 수를 세었습니다.", "자리마다 지난 경로가 작습니다."],
+            "messages": msgs,
+            "implication": {"html": "경쟁 브랜드에 먼저 닿는 자리를 진입 지점 후보로 먼저 검토하기를 권합니다.", "unreviewed": ["콘텐츠 · 광고 비용"]},
+            "actions": [{"id": "A1", "title": "진입용 비교 · 선택 가이드 제작", "target": "검색 여정 전체", "why": "자리별 처음 닿는 브랜드 차이",
+                         "metric": "검색어 유입(사내 지표)", "expand": "다시 받은 경로에서 같은 순서", "stop": "다시 받은 경로에서 순서 변경"}]}
+
+
 SCREEN_BANNED = ["시드", "허브", "노드", "줄기", "canonical", "off_seed", "seed_terminal", "win_back", "switch", "반대 근거",
                  "no_brand", "brand_vs", "D1 ", "근거 F"]
 
 
 def consulting_problems(rep):
-    """컨설팅 한 장 칸 검사 (0.1.4) → 문제 목록. 렌더러가 막는 것 위에 이 스킬이 약속한 모양을 본다."""
+    """컨설팅 한 장 칸 검사 (0.1.4 · 0.2.0) → 문제 목록. 렌더러가 막는 것 위에 이 스킬이 약속한 모양을 본다."""
     bad = []
-    if (rep.get("meta") or {}).get("layout") != "consulting":
+    meta = rep.get("meta") or {}
+    if meta.get("layout") != "consulting":
         bad.append("meta.layout 이 consulting 이 아니다")
+    if meta.get("unit") != "검색 여정" or meta.get("exhibit_level") != "다음 검색 자리" or meta.get("review") not in ("none", "PASS", "REVISE"):
+        bad.append(f"meta 의 unit(입력 층) · exhibit_level(주인공 층) · review 가 틀렸다 — {meta}")
+    F_ = rep.get("facts") or {}
+    small = [k["fact"] for k in rep.get("kpis") or [] if str(F_.get(k["fact"], {}).get("unit", "")).startswith("%") and (F_[k["fact"]].get("small_base") or 0) < 10]
+    if small:
+        bad.append(f"숫자 칩에 분모가 작은 비율 {small}")
     secs = rep.get("sections") or []
     summ = next((x for x in secs if x.get("kind") == "summary"), {})
     blocks = summ.get("blocks") or []
@@ -130,6 +160,10 @@ def consulting_problems(rep):
         bad.append("검색 순서 맵에 처음 닿은 브랜드 색(group)이 없다")
     if types and types[0] != "chart":
         bad.append("요약 섹션이 핵심 그림으로 시작하지 않는다")
+    if len(blocks) < 2 or blocks[1].get("chart") != "bar" or len(blocks[1]["data"]["labels"]) < 2 or blocks[1]["data"].get("value_unit") != "개":
+        bad.append("핵심 그림 ②가 다음 검색 자리 전체를 같은 축(경로 수)으로 그린 막대가 아니다")
+    if any(m.get("group") in {n.get("group") for n in (first_chart or {}).get("data", {}).get("nodes", [])} for m in (first_chart or {}).get("data", {}).get("marks", [])):
+        bad.append("검색 순서 맵: 할 일 배지가 브랜드 색(group)을 다시 쓴다 — 색의 뜻이 둘이 된다")
     msgs = [b for b in blocks if b.get("type") == "message"]
     if not 2 <= len(msgs) <= 4:
         bad.append(f"메시지는 2~4개 — {len(msgs)}개")
@@ -146,8 +180,8 @@ def consulting_problems(rep):
         bad.append("권고는 A1 부터 · 항목마다 why · kpi.metric · kpi.rule 이 있어야 한다")
     if "<b>먼저 할 일</b> A1" not in rep.get("lede_html", ""):
         bad.append("답(lede_html)에 «먼저 할 일 A1»이 없다")
-    if not 2 <= len(rep.get("support") or []) <= 4:
-        bad.append("support(답을 받치는 사실 문장)는 2~4개")
+    if not 2 <= len(rep.get("support") or []) <= 3:
+        bad.append("support(답을 받치는 사실 문장)는 2~3개")
     if any(not x.get("fold") for x in secs if x.get("kind") != "summary"):
         bad.append("요약 밖 섹션은 접힌 받침 자료(fold)여야 한다")
     nq = next((b for b in blocks if b.get("type") == "next"), {})
@@ -287,47 +321,151 @@ def main():
         rc, out = run([f"{S}/journey_leaks.py", "--ledger", "v.jsonl", "--dict", "nv.json", "--category", "v", "--out-dir", "ov"], t)
         ok(rc == 3 and "러닝화" in out, "시드 표기 변경(0경로)을 멈추고 규칙을 제안하지 않는다(종료 코드 3)", out)
 
-        # ── STEP 6 리포트
+        # ── STEP 6 리포트 — 후보 계산(brief) → 해석 파일 → 검토 기록 → 조립 (0.2.0 · 분석 계층: 한 단계 아래가 주인공)
+        BLD, RES = f"{S}/build_leak_report.py", f"out/leak_result_{CAT}.json"
+        AN = ROOT / "assets" / "fixtures" / "analysis.json"
         cmd = shell_split(doc_command("### STEP 6"))
+        ok(cmd[1:3] == ["scripts/build_leak_report.py", "brief"], "STEP 6 첫 문서 명령이 brief 가 아니다", cmd)
         rc, out = run(cmd[1:], t)
-        ok(rc == 0, "STEP 6 build_leak_report 문서 명령이 비정상 종료", out)
-        rep = json.loads((t / "report.json").read_text(encoding="utf-8"))
+        ok(rc == 0 and all((o / f).is_file() for f in ("brief.md", "facts.json", "candidates.json", "analysis.template.json")),
+           "brief 가 해석 입력 · 사실 · 후보 · 작성 틀을 내지 않는다", out)
+        K = json.loads((o / "candidates.json").read_text(encoding="utf-8")) if rc == 0 else []
+        FJ = json.loads((o / "facts.json").read_text(encoding="utf-8")) if rc == 0 else {}
+        kinds_by = {(k["name"], k["kind"]) for k in K}
+        ok({("런닝화 순위", "leak"), ("아식스 젤카야노", "after_mine"), ("아식스 노바블라스트", "after_mine"), ("쿠션 좋은 런닝화", "no_brand"),
+            ("디시 런닝화", "hold"), ("분석 키워드 바로 다음", "direct")} <= kinds_by and ("쿠션 좋은 런닝화", "leak") not in kinds_by,
+           "여정 전체와 다르게 움직이는 자리 후보가 틀린다(경쟁 먼저 · 자사 검색 뒤 경쟁 · 브랜드 없이 끝남 · 자사 먼저 · 분석 키워드 바로 다음)", sorted(kinds_by))
+        ok(K and all(k["strength"] == "낮음" and k["why_weak"] and k["id"].startswith("K") and k["facts"] for k in K),
+           "작은 표본 · 요청 수만큼 돌아온 호출인데 후보의 근거 강도가 낮음이 아니다", K[:2])
+        p2 = next((k[:-2] for k, v in FJ.items() if k.endswith("_N") and "런닝화 순위" in v["calc"]), "P?")
+        ok(FJ.get(f"{p2}_COMP_PCT", {}).get("small_base") == 3 and FJ.get(f"{p2}_COMP_OF", {}).get("value") == "3개 중 2개"
+           and FJ.get("T_COMP_PCT", {}).get("small_base") == 16 and FJ.get("T_COMP", {}).get("value") == 7 and FJ.get("T_MY", {}).get("value") == 5,
+           "작은 분모 비율에 small_base 가 없거나 «N개 중 M개» 사실이 없다", {k: FJ.get(k) for k in (f"{p2}_COMP_PCT", f"{p2}_COMP_OF", "T_COMP_PCT")})
+        brief = (o / "brief.md").read_text(encoding="utf-8") if rc == 0 else ""
+        ok("주인공은 다음 검색 자리" in brief and "확인은 할 일이 아니다" in brief and "합쇼체" in brief and "닿지 않는다" in brief, "brief 에 해석 규칙이 없다")
+        # 틀로는 조립하지 않는다
+        rc, out = run([BLD, "assemble", RES, "--analysis", "out/analysis.template.json", "-o", "tpl_report.json"], t)
+        ok(rc == 1 and not (t / "tpl_report.json").exists(), "작성 틀(analysis.template.json)을 그대로 조립했다", out[-300:])
+        an = json.loads(AN.read_text(encoding="utf-8"))
+
+        def assemble_with(mut, tag):
+            bad = json.loads(json.dumps(an)); mut(bad)
+            (t / f"{tag}.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+            return run([BLD, "assemble", RES, "--analysis", f"{tag}.json", "-o", f"{tag}_report.json"], t)
+        k_hold = next((k["id"] for k in K if k["kind"] == "hold"), "K?")
+        for tag, mut, want in (
+                ("total_only", lambda b: [m.__setitem__("about", ["total"]) for m in b["messages"]], "주인공은 다음 검색 자리"),
+                ("plain_end", lambda b: b["messages"][0].__setitem__("head", "«런닝화 순위» 검색 뒤에는 경쟁 브랜드에 먼저 닿는다"), "합쇼체"),
+                ("cell_polite", lambda b: b["actions"][0].__setitem__("title", "«런닝화 순위» 검색용 비교 가이드를 제작합니다"), "명사형"),
+                ("nofact", lambda b: b["support"].__setitem__(0, "«런닝화 순위»를 지난 경로는 {{F999}}였습니다."), "사실 목록에 없는 ID"),
+                ("barenum", lambda b: b["messages"][0].__setitem__("head", "«런닝화 순위» 뒤 경쟁 먼저 비중은 66.7%입니다"), "사실 목록을 거치지 않은 숫자"),
+                ("small_ratio", lambda b: b["support"].__setitem__(0, "«런닝화 순위»를 지난 경로의 {{%s_COMP_PCT}}가 경쟁 브랜드에 먼저 닿았습니다." % p2), "비율 대신"),
+                ("chips", lambda b: b["support"].__setitem__(0, "여정 전체에서 경쟁 먼저는 {{T_COMP_PCT}}입니다."), "숫자 칩"),
+                ("sales", lambda b: b["messages"][0].__setitem__("so_what", "순위 검색에서 경쟁 브랜드의 점유율이 높습니다 (가설)"), "판매 · 점유"),
+                ("absent", lambda b: b["support"].__setitem__(0, "«런닝화 순위» 뒤에서는 자사에 닿지 않습니다."), "받은 경로 기준으로만"),
+                ("broad", lambda b: b["support"].__setitem__(0, "«런닝화 순위»를 지난 경로는 대부분 경쟁 브랜드에 먼저 닿았습니다."), "표본이 작다"),
+                ("one_denom", lambda b: b["support"].__setitem__(0, "브랜드에 닿은 경로 가운데 경쟁 먼저는 {{T_COMP_BR}}입니다."), "두 분모"),
+                ("direction", lambda b: b["support"].__setitem__(0, "여정 전체에서 자사 먼저 {{T_MY}}가 경쟁 먼저보다 많습니다."), "방향어가 값과 다르다"),
+                ("rank", lambda b: b["messages"][2].update(about=[k_hold], head="«디시 런닝화» 뒤에서 자사에 먼저 닿는 경로가 가장 많습니다"), "최댓값이 아니다"),
+                ("check_task", lambda b: b["actions"][0].__setitem__("title", "«런닝화 순위» 검색 결과 확인"), "할 일이 아니다"),
+                ("schedule", lambda b: b["actions"][0].__setitem__("expand", "다음 달 안에 자사 먼저 경로 발생"), "실행 시기"),
+                ("dash", lambda b: b["messages"][0].__setitem__("head", "«런닝화 순위» 뒤 — 경쟁 브랜드에 먼저 닿습니다"), "줄표"),
+                ("jargon", lambda b: b["messages"][0].__setitem__("so_what", "순위 검색이 누수 지점일 수 있습니다 (가설)"), "내부 말"),
+                ("rhetoric", lambda b: b["messages"][0].__setitem__("so_what", "순위 검색에서 경쟁 브랜드에 뺏기고 있을 수 있습니다 (가설)"), "꾸미는 말"),
+                ("nolabel", lambda b: b["messages"][0].__setitem__("so_what", "순위 검색이 중요합니다"), "(해석) 또는 (가설)"),
+                ("sure", lambda b: b.__setitem__("lede", "경쟁 브랜드에 먼저 닿는 자리는 «런닝화 순위» 검색 뒤이므로 자사 비교 정보부터 채워야 합니다."), "가설로 쓴다"),
+                ("unit", lambda b: b["support"].__setitem__(1, "자사 검색 바로 다음이 경쟁 브랜드 검색인 이음은 {{SW_N}}개입니다."), "단위를 또"),
+                ("long", lambda b: b["messages"][0]["points"].__setitem__(0, "경쟁 브랜드에 먼저 닿습니다 " * 120), "글자 수"),
+                ("badk", lambda b: b["messages"][0].__setitem__("about", ["K99"]), "잘못된 값"),
+                ("badtarget", lambda b: b["actions"][0].__setitem__("target", "없는 자리"), "target")):
+            rc, out = assemble_with(mut, tag)
+            ok(rc == 1 and want in out and not (t / f"{tag}_report.json").exists(), f"assemble 이 «{want}» 위반을 막지 않는다({tag})", out[-300:])
+        rc, out = run([BLD, "assemble", RES, "--analysis", str(AN), "-o", "report.json", "--require-review"], t)
+        ok(rc == 1 and "PASS 기록이 없다" in out, "--require-review 인데 검토 기록 없이 조립했다", out)
+        rc, out = run([BLD, "assemble", RES, "--analysis", str(AN), "-o", "report.json", "--estimate", "1789"], t)
+        ok(rc == 0, "견본 해석(assets/fixtures/analysis.json)을 조립하지 못한다", out)
+        rep = json.loads((t / "report.json").read_text(encoding="utf-8")) if rc == 0 else {"provenance": {"calls": []}, "sections": [{"blocks": []}]}
         ok([c["id"] for c in rep["provenance"]["calls"]] == ["C1", "C2", "C3", "C4", "C5"]
            and rep["provenance"]["calls"][2]["cost"] == 850, "provenance.calls 가 원장과 다르다", rep["provenance"]["calls"])
         rc, out = run([f"{S}/render_report.py", "report.json", "-o", "report.html"], t)
         ok(rc == 0 and "⚠" not in out, "report.json 이 렌더링 계약을 어기거나 경고를 낸다", out)
+        ok("판정 전 초안" in rep.get("boundary", "") and (rep.get("meta") or {}).get("review") == "none"
+           and "기록 없음" in json.dumps(rep["sections"][-1], ensure_ascii=False), "검토 기록이 없는데 «검토 전 초안» 표시 · 부록 검토 표가 없다", rep.get("boundary"))
         for b in consulting_problems(rep):
-            ok(False, "컨설팅 한 장(0.1.4)", b)
-        flow = next(b for b in rep["sections"][0]["blocks"] if b.get("type") == "chart")
-        hubnode = next((n for n in flow["data"]["nodes"] if n["label"] == "런닝화 순위"), None)
+            ok(False, "컨설팅 한 장(0.2.0)", b)
+        flow = next((b for b in rep["sections"][0]["blocks"] if b.get("type") == "chart"), {"data": {"nodes": [], "marks": []}})
+        by_label = {n["label"]: n for n in flow["data"]["nodes"]}
+        hubnode = by_label.get("런닝화 순위")
         ok(hubnode and any(m["node"] == hubnode["id"] and m["text"] == "A1" for m in flow["data"]["marks"]),
-           "검색 순서 맵: 경쟁으로 가장 많이 넘어간 «런닝화 순위»에 A1 배지가 없다", flow["data"]["marks"])
+           "검색 순서 맵: 첫 할 일의 대상 자리 «런닝화 순위»에 A1 배지가 없다(배지는 해석의 actions.target 에서 온다)", flow["data"]["marks"])
+        ok(any(m["text"] == "A2" and any(n["id"] == m["node"] and n["label"] == "아식스 젤카야노" for n in flow["data"]["nodes"]) for m in flow["data"]["marks"]),
+           "검색 순서 맵: 둘째 할 일의 대상 자리 «아식스 젤카야노»에 A2 배지가 없다", flow["data"]["marks"])
         ok(hubnode and hubnode["count"] == 3 and sum(n["count"] for n in flow["data"]["nodes"] if n.get("parent") == "n0") == R["totals"]["outbound_paths"],
            "검색 순서 맵: 선 굵기(경로 수)가 집계와 다르다(뿌리 아래 합 = 진행 경로)", hubnode)
-        heads = [b["head"] for b in rep["sections"][0]["blocks"] if b.get("type") == "message"]
-        ok(heads[0].startswith("분석 키워드 뒤 첫 브랜드는 경쟁 브랜드 쪽이 자사보다 많다 — 다만 브랜드 하나로는 자사가"),
-           "방향어가 값과 맞지 않는다(경쟁 합 7 > 자사 5 > 나이키 4)", heads[0])
-        # 견본이 지금 빌더의 출력과 같은가 — 손으로 고친 견본을 막는다
-        rc, out = run([f"{S}/build_leak_report.py", f"out/leak_result_{CAT}.json", "-o", "ex.json", "--estimate", "1789", "--example"], t)
-        fresh = json.loads((t / "ex.json").read_text(encoding="utf-8")) if rc == 0 else {}
+        ok(all(n.get("note", "").split(" · ")[0] in ("자사", "경쟁", "비교") for n in flow["data"]["nodes"] if n.get("group"))
+           and all(k in flow["meta"]["limits"] for k in ("자사", "경쟁", "비교", "색 없음")),
+           "검색 순서 맵: 색(group)의 뜻이 상자 글자 · 설명과 맞지 않는다", flow.get("meta"))
+        pb = rep["sections"][0]["blocks"][1] if len(rep["sections"][0]["blocks"]) > 1 else {"data": {"labels": [], "values": []}}
+        ok(dict(zip([x.split(" · ")[0] for x in pb["data"]["labels"]], pb["data"]["values"])).get("런닝화 순위") == 2 and len(pb["data"]["labels"]) == len(hubs),
+           "핵심 그림 ②의 값이 자리 표(경쟁 먼저 경로 수)와 다르다", pb["data"])
+        msgs = [b for b in rep["sections"][0]["blocks"] if b.get("type") == "message"]
+        ok(len(msgs) == len(an["messages"]) and all(m.get("strength") == "낮음" and m.get("note") for m in msgs), "메시지의 근거 강도 · 메모가 후보에서 오지 않았다", [m.get("strength") for m in msgs])
+        tasks = next((b for b in rep["sections"][0]["blocks"] if b.get("type") == "tasks"), {}).get("items") or []
+        ok(tasks and "_COMP}}" in tasks[0]["kpi"]["baseline"] and tasks[0].get("keywords") == ["런닝화 순위"], "권고의 기준값(대상 자리의 경로 수) · 검색어 칩이 틀렸다", tasks[:1])
+        # 검토 기록 — 해석 파일 지문에 묶인다 · PASS 뒤에 고치면 무효 · 세 번째 REVISE 에서 멈춘다
+        rc, out = run([BLD, "review-task", RES, "--analysis", str(AN)], t)
+        task = (o / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
+        ok(rc == 0 and "쓰지 않은 검토자" in task and "T_COMP" in task and "판정: PASS | REVISE" in task and "두 분모" in task and "분모 3" in task
+           and "런닝화 순위 → 나이키 페가수스" in task, "review-task 가 과제(기준 · 사실 · 자리 표 · 이음 · 해석)를 내지 않는다", out)
+        run([BLD, "review", RES, "--analysis", str(AN), "--verdict", "PASS", "--by", "시험 검토자", "--date", "2026-11-28"], t)
+        rc, out = run([BLD, "assemble", RES, "--analysis", str(AN), "-o", "report_ok.json", "--require-review"], t)
+        ok_rep = json.loads((t / "report_ok.json").read_text(encoding="utf-8")) if rc == 0 else {}
+        ok(rc == 0 and ok_rep.get("meta", {}).get("review") == "PASS" and "초안" not in ok_rep.get("boundary", "")
+           and '"v": "시험 검토자"' in json.dumps(ok_rep, ensure_ascii=False), "PASS 기록이 있는데 통과로 조립되지 않는다", out)
+        edited = json.loads(json.dumps(an)); edited["support"][0] += " "
+        (t / "edited.json").write_text(json.dumps(edited, ensure_ascii=False), encoding="utf-8")
+        rc, out = run([BLD, "assemble", RES, "--analysis", "edited.json", "-o", "edited_report.json", "--require-review"], t)
+        ok(rc == 1, "PASS 뒤에 해석을 고쳤는데 통과로 남는다(검토가 해석 지문에 묶이지 않았다)", out)
+        for _ in range(3):
+            rc, out = run([BLD, "review", RES, "--analysis", "edited.json", "--verdict", "REVISE", "--by", "시험 검토자"], t)
+        ok(rc == 3 and "세 번째 REVISE" in out, "세 번째 REVISE 에서 멈추지 않는다", out)
+        # 견본 — 픽스처의 검토 기록(실제 쓰지 않은 검토자의 판정)이 해석 지문과 맞아야 통과로 조립되고, 견본은 지금 빌더 출력과 같아야 한다
         saved = json.loads((ROOT / "assets" / "report.example.json").read_text(encoding="utf-8"))
         strip = lambda r: {k: v for k, v in r.items() if k != "provenance"}
-        ok(rc == 0 and strip(fresh) == strip(saved),
-           "assets/report.example.json 이 지금 빌더 출력과 다르다 — 견본을 다시 만든다(--estimate 1789 --example)", out)
-        (t / "bad_notes.json").write_text(json.dumps({"D1.interpretation": "경쟁사가 이긴다"}, ensure_ascii=False), encoding="utf-8")
-        rc, out = run([f"{S}/build_leak_report.py", f"out/leak_result_{CAT}.json", "-o", "r2.json", "--notes", "bad_notes.json"], t)
-        ok(rc != 0 and "[추정]" in out, "[추정] 없는 에이전트 메모를 거부하지 않는다", out)
-        (t / "notes.json").write_text(json.dumps({"D1.interpretation": "[추정] 추천 검색 뒤에 경쟁이 먼저 붙는다"}, ensure_ascii=False), encoding="utf-8")
-        rc, out = run([f"{S}/build_leak_report.py", f"out/leak_result_{CAT}.json", "-o", "r3.json", "--notes", "notes.json"], t)
-        ok(rc == 0, "[추정] 메모를 받지 않는다", out)
+        ex_args = [BLD, "assemble", RES, "--label", "러닝화", "--analysis", str(AN), "-o", "ex.json", "--estimate", "1789", "--subtitle-note", NOTE]
+        fixrev = json.loads((FIX / "review.json").read_text(encoding="utf-8")) if (FIX / "review.json").is_file() else []
+        mine = [r for r in fixrev if r.get("sha") == AG.sha_of(AN)]
+        (o / "review.json").unlink()
+        if fixrev:
+            shutil.copyfile(FIX / "review.json", o / "review.json")
+        ok(not fixrev or mine, "견본 해석(assets/fixtures/analysis.json)이 검토 기록(review.json)의 지문과 다르다 — 해석을 고쳤으면 다시 검토받는다")
+        if mine and mine[-1]["verdict"] == "PASS":
+            rc, out = run(ex_args + ["--require-review"], t)
+            ok(rc == 0, "PASS 기록이 있는 견본 해석을 --require-review 로 조립하지 못한다", out)
+        else:                                              # PASS 가 없으면 견본은 초안 표시가 붙은 것이어야 한다(스스로 PASS 를 적지 않는다)
+            rc, out = run(ex_args + ["--require-review"], t)
+            ok(rc == 1, "PASS 기록이 없는데 --require-review 로 조립된다", out)
+            rc, out = run(ex_args, t)
+            ok(rc == 0 and saved["meta"].get("review") != "PASS" and ("판정 전 초안" in saved.get("boundary", "") or "고쳐 쓰기 판정" in saved.get("boundary", "")),
+               "검토 PASS 가 없는데 견본에 초안 표시가 없다", out)
+        fresh = json.loads((t / "ex.json").read_text(encoding="utf-8")) if rc == 0 else {}
+        ok(saved["meta"]["title"].startswith("러닝화 ") and CAT not in saved["meta"]["title"] and CAT in rep["meta"]["title"],
+           "제목의 품목 이름: --label 을 주면 사람이 읽는 이름이, 없으면 파일 식별자가 나와야 한다(견본은 «러닝화»)", saved["meta"]["title"])
+        ok(saved["meta"]["subtitle"].startswith(NOTE), "assets/report.example.json 부제에 합성 픽스처 표시가 없다", saved["meta"]["subtitle"])
+        ok(rc == 0 and strip(fresh) == strip(saved), "assets/report.example.json 이 지금 빌더 · 픽스처 해석과 다르다 — 견본을 다시 만든다", out)
 
         # 경쟁 지형 모드(내 브랜드 없음)도 리포트까지 간다
         run([f"{S}/make_leak_dict.py", "--gl", "kr", "--seeds", "런닝화,러닝화 추천", "--competitor", "나이키;nike",
              "--competitor", "아디다스;adidas", "--variant", "런닝=러닝", "-o", "land.json"], t)
         rc, out = run([f"{S}/journey_leaks.py", "--ledger", "calls.jsonl", "--dict", "land.json", "--category", "land", "--out-dir", "ol"], t)
-        rc2, out2 = run([f"{S}/build_leak_report.py", "ol/leak_result_land.json", "-o", "land_r.json"], t)
+        rc2, out2 = run([BLD, "brief", "ol/leak_result_land.json"], t)
+        LK = json.loads((t / "ol" / "candidates.json").read_text(encoding="utf-8")) if rc2 == 0 else []
+        LF = json.loads((t / "ol" / "facts.json").read_text(encoding="utf-8")) if rc2 == 0 else {}
+        ok(rc2 == 0 and "T_MY" not in LF and not any(k["kind"] in ("hold", "after_mine") for k in LK), "경쟁 지형 모드인데 자사 사실 · 자사 후보가 나왔다", out2)
+        (t / "land_an.json").write_text(json.dumps(mini_analysis(LK), ensure_ascii=False), encoding="utf-8")
+        rc2, out2 = run([BLD, "assemble", "ol/leak_result_land.json", "--analysis", "land_an.json", "-o", "land_r.json"], t)
         rc3, out3 = run([f"{S}/render_report.py", "land_r.json", "-o", "land.html"], t)
-        ok(rc == rc2 == rc3 == 0, "경쟁 지형 모드에서 리포트까지 가지 않는다", out + out2 + out3)
+        ok(rc == rc2 == rc3 == 0 and "⚠" not in out3, "경쟁 지형 모드에서 리포트까지 가지 않는다", out + out2 + out3)
         if rc2 == 0:
             for b in consulting_problems(json.loads((t / "land_r.json").read_text(encoding="utf-8"))):
                 ok(False, "경쟁 지형 모드 컨설팅 한 장", b)
@@ -359,10 +497,13 @@ def main():
             ok([(m["canonical"], m["brand"]) for m in AR["alias_misses"]] == [("php정수기", "HP코리아")],
                "별칭 누락 검사가 경계로 뺀 노드만 정확히 내놓지 않는다", AR.get("alias_misses"))
             ok(any("별칭 누락 의심" in w for w in AR["warnings"]) and "별칭 누락 의심" in out, "별칭 누락 의심 경고가 출력 · 결과에 없다", out)
-            rc, out = run([f"{S}/build_leak_report.py", "oa/leak_result_al.json", "-o", "al_r.json"], t)
+            rc, out = run([BLD, "brief", "oa/leak_result_al.json"], t)
+            AK = json.loads((t / "oa" / "candidates.json").read_text(encoding="utf-8")) if rc == 0 else []
+            (t / "al_an.json").write_text(json.dumps(mini_analysis(AK), ensure_ascii=False), encoding="utf-8")
+            rc, out = run([BLD, "assemble", "oa/leak_result_al.json", "--analysis", "al_an.json", "-o", "al_r.json"], t)
             rc2, out2 = run([f"{S}/render_report.py", "al_r.json", "-o", "al.html"], t)
             ok(rc == rc2 == 0 and "별칭 누락 의심" in (t / "al_r.json").read_text(encoding="utf-8"),
-               "리포트 위험 · 메시지에 별칭 누락 의심이 없다", out + out2)
+               "리포트 위험에 별칭 누락 의심이 없다", out + out2)
 
     # 견본 리포트
     rc, out = run([f"{S}/render_report.py", str(ROOT / "assets" / "report.example.json"), "--check"], ROOT)
@@ -375,7 +516,7 @@ def main():
             if detail:
                 print(f"      {detail[:300]}")
         return 1
-    print("selftest_leaks 통과 — 예시 명령 · T5 · T7 · T8 · 별칭 대조(0.1.1 P0) · 브랜드 시드 · 시드 표기 변경 · 예산 게이트 · 컨설팅 한 장 · 견본 최신 · 컬럼 대조 (API 호출 없음)")
+    print("selftest_leaks 통과 — 예시 명령 · T5 · T7 · T8 · 별칭 대조(0.1.1 P0) · 브랜드 시드 · 시드 표기 변경 · 예산 게이트 · 후보 계산 · 해석 검사 · 검토 지문 · 컨설팅 한 장 · 견본 = 빌더 출력 · 컬럼 대조 (API 호출 없음)")
     return 0
 
 

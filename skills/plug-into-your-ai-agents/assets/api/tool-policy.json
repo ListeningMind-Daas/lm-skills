@@ -56,7 +56,7 @@
     "limit": 100,
     "data_type": "communities"
    },
-   "guide": "시드 하나의 동시검색 군집을 조회한다. 기본(data_type=communities) 응답은 data.communities = {군집 id: [키워드…]}뿐이다(관계 없음). data_type=all이면 data.rels = [[키워드a, 키워드b], …] 관계 쌍이 함께 온다(역방향 중복 쌍이 있을 수 있다). 과금 단위는 고유 키워드(노드) 수이고 data_type과 무관하다. limit은 관계 행 수 상한이지 노드 수가 아니다(관측상 노드 ≤ limit+1). limit을 작게 잡는 것이 비용 통제의 유일한 수단이다. 관계 행이 limit에 닿거나 노드가 limit을 넘으면 lm_meta.truncated=true, rels 없이 판정할 수 없으면 null(«더 없다»고 말하지 않는다). 군집 구조가 필요 없고 키워드 목록만 필요하면 lm_cluster_keyword_list가 훨씬 싸다."
+   "guide": "시드 하나의 동시검색 군집을 조회한다. 기본(data_type=communities) 응답은 data.communities = {군집 id: [키워드…]}뿐이다(관계 없음). data_type=all이면 data.rels = [[키워드a, 키워드b], …] 관계 쌍이 함께 온다(역방향 중복 쌍이 있을 수 있다). 과금 단위는 고유 키워드(노드) 수이고 data_type과 무관하다. limit은 관계 행 수 상한이지 노드 수가 아니다(관측상 노드 ≤ limit+1). limit을 작게 잡는 것이 비용 통제의 유일한 수단이다. 관계 행이 limit에 닿거나 노드가 limit을 넘으면 lm_meta.truncated=true, rels 없이 판정할 수 없으면 null(«더 없다»고 말하지 않는다). 군집 구조가 필요 없고 키워드 목록만 필요하면 lm_cluster_keyword_list가 크레딧이 훨씬 적게 든다."
   },
   "/cluster_finder/keyword_list": {
    "name": "lm_cluster_keyword_list",
@@ -68,7 +68,7 @@
    "defaults": {
     "limit": 100
    },
-   "guide": "lm_cluster_finder와 같은 동시검색 그래프에서 키워드 목록만 돌려준다(군집·관계 없음). 과금 단위가 반환 키워드라 lm_cluster_finder보다 훨씬 싸다 — 그래프 크기를 미리 보거나 시드 확장용 키워드만 필요할 때 쓴다. limit은 관계 행 수 상한이다. 키워드 수가 limit을 넘으면 절단(true), 넘지 않으면 관계 행이 안 보여 판정 불가(null)다 — «더 없다»고 말하지 않는다.",
+   "guide": "lm_cluster_finder와 같은 동시검색 그래프에서 키워드 목록만 돌려준다(군집·관계 없음). 과금 단위가 반환 키워드라 lm_cluster_finder보다 크레딧이 훨씬 적게 든다 — 그래프 크기를 미리 보거나 시드 확장용 키워드만 필요할 때 쓴다. limit은 관계 행 수 상한이다. 키워드 수가 limit을 넘으면 절단(true), 넘지 않으면 관계 행이 안 보여 판정 불가(null)다 — «더 없다»고 말하지 않는다.",
    "cost_unverified": true
   },
   "/path_finder": {
@@ -81,7 +81,7 @@
    "defaults": {
     "limit": 20
    },
-   "guide": "키워드 앞뒤로 이어지는 세션 인접 검색 경로를 조회한다(집계 행동이지 개인 여정이 아님). 응답 data = [[키워드, 키워드, …], …] 경로 목록. limit은 경로 수 상한이고 과금 단위(경로 안 고유 키워드)는 묶지 못한다 — limit보다 고유 키워드가 많이 나올 수 있다. 도구 중 가장 비싸므로 여정이 판단에 꼭 필요할 때만 쓴다. 경로 순서가 필요 없고 여정 반경의 키워드만 필요하면 lm_path_keyword_list가 훨씬 싸다."
+   "guide": "키워드 앞뒤로 이어지는 세션 인접 검색 경로를 조회한다(집계 행동이지 개인 여정이 아님). 응답 data = [[키워드, 키워드, …], …] 경로 목록. limit은 경로 수 상한이고 과금 단위(경로 안 고유 키워드)는 묶지 못한다 — limit보다 고유 키워드가 많이 나올 수 있다. 도구 중 크레딧이 가장 많이 들므로 여정이 판단에 꼭 필요할 때만 쓴다. 경로 순서가 필요 없고 여정 반경의 키워드만 필요하면 lm_path_keyword_list가 크레딧이 훨씬 적게 든다."
   },
   "/path_finder/keyword_list": {
    "name": "lm_path_keyword_list",
@@ -93,7 +93,7 @@
    "defaults": {
     "limit": 20
    },
-   "guide": "lm_path_finder의 경로에 등장하는 키워드 목록만 돌려준다(경로 순서·전이 없음). 과금 단위가 반환 키워드라 lm_path_finder보다 훨씬 싸다. limit은 경로 수 상한이라 이 응답만으로는 절단을 판정할 수 없다(lm_meta.truncated=null) — «더 없다»고 말하지 않는다. 무엇 다음에 무엇을 검색하는지(순서)가 필요하면 lm_path_finder를 쓴다.",
+   "guide": "lm_path_finder의 경로에 등장하는 키워드 목록만 돌려준다(경로 순서·전이 없음). 과금 단위가 반환 키워드라 lm_path_finder보다 크레딧이 훨씬 적게 든다. limit은 경로 수 상한이라 이 응답만으로는 절단을 판정할 수 없다(lm_meta.truncated=null) — «더 없다»고 말하지 않는다. 무엇 다음에 무엇을 검색하는지(순서)가 필요하면 lm_path_finder를 쓴다.",
    "cost_unverified": true
   },
   "/serp": {

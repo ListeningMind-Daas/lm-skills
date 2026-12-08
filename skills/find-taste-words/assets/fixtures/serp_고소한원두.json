@@ -8,7 +8,7 @@
  },
  "cost_detail": {
   "input_count": 1,
-  "total_cost": 30
+  "total_cost": 10
  },
  "collected_at": "2026-11-10T03:00:00.000Z",
  "_note": "합성 픽스처 — 실측 SERP 블록 키 구조(type · text_blocks · references)를 따르고 문구는 지어냈다",

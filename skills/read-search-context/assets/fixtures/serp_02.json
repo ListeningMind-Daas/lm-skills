@@ -2,7 +2,7 @@
  "result": "OK",
  "collected_at": "2026-10-20T03:00:00Z",
  "cost_detail": {
-  "total_cost": 30
+  "total_cost": 10
  },
  "used_credits": 12100,
  "data": [

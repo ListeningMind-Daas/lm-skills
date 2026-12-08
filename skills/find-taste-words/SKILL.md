@@ -20,7 +20,7 @@ description: |
   이 스킬의 범위가 아니다.
 license: MIT
 metadata:
-  version: "0.1.4"
+  version: "0.2.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info,serp; flags=expand,report; traps=T5,T7 -->
@@ -62,7 +62,7 @@ G = SERP 게이트 통과 수 ≤ `--top` + `--top-taste`, K = `all` 2단 대상
           + 10 × K                 # keyword_info all — 이 스킬은 K = 0
 ```
 
-- **2단 조회가 기본이다.** 전량에는 싼 `ads_metrics`(1)만 걸고, 그 검색량으로 **게이트를 통과한 G개에만**
+- **2단 조회가 기본이다.** 전량에는 키워드당 1크레딧인 `ads_metrics`만 걸고, 그 검색량으로 **게이트를 통과한 G개에만**
   키워드당 단가가 높은 조회(`serp` 10)를 건다. 이 스킬은 시계열을 읽지 않으므로 `keyword_info`의 `all`(10) 단계는 비워 둔다(K = 0).
   추세·인구가 필요하면 그 단계도 게이트 통과분에만 걸어야 한다 — 유니버스 전량에 `all`을 걸면 `10 × N`이 된다.
 - **`10 × G` 항은 G를 정하는 규칙(STEP 4)이 정한다.** 아래 계산 예에서는 확장(`intent_finder`) 항이 가장 크다.
@@ -81,7 +81,8 @@ G = SERP 게이트 통과 수 ≤ `--top` + `--top-taste`, K = `all` 2단 대상
 | `scripts/coverage_curve.py` | 라운드별 신규 발견 기여 + **호출 단위** 절단 검사 (공유 자산 사본) | STEP 3 |
 | `scripts/serp_gate.py` | SERP 대상 게이트 — canonical 그룹 대표 · 규모 줄 + 감각 줄 · 예산 상한 (이 스킬 고유) | STEP 4 |
 | `scripts/taste_words.py` | **감각어·감정어 추출(어절 경계 매칭 · 경계 의심 비율) · 회피 판정 · 검색량 가중 · 공기 묶음 · 절단 재검사** (이 스킬 고유) | STEP 6 |
-| `scripts/build_report.py` | 저장 계산 결과 + 원장 → `report.json` (이 스킬 고유) | STEP 8 |
+| `scripts/build_report.py` | 저장 계산 결과 + 원장 → 사실 · 후보(`brief`) → 해석 검사 · 검토 기록(`review-task` · `review`) → `report.json`(`assemble`) (이 스킬 고유) | STEP 8 |
+| `scripts/analysis_gate.py` | 해석 파일의 공통 검사 · 독립 검토 기록 (공유 자산 사본 — 고치지 않는다) | STEP 8 |
 | `scripts/render_report.py` | 공통 리포트 렌더러 (공유 자산 사본 — 고치지 않는다) | STEP 8 |
 | `scripts/series_dedup.py` | canonical · 같은 검색 중복 판정 (공유 자산 사본) | STEP 1·3·6 |
 | `scripts/selftest.py` | 공유 스크립트 계약 검증 (공유 자산 사본) | 스킬 수정 후 |
@@ -91,7 +92,8 @@ G = SERP 게이트 통과 수 ≤ `--top` + `--top-taste`, K = `all` 2단 대상
 | `assets/themes.us.json` · `assets/themes.jp.json` | 영어(us) · 일본어(jp) 시작 사전 — 씨앗 목록이다 | STEP 3·4·6 |
 | `assets/themes.template.json` | 분류 사전 템플릿 (공유 자산 사본) | — |
 | `assets/fixtures/` | 합성 픽스처 — 커피 원두(표기변형 · 부정 · 절단 · 중복 PAA · 주입 문구) · 자동차보험(감각어 희소) · 정수기 경계 오탐 문장(`serp_경계오탐.json`) | selftest |
-| `assets/report.example.json` | 이 스킬의 리포트 견본 — 커피 원두 합성 픽스처로 `build_report.py`가 만든 그대로 | selftest |
+| `assets/fixtures/analysis.json` · `review.json` · `analysis_자동차보험.json` | 견본 해석(커피 원두 합성 픽스처에서 읽은 결론) · 그 해석의 독립 검토 기록(해석 파일 지문에 묶인다) · 감각어 희소 판정의 해석 | selftest |
+| `assets/report.example.json` | 이 스킬의 리포트 견본 — 커피 원두 합성 픽스처와 견본 해석으로 `build_report.py assemble`이 만든 그대로 | selftest |
 | `references/lm-data-contract.md` · `report-contract.md` · `themes-schema.md` | 데이터 계약 · 렌더링 계약 · 사전 스키마 (정본 사본) | 전 구간 |
 
 **사전 구조.** `themes` 스키마(`references/themes-schema.md`)를 그대로 쓰고, 테마 하나가 **대표 낱말 하나**다.
@@ -101,8 +103,8 @@ G = SERP 게이트 통과 수 ≤ `--top` + `--top-taste`, K = `all` 2단 대상
 `category_terms`(카테고리어 — 매칭 전에 가리고 SERP 게이트의 경계로 쓴다) · `exclude`(인접 카테고리 · 집계 제외).
 
 **이 문서나 스크립트를 고쳤다면 `python3 scripts/selftest.py`를 돌린다.** 공유 selftest가 끝나면
-`selftest_taste.py`가 STEP 3·4·5·6·8의 예시 명령을 **문서에 적힌 그대로** 합성 픽스처로 실행해 컬럼 · 함정 처리를
-검사하고, `selftest_boundary.py`가 낱말 경계 오탐 회귀(«대신 나노»→신나 · «있고요»→고요 · «매트리스»→매트 등)를 검사한다(API · 크레딧 불필요).
+`selftest_taste.py`가 STEP 3·4·5·6·8의 예시 명령을 **문서에 적힌 그대로** 합성 픽스처로 실행해 컬럼 · 함정 처리 ·
+해석 검사(틀 거부 · 합쇼체 · 사실 목록 밖 숫자 · 검토 지문)를 검사하고, `selftest_boundary.py`가 낱말 경계 오탐 회귀(«대신 나노»→신나 · «있고요»→고요 · «매트리스»→매트 등)를 검사한다(API · 크레딧 불필요).
 
 ## 사전 확인
 
@@ -192,7 +194,7 @@ python3 scripts/coverage_curve.py --metrics metrics_ads.json --rules themes.커�
   `dup_of`에 대표를 적고 한 번만 센다. 나머지 변형 그룹은 STEP 6이 **하한(그룹 최댓값) · 상한(그룹 합)** 을 함께 낸다.
 - `coverage_curve.py`의 `--round`는 `라벨=호출1.json@limit,호출2.json@limit,…` — **호출마다 파일과 limit을 따로** 적는다.
   라운드의 신규 발견 기여가 20% 미만이면 수렴, 이상이면 보완 라운드를 한 번 더 돈다.
-- **절단된 호출(`반환 = limit`)이 있으면 수렴 판정을 보류**한다. 절단은 수렴처럼 보인다 — 싸게 돌릴수록 «더 나올 게 없다»처럼 보인다.
+- **절단된 호출(`반환 = limit`)이 있으면 수렴 판정을 보류**한다. 절단은 수렴처럼 보인다 — limit을 작게 줄수록 «더 나올 게 없다»처럼 보인다.
   보류면 limit을 올려 재호출하거나, 보류 상태 그대로 리포트에 적는다. 판정 문구를 STEP 6의 `--coverage`로 넘긴다.
 - 유니버스 응답도 원장에 적는다(`--step 지표 --tool keyword_info`).
 
@@ -264,17 +266,48 @@ python3 scripts/taste_words.py --universe keyword_universe.csv --lexicon themes.
 3. **회피 낱말을 장점으로 쓰지 않는다.** `avoid_share`가 높은 낱말(`산미` · `끈적임`)은 «없어야 하는 감각»이다 — 문구는 «산미 없는»처럼 소비자 쪽 표현을 따른다.
 4. **묶음은 연관이다.** 같은 단위에 함께 나온 말이지 같은 사람의 취향이 아니다. 화면 문장은 판매자 · 매체 · AI 개요가 쓴 글이라
    소비자 발화로 단정하지 않는다. 묶음에 이름(«고소·묵직 파»)을 붙이는 해석은 에이전트의 몫이고 `[추정]`이다.
-5. **수집 범위가 «보류»면** 한 장의 위험 칸에 «더 있을 수 있다»를 적고 다음 질문에 다시 받을지를 둔다(`build_report.py`가 넣는다). 절단된 호출의 limit을 올려 다시 확장할지 사용자에게 묻는다(크레딧 소모).
+5. **수집 범위가 «보류»면** 한 장의 위험 칸에 «더 있을 수 있다»를 적고 다음 질문에 다시 받을지를 둔다(`build_report.py`가 넣는다 — 해석에서 되풀이하지 않는다). 절단된 호출의 limit을 올려 다시 확장할지 사용자에게 묻는다(크레딧 소모).
 
-### STEP 8 · 리포트
+### STEP 8 · 리포트 — 후보 → 해석 → 검토 → 조립
+
+한 장의 문장(답 · 메시지 · 의미 · 할 일)은 스크립트가 쓰지 않는다. 스크립트는 사실과 후보를 내고, 에이전트가 해석을 쓰고,
+문장을 쓰지 않은 검토자가 판정한 뒤에 조립한다.
 
 ```bash
-python3 scripts/build_report.py --summary taste_summary_커피원두.json --ledger calls_ledger.json -o report.json
+python3 scripts/build_report.py brief taste_summary_커피원두.json --ledger calls_ledger.json
+python3 scripts/build_report.py review-task taste_summary_커피원두.json --ledger calls_ledger.json --analysis analysis.json
+python3 scripts/build_report.py review taste_summary_커피원두.json --analysis analysis.json --verdict PASS --by "문장을 쓰지 않은 검토자"
+python3 scripts/build_report.py assemble taste_summary_커피원두.json --ledger calls_ledger.json --analysis analysis.json -o report.json
 python3 scripts/render_report.py report.json -o report.html
 ```
 
+1. **`brief`** — 결과 파일 옆 `out/`에 `brief.md`(사실 · 후보 · 쓰는 법) · `facts.json` · `candidates.json` · `analysis.template.json`을 쓴다.
+   키워드(품목)를 물었으므로 한 장의 주인공은 그 아래 **취향 표현(낱말 · 함께 쓰인 묶음)** 이다. 스크립트는 «품목 전체와 다르게 쓰이는 표현» 후보를 계산한다 [가정]:
+
+   | 후보 | 기준 |
+   |---|---|
+   | 함께 쓰인다 | STEP 6의 묶음(다른 낱말은 단독) |
+   | 피하는 말로 쓰인다 | 피하는 쓰임 2개 이상이고 원하는 쓰임보다 적지 않다 |
+   | 검색량이 치우친다 | 낱말별 검색량 합의 30% 이상 |
+   | 화면 문장에만 나온다 | 검색어 그룹 0 · 화면 문장 2개 이상 |
+   | 검색어에만 있다 | 화면 문장 0 · 검색량 1,200건 이상 |
+
+   낱말이 든 검색어 · 화면 문장이 10개 미만이면 근거 강도 «낮음»이다. 판정이 «감각어 희소»면 걸린 낱말(셋까지)만 «판정 보류» 후보(낮음)로 낸다.
+   이 스킬은 시계열을 읽지 않으므로 «빠르게 는다 · 새로 나타났다» 후보는 없다.
+2. **해석** — `brief.md`만 읽고 `analysis.json`을 쓴다(모양은 `analysis.template.json` · 견본 `assets/fixtures/analysis.json`). 숫자는 `{{사실 ID}}`로만 쓰고,
+   분모가 10 미만인 비율(`small_base`)은 «`{{W2_UNITS}}` 가운데 `{{W2_AVOID}}`»처럼 수로 쓴다. 본문 문장은 합쇼체, 할 일의 칸은 명사형,
+   메시지는 후보(K 번호)를 가리키고, `so_what`은 (해석) 또는 (가설)로 끝낸다. 근거 강도가 낮은 후보에만 기댄 메시지는 (가설)이다.
+3. **`review-task` → 검토 → `review`** — `out/review_task.md`를 **문장을 쓰지 않은 검토자**(하위 에이전트 · 사람)에게 과제 파일만 넘기고, 판정을 `review`로 적는다.
+   판정은 해석 파일의 지문에 묶인다 — 해석을 고치면 다시 받는다. 세 번째 REVISE(종료 코드 3)에서는 더 고치지 않고 사람에게 넘긴다. 쓴 쪽이 스스로 PASS를 적지 않는다.
+4. **`assemble`** — 공통 검사(`analysis_gate.py`)와 이 스킬의 검사를 통과해야 `report.json`을 낸다. 어긋나면 종료 코드 1과 고칠 목록을 낸다.
+   PASS 기록이 없으면 경계 문장에 초안 표시가 붙고, `--require-review`를 주면 조립하지 않는다. 부록에 검토 기록 표가 들어간다.
+
+이 스킬의 검사(공통 검사에 더해): 피하는 말을 장점으로 내세우는 문장 · 화면 문장에만 나온 낱말에 붙인 검색량 · 값과 다른 순위 말(«검색량이 가장 큰») ·
+검색을 판매 · 선호 · 사람 수로 쓴 말 · 함께 쓰임을 같은 사람의 취향으로 쓴 말 · 화면 문장을 소비자가 한 말로 쓴 말 · 낱말로 효능 · 품질을 단정한 말 ·
+늘고 준다는 말(시계열 없음) · 후보의 대상 낱말이 빠진 메시지 · «세그먼트»(사전으로 묶은 낱말은 세그먼트가 아니다) · 희소 판정인데 낱말을 할 일의 대상으로 쓴 해석.
+
 - `build_report.py`는 STEP 6의 저장 결과와 STEP 1·2·3·5에서 쓴 **호출 원장**만 읽는다. 사실 목록(`facts`)은 저장 값에서 만들고
-  문구 숫자는 `{{F…}}`로만 부른다. `provenance.calls`는 원장을 그대로 옮긴다.
+  `provenance.calls`는 원장을 그대로 옮긴다.
 - 렌더러가 계약 위반(경계 문장 없음 · 사실을 거치지 않은 숫자 · 없는 호출 ID)을 막는다. 렌더하면 `report.calls.csv`(호출 로그)와
   `report.cost.json`(비용 보고서)이 함께 나온다.
 
@@ -309,6 +342,7 @@ taste_collection_{kw}.csv
   `boundary_suspect_share` · `boundary_suspect_tokens` · `n_boundary_rejected` 어절 경계 밖이라 버린 후보 · `n_theme_excluded` 테마 exclude로 버린 출현) · 절단 호출 수 · 검색량 없는 SERP 검색어 · 읽지 않은 블록 · 매개변수 · 산출 파일 이름.
 - `serp_targets.json` — SERP 대상(`lane` A·규모 / B·감각) · 크레딧(`10 × G`) · 예산으로 자른 검색어 · 하한 미달 · 경계 밖 수.
 - `calls_ledger.json` — 호출 원장(`id` · `step` · `at` · `tool` · `params` · `purpose` · `returned` · `cost` · `raw` · `status`).
+- `out/brief.md` · `out/facts.json` · `out/candidates.json` · `out/analysis.template.json` · `out/review_task.md` · `review.json` — STEP 8의 해석 입력 · 검토 과제 · 판정 기록.
 - `report.json` · `report.html` · `report.calls.csv` · `report.cost.json` — STEP 8.
 - `tribe`가 `희소(단위<2)`인 낱말은 묶음 계산에서 빠진 것이다(단위가 하나뿐). `status=단독`은 함께 쓰인 짝이 임계를 넘지 못한 낱말이다.
 - `cohesion`은 묶음 안 쌍의 평균 자카드, `top_pairs`는 함께 나온 단위가 많은 쌍 세 개(`고소+묵직(5)`)다.
@@ -347,33 +381,34 @@ taste_collection_{kw}.csv
 이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고,
 `scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 호출 기록은 렌더러가 검사한다.
-`assets/report.example.json`은 이 스킬의 견본이다 — 커피 원두 합성 픽스처로 `build_report.py`가 만든 그대로다.
-견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `build_report.py --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
+`assets/report.example.json`은 이 스킬의 견본이다 — 커피 원두 합성 픽스처와 견본 해석(`assets/fixtures/analysis.json`)으로 `build_report.py assemble`이 만든 그대로다.
+견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
+견본 해석의 독립 검토 기록은 `assets/fixtures/review.json`이다 — PASS가 아니면 견본 경계 문장에 초안 표시가 그대로 찍힌다.
 렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
-첫 화면 경계 문장(`boundary`): «<키워드>의 연관 검색어와 상위 검색어 검색결과 화면 문구에 나타난 감각어 · 감정어의 크기와 함께 쓰임이며,
-실제 맛 · 사용 경험 · 구매와 화면 밖 리뷰는 관측하지 않았다» — 검색어와 저장된 화면 문구는 관측했고, 경험 · 구매 · 리뷰는 관측하지 않았다.
+첫 화면 경계 문장(`boundary`): «<키워드>의 연관 검색어와 상위 검색어 검색결과 화면 문구에 나타난 감각어 · 감정어의 크기와 함께 쓰임입니다.
+실제 맛 · 사용 경험 · 구매와 화면 밖 리뷰는 관측하지 않았습니다.» — 검색어와 저장된 화면 문구는 관측했고, 경험 · 구매 · 리뷰는 관측하지 않았다.
 
-레이아웃은 **컨설팅 한 장**(`meta.layout: "consulting"`)이다. 읽는 사람은 제품 문구를 정하는 마케터 · 상품기획자이고,
-결정 질문은 «제품 문구에 어떤 맛 · 감각 낱말을 쓰고 어떤 낱말을 피할까»다. 한 장은 `summary` 섹션에서 만든다.
+레이아웃은 **컨설팅 한 장**(`meta.layout: "consulting"` · `meta.unit: "품목"` · `meta.exhibit_level: "취향 표현(낱말 · 함께 쓰인 묶음)"` · `meta.review`)이다.
+읽는 사람은 제품 문구를 정하는 마케터 · 상품기획자이고, 결정 질문은 «제품 문구에 어떤 맛 · 감각 낱말을 쓰고 어떤 낱말을 피할까»다. 한 장은 `summary` 섹션에서 만든다.
 
-| 칸 | 이 스킬이 넣는 것 (`build_report.py`의 틀 문장 — 값에서 조건으로 고른다) |
-|---|---|
-| 답 `lede_html` | «<키워드> 제품 문구는 «묶음 낱말»으로 시험하고, «피하는 말»은 장점으로 쓰지 않는다» + **먼저 할 일** A1. 감각어 희소 · 묶음 없음이면 «취향 낱말로 문구를 정하지 않는다 — 선택 기준의 말로 메시지를 먼저 정한다» |
-| 받침 `support` · 숫자 칩 `kpis` | 묶음 낱말이 든 검색어 검색량 · 피하는 말의 검색량과 피하는 쓰임 비중 · 맛 · 감정 낱말이 든 비중. 그룹 · 문장 · 묶음 수 · 소진 같은 운영 지표는 칩에 두지 않는다(부록) |
-| 핵심 그림 | 낱말별 검색량 가로 막대 — 막대 이름에 «원함» · «피함»(부정 표지가 붙은 쓰임이 원하는 쓰임보다 적지 않은 낱말) |
-| 메시지 2~3 | ① 함께 쓰이는 짝(묶음 검색량 · 낱말별 검색량) ② 피하는 말(검색량 · 피하는 쓰임 비중 · 같은 모양의 낱말) ③ 맛의 말로 찾는 카테고리인가(비중 · 화면에만 나온 낱말). 근거 강도는 낱말이 든 검색어 · 화면 문장 수로 정한다[가정] |
-| 의미 · 권고 | 묶음 낱말 문구 시안을 현행과 나란히 시험 · 피하는 말은 «… 없는 · 덜한» 쪽으로만 쓰기를 권함. 할 일 A1 시안 시험 → A2 피하는 말을 장점으로 쓴 문구 바꾸기(잴 지표 · 판단 기준 · 기준값은 사내 지표) |
-| 위험 · 다음 | 검색 ≠ 구매 · 맛 평가 · 함께 쓰임 ≠ 같은 사람 · 수집 범위(보류면 더 있을 수 있다) · 사전 규칙 · 작은 표본. 다음 질문 — 자사 리뷰에도 같은 낱말이 나오나(0크레딧) · 보류면 연관 검색어를 더 받으면 묶음이 바뀌나 |
-| 받침 자료(접힘) | 발견 카드 D1 · 낱말별 크기 · 함께 쓰인 묶음 표 · 판단 기준 카드(A1 · A2) · 부록(수집 범위 · 전체 낱말 · 근거 문장 · 계산 정의) |
+| 칸 | 누가 쓰나 | 무엇이 들어가나 |
+|---|---|---|
+| 답 `lede_html` · 받침 `support` | 해석(`analysis.json`) | 결론 한 문장 + **먼저 할 일** A1 · 답을 받치는 낱말 사실 2~3줄(숫자 칩과 겹치지 않게) |
+| 숫자 칩 `kpis` | 스크립트 | 품목 합계(맥락) — 맛 · 감정 낱말이 든 비중 · 사전에 걸린 낱말 · 함께 쓰인 묶음 · 읽은 검색어 · 화면 문장. 분모가 10 미만이면 비중 대신 수 |
+| 핵심 그림 두 장 | 스크립트 | ① 낱말별 검색량 막대 — 낱말 전체를 같은 축에, 이름에 축과 «원함» · «피함» ② 같은 순서의 낱말별 화면 문장 수 |
+| 메시지 2~4 | 해석 | 후보(K 번호)에서 고른 메시지 · 사실 2~4줄 · `so_what`((해석)/(가설)). 근거 강도와 약한 이유는 스크립트가 후보에서 붙인다 |
+| 의미 · 권고 | 해석 | «…을 권합니다» + 보지 않은 것 · 할 일 1~3(대상 낱말 · 근거 · 잴 지표 · 늘리는 조건 · 멈추는 조건). 기준값은 스크립트가 대상 낱말의 검색량 사실로 붙인다 |
+| 위험 · 다음 | 스크립트 + 해석(선택) | 검색 ≠ 구매 · 맛 평가 · 함께 쓰임 ≠ 같은 사람 · 수집 범위 · 사전 규칙 · 시계열 없음 · 근거가 약한 표현. 다음 질문 — 자사 리뷰에도 같은 쓰임인가 · 보류면 더 받으면 바뀌나 |
+| 받침 자료(접힘) | 스크립트 | 낱말별 크기 · 함께 쓰인 묶음 · 후보 표 · 부록(수집 범위 · 후보 기준 [가정] · 검토 기록 · 전체 낱말 · 근거 문장 · 계산 정의) |
 
 트렌드 섹션은 넣지 않는다 — 이 스킬은 시계열을 읽지 않는다. 화면 말(계약 §3-9): 묶음 번호 · 연구 용어(자카드 · 절단 · limit) ·
 도구 이름은 한 장에 쓰지 않고 «함께 쓰인 정도» · «최대치까지 돌아온 호출» · «연관 검색어 호출»로 쓴다. 할 일은 순서로만 말한다.
-`selftest_taste.py`가 한 장의 칸(layout · 답 · 핵심 그림 · 메시지 · 의미 · 권고 · 위험 · 다음 · 받침 접힘 · 화면 말)을 묶음 · 희소 두 경우로 검사한다.
+`selftest_taste.py`가 한 장의 칸(layout · 층 · 답 · 핵심 그림 · 메시지 · 의미 · 권고 · 위험 · 다음 · 받침 접힘 · 화면 말)을 묶음 · 희소 두 경우로 검사한다.
 
 `report.json`의 `facts`(사실 목록)는 **스크립트의 저장 계산 결과**에서 만든다 — 문구의 숫자는 `{{ID}}`로만 쓴다.
 `provenance.calls`(호출 순서 · 조건 · 반환 수 · 비용 · 원본 파일)는 **수집 스크립트의 원장**에서 만든다 — 손으로 적지 않는다.
 
 호출 원장을 남기는 단계: STEP 1(시드 `keyword_info`) · STEP 2(`intent_finder` 호출마다) · STEP 3(유니버스 `keyword_info`) ·
 STEP 5(`serp` 호출마다)에서 응답을 저장하는 즉시 `taste_ledger.py`로 원본 파일 경로와 `cost_detail.total_cost`를 `calls_ledger.json`에 쓴다.
-STEP 8의 `build_report.py`가 이 원장을 `provenance.calls`로 옮긴다.
+STEP 8의 `build_report.py assemble`이 이 원장을 `provenance.calls`로 옮긴다.

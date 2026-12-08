@@ -2,7 +2,7 @@
 
 ListeningMind DaaS 검색 데이터로 시장을 읽는 **에이전트 스킬 모음**입니다. Claude Code·Claude Desktop 등 스킬을 읽는 에이전트 호스트에 그대로 넣어 쓸 수 있습니다.
 
-MIT 라이선스입니다. 데이터는 포함돼 있지 않습니다 — 스킬은 여러분의 ListeningMind DaaS API 키로 동작합니다.
+MIT 라이선스입니다. 분석용 시장 데이터는 포함돼 있지 않습니다. 스킬은 여러분의 ListeningMind DaaS API 키로 동작합니다. 리포트 견본과 픽스처는 합성 값입니다. 다만 연결 시험용 응답 견본(`plug-into-your-ai-agents`의 `assets/dryrun/`)에는 실제 응답 원문이 일부 들어 있습니다(검색어 군집과 검색 경로 응답은 계정 사용량만, 검색량 응답은 지표 수치를 가상값으로 바꿨습니다).
 
 ## 들어 있는 것
 
@@ -50,7 +50,7 @@ v1.5의 태스크 스킬 12종은 이전에 카드로 공개했던 카탈로그 
 
 이름을 바꾼 것은 데이터가 뒷받침하지 못하는 약속(«전체 구매 경로», «진짜 점유율», «실시간», «6개월 앞서»)을 빼기 위해서입니다. 검색 데이터는 월 단위이고, 점유는 검색량 기준 근사이며, 여정은 같은 세션에서 앞뒤로 이어진 검색만 잡습니다.
 
-`shared/`에는 모든 스킬이 공유하는 데이터 계약(`lm-data-contract.md`)과 스크립트, 그리고 리포트를 내는 스킬이 쓰는 렌더링 계약(`references/report-contract.md`)과 공통 렌더러(`scripts/render_report.py`), 우리 회사 맥락으로 도는 스킬이 쓰는 맥락 파일 스키마(`references/context-schema.md`)가 있습니다. 회사 맥락이 담긴 스킬 폴더와 `work/` 실행 결과는 공개 키트에 올리지 않습니다. 각 스킬 폴더에는 그 스킬이 쓰는 것의 사본이 들어 있습니다(에이전트는 스킬 폴더 밖을 읽지 않습니다). 지금 실린 12종은 데이터 계약과 스크립트만 씁니다. 렌더링 계약 · 공통 렌더러 · 맥락 파일 스키마는 `lm-skill-creator`로 `--report` · `--context`를 붙여 새로 만드는 스킬에 복사됩니다. `shared/verify_shared.py`가 사본이 낡지 않았는지 해시로 검사합니다.
+`shared/`에는 모든 스킬이 공유하는 데이터 계약(`lm-data-contract.md`)과 스크립트, 그리고 리포트를 내는 스킬이 쓰는 렌더링 계약(`references/report-contract.md`)과 공통 렌더러(`scripts/render_report.py`), 우리 회사 맥락으로 도는 스킬이 쓰는 맥락 파일 스키마(`references/context-schema.md`)가 있습니다. 회사 맥락이 담긴 스킬 폴더와 `work/` 실행 결과는 공개 키트에 올리지 않습니다. 각 스킬 폴더에는 그 스킬이 쓰는 것의 사본이 들어 있습니다(에이전트는 스킬 폴더 밖을 읽지 않습니다). 처음 실린 12종은 데이터 계약과 스크립트만 씁니다. 리포트를 내는 스킬은 렌더링 계약과 공통 렌더러 사본을 함께 싣고, 한 장의 문장을 해석 · 검토 · 조립으로 내는 스킬은 공통 검사(`scripts/analysis_gate.py`) 사본도 싣습니다. 새 스킬에는 `lm-skill-creator`의 `--report` · `--context`가 이 자산을 복사합니다. `shared/verify_shared.py`가 사본이 낡지 않았는지 해시로 검사합니다.
 
 `lm-skill-creator`만은 예외로 **저장소 전체(클론)에서 실행**합니다 — 새 스킬 골격을 루트의 `shared/` 정본에서 복사해 만들기 때문입니다.
 
@@ -62,6 +62,7 @@ v1.5의 태스크 스킬 12종은 이전에 카드로 공개했던 카탈로그 
 ## 시작하기
 
 ```bash
+# 0) Python 3.12 이상이 필요하다 (python3 --version 으로 확인)
 # 1) 스킬을 에이전트가 읽는 위치에 둔다 (예: Claude Code)
 cp -r skills/map-your-market ~/.claude/skills/
 

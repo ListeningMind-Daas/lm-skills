@@ -1,6 +1,6 @@
 [
  {
-  "note": "합성 — dev 응답의 최상위 키·cost_detail 모양(1×1 · 출력 무과금)을 따르고 값은 합성",
+  "note": "합성 — 실제 응답의 최상위 키·cost_detail 모양(1×1 · 출력 무과금)을 따르고 값은 합성",
   "body": {
    "result": "OK",
    "reason": "SUCCESS",

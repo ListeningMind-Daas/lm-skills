@@ -81,7 +81,7 @@ SCHEMA = """report.json
   {"type": "details", "summary": "…", "blocks": [ … ]}
   {"type": "message", "id": "M1", "head": "개조식 결론 한 줄", "points": ["사실 문장 {{F1}}", "…"](2~5),
    "so_what": "그래서 무엇을 뜻하나 … (해석) 또는 (가설)", "strength": "높음|중간|낮음"(선택), "note": "근거 강도 이유"(선택), "chart": 차트 블록(선택)}
-  {"type": "implication", "html": "먼저 검토할 방향 … 을 권함", "unreviewed": ["비용", "…"]}      ← 고객사에 주는 의미
+  {"type": "implication", "html": "먼저 검토할 방향 … 을 권합니다", "unreviewed": ["비용", "…"]}      ← 고객사에 주는 의미
   {"type": "risks", "items": ["검색은 판매가 아니다 …", "…"]}                                      ← 위험과 모르는 것
   {"type": "next", "steps": ["A1 → A2 → A3 순서 …"], "questions": [{"q": "다음에 답할 질문", "how": "확인 방법",
    "cost": "추가 비용", "branches": [{"if": "결과", "then": "이어질 행동"}]}]}                       ← 다음 단계 · 다음 질문
@@ -558,7 +558,7 @@ def svg_bar(d):
     unit = d.get("value_unit", "")
     nums = [v for v in vals if v is not None]
     if not nums:
-        return '<p class="note">값이 없어 차트를 그리지 않는다</p>'
+        return '<p class="note">값 없음 · 차트 생략</p>'
     labs = []
     for i, v in enumerate(vals):
         if v is None:
@@ -604,13 +604,13 @@ def heatmap(d):
             tds.append(f'<td class="hm" style="--a:{a:.2f}"><b>{fmt(v)}</b><small>{fmt(rv)}</small></td>')
         body.append(f'<tr><th scope="row">{esc(r)}</th>{"".join(tds)}</tr>')
     return (f'<div class="tbl"><table class="heat"><thead><tr><th></th>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
-            f'<p class="note">칸의 큰 숫자 = 정규화 지수 · 작은 숫자 = 절대 검색량. 색은 지수의 높낮이를 보조한다.</p></div>')
+            f'<p class="note">칸의 큰 숫자 = 정규화 지수 · 작은 숫자 = 절대 검색량 · 색 = 지수 높낮이 보조</p></div>')
 
 
 def svg_scatter(d):
     pts = [p for p in d.get("points") or [] if p.get("x") is not None and p.get("y") is not None]
     if not pts:
-        return '<p class="note">점이 없어 차트를 그리지 않는다</p>'
+        return '<p class="note">점 없음 · 차트 생략</p>'
     W, H, L, R, T, B = 860, 380, 70, 180, 20, 50
     xs, ys = [p["x"] for p in pts], [p["y"] for p in pts]
     x0, x1 = min(xs + [0]), max(xs) or 1; y0, y1 = min(ys + [0]), max(ys) or 1
@@ -652,7 +652,7 @@ def svg_flow(d):
     nodes = {n["id"]: n for n in d.get("nodes") or []}
     stages = d.get("stages") or []
     if not nodes or len(stages) < 2:
-        return '<p class="note">노드가 부족해 맵을 그리지 않는다</p>'
+        return '<p class="note">노드 부족 · 맵 생략</p>'
     root = next(i for i, n in nodes.items() if not n.get("parent"))
     kids = {}
     for i, n in nodes.items():
@@ -737,7 +737,7 @@ def chart_html(b, facts):
     extra = ""
     if kind == "line" and d.get("raw"):
         extra = f'<details><summary>원수치 표</summary>{table_html(d["raw"], facts)}</details>'
-    norm = '<p class="note">정규화 보기 — 원수치는 아래 표를 본다</p>' if d.get("normalized") else ""
+    norm = '<p class="note">정규화 보기 · 원수치는 아래 표</p>' if d.get("normalized") else ""
     return (f'<figure class="fig wide"><figcaption><b>{esc(m.get("title"))}</b>'
             f'<span class="take">{sub_facts(m.get("takeaway"), facts)}</span></figcaption>{norm}'
             f'<div class="scroll">{body}</div>{meta_html(m, facts)}{extra}</figure>')
@@ -915,7 +915,7 @@ def provenance_html(pv):
     kv = [("이번 산출물 소진", f'{fmt(cs["total"])} {unit} — 호출 {cs["calls"]}건의 비용 합(응답 cost_detail 합산)'),
           ("재사용 호출", f'{cs["reused"]}건 (비용 0)'),
           ("견적 대비", f'견적 {fmt(est)} {unit} · 차이 {"+" if cs["total"] - est > 0 else ""}{fmt(cs["total"] - est)} {unit}' if isinstance(est, (int, float)) else "견적 기록 없음"),
-          ("월간 누적", f'{fmt(cs["monthly_used"])} {unit} — 이번 달 계정 전체 사용량이며 잔여량이 아니다' if cs["monthly_used"] is not None else "기록 없음")]
+          ("월간 누적", f'{fmt(cs["monthly_used"])} {unit} — 이번 달 계정 전체 사용량(잔여량 아님)' if cs["monthly_used"] is not None else "기록 없음")]
     kvh = "".join(f'<tr><th scope="row">{a}</th><td>{b}</td></tr>' for a, b in kv)
     return (f'<h3 id="calls-seq">호출 순서</h3><ol class="calls">{seq}</ol>'
             f'<h3 id="calls-log">호출 로그</h3><div class="tbl wide"><table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
@@ -1088,7 +1088,7 @@ def render_dashboard(r, facts, meta, secs, acts, title) -> str:
 {kpis_html(r, facts)}<p class="lede">{sub_facts(r.get("lede_html"), facts)}</p>
 <nav class="tabs" aria-label="섹션">{"".join(tabs)}</nav></header>
 {"".join(body)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.3 · 공통 렌더러 render_report.py · 레이아웃 dashboard</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.4 · 공통 렌더러 render_report.py · 레이아웃 dashboard</footer>
 </div><script>{JS}</script></body></html>"""
 
 
@@ -1135,7 +1135,7 @@ def render_consulting(r, facts, meta, secs, acts, title) -> str:
 <section class="two"><div class="box">{risk}</div><div class="box">{nxt}</div></section>
 <h2 class="bk">받침 자료</h2>
 {"".join(back)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.3 · 공통 렌더러 render_report.py · 레이아웃 consulting</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.4 · 공통 렌더러 render_report.py · 레이아웃 consulting</footer>
 </div><script>{JS}</script></body></html>"""
 
 
@@ -1172,7 +1172,7 @@ def render(r: dict) -> str:
 <h1>{title}</h1><p class="boundary" role="note">{sub_facts(esc(r.get("boundary")), facts)}</p>
 {kpis_html(r, facts)}<p class="lede">{sub_facts(r.get("lede_html"), facts)}</p></header>
 {"".join(body)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.3 · 공통 렌더러 render_report.py</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.4 · 공통 렌더러 render_report.py</footer>
 </main></div><script>{JS}</script></body></html>"""
 
 

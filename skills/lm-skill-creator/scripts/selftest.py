@@ -214,7 +214,8 @@ def main():
             if d: print(f"      {d.strip()[:200]}")
         return 1
     print("통과 — 골격 생성 · 의무 선언 · 공유 자산 부재 시 중단(정본 무손상) · "
-          "감사기(막음/칸 안 ⬜/빈 4-Label/사본·description 단어/표 머리 결정식/면제) · 골격 selftest 실패 · 사본 동기")
+          "감사기(막음/칸 안 ⬜/빈 4-Label/사본·description 단어/표 머리 결정식/면제) · 골격 selftest 실패 · "
+          "사본 동기")
     return 0
 
 

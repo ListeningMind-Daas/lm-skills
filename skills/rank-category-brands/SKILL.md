@@ -17,11 +17,12 @@ description: |
   경계: 이 스킬은 **자사 대 경쟁사 모니터가 아니다.** 관점 브랜드 하나를 두고 경쟁사와 월별 점유 · 메시지(수식어)
   · 갭 경고를 매달 보는 요청은 `benchmark-competitors`, 정해진 몇 개 브랜드의 SoV 한 장과 표기변형 수집(intent_finder)이
   필요하면 `track-search-share`로 보낸다. 이 스킬은 **많은 브랜드를 한 분야에서 줄 세우고 3년 변화와 세그먼트 순위**를 낸다.
+  자사 브랜드를 주면 한 장에 자사의 순위 · 증감 · 가장 가까운 경쟁 브랜드와의 차이를 함께 낸다(없으면 생략하고 그렇게 적는다).
   브랜드가 아니라 키워드 지도가 필요하면 `map-your-market`, 뜨는 검색어는 `spot-trends`. 검색 순위는 판매 순위가 아니다 —
   "시장 점유율"을 요청받아도 검색량 기준 근사로 고쳐 말하고 진행한다.
 license: MIT
 metadata:
-  version: "0.1.3"
+  version: "0.2.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly,share,report; traps=T1,T2,T3,T4,T5,T6,T8 -->
@@ -86,7 +87,8 @@ metadata:
 | `scripts/plan_queries.py` | 1단 요청 목록(`combos`) · 2단 대상 선별과 크레딧 식(`stage2`) — **이 스킬 고유** | STEP 2 · 3 |
 | `scripts/log_call.py` | 호출 원장 — 원본 응답의 `cost_detail` · 반환 수 · 데이터 마지막 달을 `ledger.jsonl`에 한 줄씩 | STEP 2 · 3 |
 | `scripts/rank_brands.py` | 순위 · 하한/상한 · 전년 동기 · 3년 흐름 · 두 분모 점유 · 성별/연령대 순위 — **이 스킬 고유** | STEP 5 |
-| `scripts/build_report.py` | 저장 결과 + 원장 → `report.json`(사실 목록 · `{{ID}}` 문구 · 호출 기록) — **이 스킬 고유** | STEP 7 |
+| `scripts/build_report.py` | 저장 결과 + 원장 → 해석 입력(`brief`) · 검토 과제(`review-task` · `review`) · 해석 검사와 `report.json`(`assemble`) — **이 스킬 고유** | STEP 7 |
+| `scripts/analysis_gate.py` | 해석 파일의 공통 검사와 독립 검토 기록 (공유 사본 — 고치지 않는다) | STEP 7 |
 | `scripts/rank_common.py` | 위 셋이 공유하는 사전 읽기 · 키워드 귀속 · 기간 창 규칙 | — |
 | `scripts/series_dedup.py` | 같은 검색의 중복 판정 · canonical (공유 사본 — 고치지 않는다) | — |
 | `scripts/check_refmonth.py` | 데이터 기준월 · 지연 · 마지막 달 완결성 (공유 사본) | STEP 4.5 |
@@ -97,8 +99,8 @@ metadata:
 | `scripts/selftest_rank.py` | 이 문서의 예시 명령 · 컬럼 목록 · 함정 처리 검증 (합성 픽스처) | 스킬 수정 후 |
 | `assets/brands.running-shoes-kr.example.json` | 브랜드 사전 예시 (러닝화 KR · 공개 브랜드 · 순위를 뜻하지 않음) | STEP 1 |
 | `assets/themes.template.json` | 공유 분류 사전 템플릿 — 브랜드 사전은 이 스키마에 스킬 키를 더한 것 | STEP 1 참고 |
-| `assets/fixtures/` | 합성 1단 · 2단 응답 (실측 아님) — selftest 전용 | — |
-| `assets/report.example.json` | 이 스킬의 리포트 견본 (합성 픽스처로 `build_report.py`가 만든 것) | STEP 7 참고 |
+| `assets/fixtures/` | 합성 1단 · 2단 응답 (실측 아님) · 견본 해석 `analysis.json` · 그 검토 기록 `review.json` — selftest 전용 | — |
+| `assets/report.example.json` | 이 스킬의 리포트 견본 (합성 픽스처 + 견본 해석으로 `build_report.py assemble`이 만든 것) | STEP 7 참고 |
 
 ## 사전 확인
 
@@ -283,17 +285,38 @@ python3 scripts/rank_brands.py stage2_all.json --config brands.json --category r
 
 - 순위 변화의 **원인**(출시 · 광고 · 이슈 · 가격)은 이 스킬이 답하지 않는다. 동향으로 쓰고 인과로 단정하지 않는다.
 
-### STEP 7 · 리포트
+### STEP 7 · 리포트 — 후보 → 해석 → 검토 → 조립
+
+리포트의 문장은 스크립트가 틀로 찍지 않는다. 스크립트는 사실과 후보까지 내고, 문장은 해석 단계가 쓰고, 쓰지 않은 검토자가 판정한다.
 
 ```bash
-python3 scripts/build_report.py --outdir out --category running-shoes-kr --ledger ledger.jsonl --estimate 244 -o report.json
+python3 scripts/build_report.py brief out/rank_summary_running-shoes-kr.json --ledger ledger.jsonl --own 아식스
+```
+
+`out/`에 `brief.md`(사실 · 후보 · 쓰는 법) · `facts.json` · `candidates.json` · `analysis.template.json`이 나온다.
+`--own`은 자사 브랜드(사전의 정식 이름)다. `--context context.json`을 주면 `brands.ours` 중 순위에 오른 첫 브랜드를 쓴다.
+**자사를 주지 않으면 자사 관점을 생략하고 한 장에 그렇게 적는다** — 그때 해석에 «자사»를 쓰면 조립이 막힌다. 견본의 아식스는 공개 예시 브랜드일 뿐이다.
+
+**해석** — `brief.md`만 근거로 `analysis.json`을 쓴다(모양은 `analysis.template.json`). 품목을 물었으니 **주인공은 브랜드**다:
+메시지는 «품목과 다르게 움직이는 브랜드» 후보(K 번호)에서 고르고, 숫자는 `{{사실 ID}}`로만 쓴다. 본문 문장은 합쇼체, 할 일 칸은 명사형이다.
+
+```bash
+python3 scripts/build_report.py review-task out/rank_summary_running-shoes-kr.json --ledger ledger.jsonl --own 아식스 --analysis analysis.json
+python3 scripts/build_report.py review out/rank_summary_running-shoes-kr.json --analysis analysis.json --verdict PASS --by "검토자"
+```
+
+`review-task`가 낸 `out/review_task.md`를 **문장을 쓰지 않은 검토자**(다른 에이전트 · 사람)에게 과제 파일만 넘겨 PASS · REVISE 판정을 받고,
+그 판정을 `review`로 적는다(위 예시의 PASS 자리에 받은 판정을 넣는다 — 스스로 PASS를 적지 않는다). 판정은 해석 파일 지문에 묶여 해석을 고치면 무효가 된다.
+REVISE면 고쳐 다시 받고, **세 번째 REVISE에서 멈추고**(종료 코드 3) 사람에게 넘긴다.
+
+```bash
+python3 scripts/build_report.py assemble out/rank_summary_running-shoes-kr.json --ledger ledger.jsonl --own 아식스 --analysis analysis.json --estimate 244 -o report.json
 python3 scripts/render_report.py report.json -o report.html
 ```
 
-`build_report.py`가 사실 목록(`facts`)을 `out/`의 저장 결과에서만 만들고, 문구 숫자는 `{{F…}}`로만 부른다.
-증감률 1위와 절대 증감 1위가 다르면 둘 다 적고, 방향어(늘었다 · 줄었다)는 값의 부호에서 고른다. 게이트 미만 브랜드는
-헤드라인 · 순위 문장의 주어로 쓰지 않는다. `provenance.calls`는 `ledger.jsonl`에서 만든다. 렌더러가 계약 위반을 찾으면
-렌더하지 않는다 — 고칠 곳은 `build_report.py`나 결과이지 사실 목록에 숫자를 손으로 넣는 것이 아니다.
+`assemble`은 공통 검사(`analysis_gate.py`)와 이 스킬 고유 검사를 통과해야 `report.json`을 낸다. 어긋나면 종료 코드 1과 고칠 목록을 낸다.
+검토 PASS가 없으면 경계 문장에 초안 표시가 붙는다(`--require-review`를 주면 PASS 없이는 조립하지 않는다).
+`provenance.calls`는 `ledger.jsonl`에서 만든다. 렌더러가 계약 위반을 찾으면 렌더하지 않는다 — 고칠 곳은 해석이나 결과이지 사실 목록에 숫자를 손으로 넣는 것이 아니다.
 
 ## 산출물
 
@@ -362,41 +385,68 @@ keyword_map_{category}.csv — 2단 응답 행 + 1단에만 있는 행 (귀속 �
 이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고,
 `scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 호출 기록은 렌더러가 검사한다.
-`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처를 STEP 2~7대로 돌려 `build_report.py`가 만든 것이다.
-견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `build_report.py --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
+`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처를 STEP 2~7대로 돌리고 견본 해석(`assets/fixtures/analysis.json`)과 그 검토 기록(`review.json`)으로 `build_report.py assemble`이 만든 것이다.
+견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
+견본 해석은 독립 검토에서 세 번 고쳐 쓰기 판정을 받아 멈췄다가, 사람의 승인 뒤 고쳐 다시 검토받아 통과했다(고쳐 쓰기 네 번 뒤 PASS · 기록은 `review.json` · 스스로 PASS를 적지 않는다).
 렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
-첫 화면 경계 문장(`boundary`): «{분석 월}까지의 {분야} 분야 검색 관심 순위이며, 판매 점유 · 원인 · 기준월 이후 변화는 관측하지 않았다»
+첫 화면 경계 문장(`boundary`): «{분석 월}까지의 {품목} 품목 브랜드 검색 관심 순위입니다. 판매 · 원인 · 기준월 이후 변화는 관측하지 않았습니다.»
+(+ 자사 브랜드가 없으면 «자사 관점은 생략했습니다» · 별칭 누락 의심이 있으면 «브랜드 없는 검색의 비중은 판정을 보류했습니다» · 검토 PASS 전이면 초안 표시)
 
-레이아웃은 **컨설팅 한 장**(`meta.layout: "consulting"` · 계약 §8-1)이다. 결정 질문은 «이 분야 검색 관심은 누가 쥐고 있고 누가 오르나 —
-무엇부터 할까»이고, 한 장은 요약 섹션에서 만든다. 문장은 `build_report.py`가 값에서 고르는 틀 문장이다.
+레이아웃은 **컨설팅 한 장**(`meta.layout: "consulting"` · 계약 §8-1)이다. 입력 층은 **품목**(`meta.unit`), 한 장의 주인공은 그 한 단계 아래인 **브랜드**(`meta.exhibit_level`)다.
+품목 합계는 숫자 칩(맥락)으로만 두고, 메시지는 품목과 다르게 움직이는 브랜드에서 고른다. 결정 질문은 «이 품목에서 어느 브랜드가 품목과 다르게 움직이고, 자사는 무엇부터 바꿔야 하나»다.
 
-| 칸 | 이 스킬이 넣는 것 | 값에서 고르는 조건 |
+**누가 무엇을 쓰나**
+
+| 칸 | 누가 | 내용 |
 |---|---|---|
-| 답 `lede_html` | 결론 한 문장(논브랜드 몫 · 1위 · 가장 빠르게 오르는 브랜드와 그 증감률 · 절대 증감) + «먼저 할 일 A1» | 논브랜드 몫 ≥ 1위 브랜드의 분야 전체 중 몫이면 «가장 큰 몫은 브랜드를 정하지 않은 검색» · 별칭 누락 의심이 있으면 논브랜드 판정 보류 · 증감률 1위와 절대 증감 1위가 다르면 둘 다 |
-| `support` · 숫자 칩 | 1위의 검색량 · 두 몫 / 상승 1위의 전년 → 최근 / 논브랜드 검색량 · 몫. 칩 = 1위 몫 · 논브랜드 몫 · 상승 1위 증감률 + 절대 증감(+ 부호) | 증감률 칩은 절대 증감 칩과 함께만 |
-| 핵심 그림 | 브랜드별 분야 검색량 가로 막대(논브랜드 함께 · 옆에 전년 대비 절대 증감) — «1위» · «가장 빠른 상승» 표시 | 전년 검색량이 작아 증감률 순위에서 뺀 브랜드는 «가장 빠른 상승»이 되지 않는다(T4) |
-| 메시지 M1~M3 | M1 구도(1위 · 상위 3 몫 · 순위 뒤집힘) · M2 변화(상승 1위 · 절대 증감 1위 · 가장 크게 준 브랜드) · M3 논브랜드(몫 · 상위 검색어) — so-what 은 (해석)/(가설)로 끝 | 1위 몫 50% 이상이면 «1강 구도» · 뒤집힘에 1위가 있으면 «1위도 바뀐다» · 증감률 비교 대상이 없으면 M2 를 뺀다 |
-| 의미 | «1위 몫을 기준선으로 두고 … 먼저 검토하기를 권함» + 보지 않은 것(비용 · 판매 · 어느 브랜드의 입장인지) | — |
-| 권고 `tasks` | 브랜드 판단 할 일 1~3: 브랜드 없는 검색을 잡는 분야 콘텐츠 · 빠르게 오르는 브랜드에 맞춘 대응 메시지 · 1위 몫을 기준선으로 한 목표 몫 — 각 why · kpi(무엇으로 잴까 · 기준값 · 판단 기준) | 논브랜드가 가장 크고 의심이 없으면 분야 콘텐츠가 A1, 아니면 상승 대응이 A1 · 의심이 있으면 분야 콘텐츠를 뺀다 · 오른 브랜드가 없으면 상승 대응을 뺀다 |
-| 위험 · 다음 | 검색 ≠ 판매 · 사전 밖 브랜드 · 브랜드명 단독 제외 · 마지막 달 · 원인 미판정 · 세그먼트 추정 / 다음 질문(상승이 이어지나 · 표기 합산 순위 · 별칭 보강 · 판매 순위와 같은 방향인가 — 결과별 행동) | 재측정 · 확인은 할 일이 아니라 다음 질문이다 |
+| 사실 목록 `facts` | 스크립트 | 품목 `C_…` · 브랜드 없는 검색 `NB_…` · 브랜드 `B{순위}_…`(검색량 · 순위 · 검색량 기준 비중 · 전년 → 최근 · 증감 · 증감률 · 품목과의 차이 · 비중 변화 · 순위 변화 · 세 해 변화) · 자사 `OWN_…`(순위 · 가장 가까운 경쟁 브랜드와의 차이 · 표기 합산 기준 차이) · 브랜드 수 `N_…` · 후보 기준 `TH_…` |
+| 후보 `candidates` | 스크립트 | 아래 여섯 종류 · `id(K…)` · `kind` · `brand` · 근거 사실 · 근거 강도(중간/낮음) · 약한 이유 |
+| 숫자 칩 · 핵심 그림 · 받침 표 | 스크립트 | 칩 = 품목 검색량 · 품목 증감 · 품목 증감률 · 브랜드 없는 검색의 비중. 그림 ① 브랜드별 12개월 검색량(브랜드 없는 검색 함께 · 옆에 절대 증감 · «1위» · «자사» 표시) ② 브랜드별 전년 대비 증감률과 «품목 전체» 막대(같은 축) |
+| 답 · 제목 · support · 메시지 · 의미 · 할 일 | 해석 단계 | `analysis.json` — 숫자는 `{{사실 ID}}`로만. 선택으로 `risks` · `next_questions` |
+| 위험 · 다음 질문 · 부록 | 스크립트(+ 해석이 더한 것) | 검색 ≠ 판매 · 사전 밖 브랜드 · 브랜드명 단독 제외 · 마지막 달 · 원인 미판정 · 표기 합산 순위 · 증감률 없는 브랜드 · 자사 생략 / 판매 방향 대조 · 표기 합산 검색어 대조(결과별 행동) / 집계 규칙 · 후보 기준 · 검토 기록 |
 
-회사 맥락(자사 브랜드)을 받지 않는 스킬이라 할 일 · 의미 문장은 관점 중립(«대응하는 브랜드»)으로 쓴다.
-화면 문구는 업무 말로 쓴다 — 하한/상한 → 보수 기준 / 표기 합산 · 기저 게이트 → «전년 검색량이 작은 브랜드» · 1단/2단 → 1차 선별 / 월별 조회.
+**후보 — 품목과 다르게 움직이는 브랜드** (기준은 `build_report.py`의 상수 · 모두 `[가정]` · 부록에 적힌다)
 
-| 받침 섹션(`kind` · 접힘) | 넣는 것 | 쓰는 지표 · 차트 |
+| `kind` | 뜻 | 기준 |
 |---|---|---|
-| `trend` | 전년 대비 표(base · compare · abs_change · pct_change) · 세 해 흐름 선(세 해 연속 늘어난 브랜드를 takeaway 로) · 증감률 막대(+ 절대 증감) | `yoy_*` · `volume_y2/y1/y0` |
-| `structure` | 점유 표(보수 · 표기 합산 · 두 분모) · 성별/연령대 지수 히트맵(+ 세그먼트 검색량 raw) · 세그먼트 1~3위 표(kr) | `share_*` · `segment_rank` |
-| `action` | 할 일과 같은 id 의 판단 기준 카드(가설 · 결과물 · 내부 데이터 이름 · 넓힐/고칠/멈출 조건) | 할 일의 근거 사실 |
-| `appendix` | 기준월/조회일/지연 · 창 정의 · 두 분모 · 제외 규칙 · [가정] 규칙 · 데이터 공백 · 별칭 누락 의심 표 + 렌더러의 사실 목록 · 호출 기록 · 비용 | 요약 JSON · 원장 |
+| `faster` | 품목보다 빠르게 는다 | 브랜드 증감률 − 품목 증감률 ≥ 10%p(증감률이 양수일 때) |
+| `opposite` | 품목과 반대로 움직인다(품목은 느는데 혼자 준다) | 부호가 반대이고 증감률 크기 ≥ 3% |
+| `rank` | 순위가 바뀐다 | 전년 순위 ≠ 최근 순위(두 해 모두 값이 있는 브랜드끼리) |
+| `share` | 품목 안 검색량 기준 비중이 달라진다 | 비중 변화 ≥ 1%p |
+| `driver` | 품목 증감의 큰 몫이다 | 브랜드 증감 ÷ 품목 증감 ≥ 30%(같은 방향) |
+| `own_gap` | 자사와 가장 가까운 경쟁 브랜드의 차이가 달라진다(자사를 줬을 때만) | 차이 변화 ≥ 전년 차이의 10% |
 
-`report.json`의 `facts`(사실 목록)는 **스크립트의 저장 계산 결과**에서 만든다 — 문구의 숫자는 `{{ID}}`로만 쓴다.
+전년 검색량이 작아 증감률을 내지 않은 브랜드(T4)는 후보가 되지 않는다. 근거 강도는 다음일 때 «낮음»이다: 세 해 흐름을 계산하지 못했다 ·
+최근 석 달 방향이 열두 달 방향과 다르다 · 별칭 누락 의심이 있다 · (순위 후보) 표기를 모두 더해 세면 순위가 다르다 · (자사 차이 후보) 표기를 모두 더해 세면 가장 가까운 브랜드가 달라진다.
+낮은 후보에만 기댄 메시지는 `so_what`을 (가설)로 써야 한다.
+
+**이 스킬 고유 검사** (공통 검사 뒤에 건다 · 어긋나면 조립하지 않는다)
+
+- «점유»를 쓰지 않는다 — 검색량 기준 비중은 «검색량 기준 비중»으로 쓴다
+- 방향어와 부호 — 값은 줄었는데 «는다», 늘었는데 «준다»로 쓴 구절
+- «가장 빠르게»의 주어는 증감률 1위, «가장 많이 는»의 주어는 절대 증감 1위 브랜드
+- 전년 검색량이 작아 증감률을 내지 않은 브랜드를 답 · 헤드라인 · 할 일의 주어로 쓰지 않는다(T4)
+- 별칭 누락 의심이 있으면 브랜드 없는 검색 사실(`NB_…`)을 답 · 헤드라인 · 그래서 · 할 일에 쓰지 않는다(판정 보류)
+- 자사를 받았으면 답에 자사가 나오고 할 일 하나 이상의 대상이 자사다 · 받지 않았으면 «자사»를 쓰지 않는다
+- 위험 · 다음 질문도 합쇼체로 끝낸다
+
+공통 검사는 칸의 모양 · 후보를 가리키는 메시지 수 · 합쇼체와 명사형 · 날짜와 실행 시기 · 줄표 · 꾸미는 말 · 내부 말 · 사실 목록 밖 숫자 · 분모 10 미만 비율(`UP_RATE` 대신 `N_BR` · `N_UP`) · 글자 수(1,300자)를 본다.
+
+화면 문구는 업무 말로 쓴다 — 하한/상한 → 보수 기준 / 표기 합산 · 논브랜드 → 브랜드 없는 검색 · 성별/연령대 = 고객층(«세그먼트»라고 쓰지 않는다) · 1단/2단 → 1차 선별 / 월별 조회.
+
+| 받침 섹션(`kind` · 접힘) | 넣는 것 |
+|---|---|
+| `trend` | 브랜드별 전년 대비 표(base · compare · abs_change · pct_change · 순위 전년 → 최근 · 품목 전체 행) · 세 해 흐름 선 |
+| `structure` | 검색량 기준 비중 표(보수 · 표기 합산 · 두 분모) · 고객층(성별/연령대) 지수 히트맵과 1~3위 표(kr) · 후보 표 |
+| `appendix` | 기준월/조회일/지연 · 집계 규칙 · 후보 기준 [가정] · 자사 브랜드 · 데이터 공백 · 독립 검토 기록 · 별칭 누락 의심 표 + 렌더러의 사실 목록 · 호출 기록 · 비용 |
+
+`report.json`의 `facts`(사실 목록)는 **스크립트의 저장 계산 결과**에서 만든다 — 해석의 숫자는 `{{ID}}`로만 쓴다.
 `provenance.calls`(호출 순서 · 조건 · 반환 수 · 비용 · 원본 파일)는 **수집 스크립트의 원장**에서 만든다 — 손으로 적지 않는다.
 
 호출 원장을 남기는 단계: STEP 2(1단 응답 저장 직후)와 STEP 3(2단 응답 저장 직후)에서 `log_call.py`가 원본 응답의
 `cost_detail.total_cost` · 반환 수 · 데이터 마지막 달을 `ledger.jsonl`에 쓴다. 저장본을 다시 쓰는 재계산은 `--reused-from C2`로
-비용 0을 남긴다. STEP 7의 `build_report.py`가 이 원장으로 `provenance.calls`를 만든다.
+비용 0을 남긴다. STEP 7의 `build_report.py assemble`이 이 원장으로 `provenance.calls`를 만든다.
 
 ```bash
 python3 scripts/render_report.py report.json -o report.html     # 계약 위반이면 렌더하지 않는다
@@ -410,6 +460,6 @@ python3 scripts/selftest.py              # 공유 스크립트 계약 + selftest
 python3 scripts/selftest_rank.py         # 이 문서의 예시 명령 · 컬럼 · 함정 처리
 ```
 
-`selftest_rank.py`는 이 문서의 `python3 scripts/…` 명령을 **적힌 그대로** 합성 픽스처(`assets/fixtures/`)에서
-실행한다. 명령을 고치면 파일명(`brands.json` · `stage1_ads_metrics.json` · `stage2_all.json` · `ledger.jsonl`)을 유지하거나
+`selftest_rank.py`는 이 문서의 `python3 scripts/…` 명령을 **적힌 그대로** 합성 픽스처(`assets/fixtures/` · 해석은 견본 `analysis.json`)에서
+실행하고, 리포트 네 단계(brief 산출 · 작성 틀 조립 거부 · 글 규칙과 고유 검사 · 검토 지문 · 견본 = 빌더 출력)를 검증한다. 명령을 고치면 파일명(`brands.json` · `stage1_ads_metrics.json` · `stage2_all.json` · `ledger.jsonl`)을 유지하거나
 selftest를 함께 고친다.

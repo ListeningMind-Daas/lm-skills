@@ -10,14 +10,16 @@
             · 마지막 달 급락은 «잠정»(T2) · 작은 볼륨 과대 지수는 순위에서 빠짐(T4) · 작은 대상은 헤드라인에서 빠짐
   G5 jp — demography 사양상 없음 → 세그먼트 미적용 · 과대 지수 없음 · 그 사실을 notes 에 적음
   G6 demography 파서 — 퍼센트 · 비율(0~1) · 중첩형 · 알 수 없는 모양은 «형식 확인 필요»
-  G7 report.json 조립 → 공통 렌더러 통과(kr · jp) · assets/report.example.json 렌더 통과
-     · 컨설팅 한 장(v0.1.3) — layout consulting · 답에 «먼저 할 일» · 받침 사실 · 핵심 그림(요약 첫 블록이 차트 · 점그림이면 크기 범례)
-       · 메시지 2~4(겹치지 않는 헤드 · so-what 은 (해석)/(가설)) · 의미 · 할 일(근거 · 판단 기준) · 위험 · 다음 질문(결과별 행동) 각 하나
-       · 나머지 섹션은 접힘 · 첫 화면(받침 자료 앞)에 내부 말(과대 지수 · 후보 풀 · 기저 · 게이트 · T4 · 열 이름 · 스크립트 이름)과 실행 시기가 없다
+  G7 리포트(v0.2.0 — 후보 → 해석 → 검토 → 조립) · kr · jp · assets/report.example.json 렌더 통과
+     · brief 가 사실 · 후보 · 작성 틀을 낸다 · 후보 종류(빠르게 는다 · 반대 · 비중 변화 · 고객층 비중 · 새로 나타남)와 근거 강도
+     · 작성 틀로는 조립 거부 · 견본 해석 조립 · 견본 = 빌더 출력 · 합쇼체 아닌 문장 · 사실 목록에 없는 숫자와 ID · 층 낱말 · 순위에서 뺀 후보를 주어로 ·
+       검색을 판매로 · 방향어와 부호 거부 · 검토 지문(해석을 고치면 PASS 무효 · 세 번째 REVISE 에서 멈춤)
+     · 컨설팅 한 장 — layout consulting · unit 품목 · exhibit_level 세그먼트 후보 · 답에 «먼저 할 일» · 핵심 그림(세그먼트 후보 전체 막대 · 점그림 크기 범례)
+       · 메시지 2~4 · 의미 · 할 일 · 위험 · 다음 질문 각 하나 · 나머지 섹션은 접힘 · 첫 화면에 내부 말과 실행 시기가 없다
   G8 SKILL.md 산출물 컬럼 목록 = 실제 출력
   G9 범위 점검(v0.1.1 P0) — trend_finder 단독 후보: 시드어 포함 · 연관어 토큰 공유는 «확인», 겹침 없는 인명 이슈는
      «범위 미확인»으로 급등 1위 기준을 넘어도 순위 · 헤드라인(D1 · A1 · 대상 순위)에서 빠지고 표에는 남는다 ·
-     --include(collect · segment_risers 둘 다)로 승격하면 순위에 들고 원장 · summary · 리포트에 남는다 ·
+     --include(collect · segment_risers 둘 다)로 승격하면 순위에 들고 원장 · summary · 리포트에 남는다 · 보류한 이름을 쓴 해석은 조립 거부 ·
      이슈 첫 인덱스가 창 끝보다 뒤면 «창 이후 이슈 — 원인 근거 아님»(P1)
 
     python3 scripts/selftest_segments.py        # 스킬 폴더에서 실행
@@ -42,15 +44,18 @@ def consulting_faults(rj, html_path):
         out.append("meta.layout 이 consulting 이 아니다")
     if "먼저 할 일" not in rj.get("lede_html", ""):
         out.append("답(lede_html)에 «먼저 할 일»이 없다")
-    if not 1 <= len(rj.get("support") or []) <= 4:
-        out.append("답을 받치는 사실(support)이 1~4개가 아니다")
+    if not 2 <= len(rj.get("support") or []) <= 3:
+        out.append("답을 받치는 사실(support)이 2~3개가 아니다")
+    m_ = rj.get("meta") or {}
+    if m_.get("unit") != "품목" or m_.get("exhibit_level") != "세그먼트 후보" or m_.get("review") not in ("none", "PASS", "REVISE"):
+        out.append(f"meta 의 층(unit · exhibit_level) · 검토 상태가 틀린다: {m_}")
     summ = rj["sections"][0]
     if summ.get("kind") != "summary" or summ.get("fold"):
         out.append("첫 섹션이 펼친 요약이 아니다")
     bl = summ.get("blocks") or []
-    if not bl or bl[0].get("type") != "chart":
-        out.append("요약 첫 블록이 핵심 그림(차트)이 아니다")
-    elif bl[0].get("chart") == "scatter" and not (bl[0].get("data") or {}).get("size_label"):
+    if not bl or bl[0].get("type") != "chart" or bl[0].get("chart") != "bar" or len((bl[0].get("data") or {}).get("labels") or []) < 2:
+        out.append("요약 첫 블록이 세그먼트 후보 전체를 같은 축으로 보이는 막대가 아니다")
+    if any(b.get("chart") == "scatter" and not (b.get("data") or {}).get("size_label") for b in bl):
         out.append("점그림에 크기 범례가 없다")
     cnt = lambda t_: sum(1 for b in bl if b.get("type") == t_)
     msgs = [b for b in bl if b.get("type") == "message"]
@@ -77,6 +82,26 @@ def consulting_faults(rj, html_path):
     if hit:
         out.append(f"첫 화면에 내부 말 · 실행 시기 {hit}")
     return out
+
+
+def mini_analysis(out_dir, path):
+    """brief 산출(후보 · 사실)만으로 만든 시험용 해석 — 검사를 통과하는 가장 작은 모양(견본이 아니다)."""
+    K = json.loads((out_dir / "candidates.json").read_text(encoding="utf-8"))
+    k1, k2 = K[0], K[min(1, len(K) - 1)]
+    line = lambda k: f"{k['segment']} 후보의 값은 {{{{{k['facts'][0]}}}}}입니다."
+    an = {"lede": "첫 세그먼트 후보부터 기획에 올리기를 권하는 가설입니다.", "headings": {"summary": "시험용 결론 한 줄입니다"},
+          "support": [line(k1), line(k2)],
+          "messages": [{"about": [k["id"]], "head": f"{k['segment']} 후보를 다룹니다", "points": [line(k), "시험용 사실 줄입니다."],
+                        "so_what": "기획 후보로 둘 만합니다 (가설)"} for k in (k1, k2)],
+          "implication": {"html": "첫 후보부터 검토하기를 권합니다.", "unreviewed": ["판매량"]},
+          "actions": [{"id": "A1", "title": f"{k1['segment']} 후보에 콘텐츠 배정", "target": k1["segment"], "why": "시험용 근거",
+                       "metric": "월 검색량", "expand": "증가 유지", "stop": "증가 중단"}]}
+    path.write_text(json.dumps(an, ensure_ascii=False), encoding="utf-8")
+    return an
+
+
+def br_args(summ, led):
+    return [summ, "--ledger", led, "--queried-at", "2026-10-15"]
 
 
 def run(args, cwd):
@@ -178,21 +203,27 @@ def g9(t, SC, SR, BR, RR, F):
                   f"{h['issue_timing']} / {R['가방 스트랩 교체']['issue_timing']}"))
     if R["가방 스트랩 교체"]["over_index"] == "" or S["pool_size"] != 5:
         F.append(("G9", "범위 미확인 행이 과대 지수 기준 풀에 들어갔다", f"pool {S['pool_size']}"))
-    rc, out = run([BR, "--summary", "g9o/segment_summary_g9.json", "--ledger", "g9_led.json", "--queried-at", "2026-10-15",
-                   "-o", "g9_r.json"], t)
+    base = br_args("g9o/segment_summary_g9.json", "g9_led.json")
+    rc, out = run([BR, "brief", *base], t)
     if rc != 0:
-        F.append(("G9", f"build_report exit {rc}", out[-300:])); return
+        F.append(("G9", f"build_report brief exit {rc}", out[-300:])); return
+    brief_blob = (t / "g9o" / "candidates.json").read_text(encoding="utf-8") + (t / "g9o" / "facts.json").read_text(encoding="utf-8")
+    if "한도윤" in brief_blob:
+        F.append(("G9", "범위 미확인 인명이 후보 · 사실 목록에 올랐다(P0 재발)", ""))
+    an = mini_analysis(t / "g9o", t / "g9_an.json")
+    rc, out = run([BR, "assemble", *base, "--analysis", "g9_an.json", "-o", "g9_r.json"], t)
+    if rc != 0:
+        F.append(("G9", f"build_report assemble exit {rc}", out[-300:])); return
     rj = json.loads((t / "g9_r.json").read_text(encoding="utf-8"))
-    d1 = next(b for b in rj["sections"][0]["blocks"] if b.get("id") == "D1")
-    a1 = next(b for s_ in rj["sections"] for b in s_["blocks"] if b.get("id") == "A1")
-    one = [rj["lede_html"]] + (rj.get("support") or []) + [b.get("head", "") for b in rj["sections"][0]["blocks"] if b.get("type") == "message"] \
-        + [it["title"] for b in rj["sections"][0]["blocks"] if b.get("type") == "tasks" for it in b["items"]]
-    if any("한도윤" in x for x in one):
-        F.append(("G9", "범위 미확인 인명이 한 장(답 · 메시지 · 할 일)에 올랐다(P0 재발)", rj["lede_html"][:200]))
-    if "한도윤" in rj["sections"][0]["title"] or "한도윤" in d1["interpretation"] or "한도윤" in a1["hypothesis"]:
-        F.append(("G9", "범위 미확인 인명이 헤드라인 · D1 · A1 주어가 됐다(P0 재발)", rj["sections"][0]["title"]))
-    if "범위 미확인" not in json.dumps(rj, ensure_ascii=False):
-        F.append(("G9", "리포트에 범위 미확인 보류 표 · 반대 근거가 없다", ""))
+    if "한도윤" in json.dumps(rj["sections"][0], ensure_ascii=False) + rj["lede_html"] + json.dumps(rj["facts"], ensure_ascii=False):
+        F.append(("G9", "범위 미확인 인명이 한 장(답 · 그림 · 메시지 · 할 일 · 위험)에 올랐다(P0 재발)", rj["lede_html"][:200]))
+    if "범위 미확인" not in json.dumps(rj, ensure_ascii=False) or "한도윤" not in json.dumps(rj["sections"][1], ensure_ascii=False):
+        F.append(("G9", "리포트에 범위 미확인 보류 표 · 위험 문장이 없다", ""))
+    bad = json.loads(json.dumps(an)); bad["messages"][0]["points"][1] = "한도윤 검색도 함께 봅니다."
+    (t / "g9_bad.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+    rc, out = run([BR, "assemble", *base, "--analysis", "g9_bad.json", "-o", "g9_bad_r.json"], t)
+    if rc != 1 or "범위 미확인으로 보류한 이름" not in out:
+        F.append(("G9", "보류한 이름을 쓴 해석을 조립에서 막지 않았다", out[-300:]))
     rc, out = run([RR, "g9_r.json", "-o", "g9_r.html"], t)
     if rc != 0:
         F.append(("G9", "범위 보류 표가 든 리포트가 렌더 계약을 어겼다", out[-300:]))
@@ -208,11 +239,14 @@ def g9(t, SC, SR, BR, RR, F):
     _, prow = read(t / "g9p" / "segment_keywords_g9.csv")
     if {r["keyword"]: r for r in prow}["한도윤"]["rank_surge"] != "1":
         F.append(("G9", "collect --include 로 승격한 후보가 순위에 들지 않았다", ""))
-    rc, out = run([BR, "--summary", "g9p/segment_summary_g9.json", "--ledger", "g9_led2.json", "--queried-at", "2026-10-15",
-                   "-o", "g9_r2.json"], t)
+    base2 = br_args("g9p/segment_summary_g9.json", "g9_led2.json")
+    rc, out = run([BR, "brief", *base2], t)
+    if rc == 0:
+        mini_analysis(t / "g9p", t / "g9_an2.json")
+        rc, out = run([BR, "assemble", *base2, "--analysis", "g9_an2.json", "-o", "g9_r2.json"], t)
     rj2 = json.loads((t / "g9_r2.json").read_text(encoding="utf-8")) if rc == 0 else {}
-    if "승격" not in (rj2.get("scope") or {}).get("excluded", "") or "승격" not in json.dumps(rj2.get("sections"), ensure_ascii=False):
-        F.append(("G9", "승격이 리포트 범위 · D1 반대 해석에 기록되지 않았다", out[-200:]))
+    if "승격" not in (rj2.get("scope") or {}).get("excluded", "") or "승격" not in json.dumps((rj2.get("sections") or [{}])[0], ensure_ascii=False):
+        F.append(("G9", "승격이 리포트 범위 · 위험 문장에 기록되지 않았다", out[-200:]))
     # ③ segment_risers --include(사후 승격 · 0크레딧) → summary.scope_promoted
     run([SR, "g9_kw.json"] + seg + ["--sources", "g9_s.csv", "--include", "한도윤", "-d", "g9q"], t)
     Sq = json.loads((t / "g9q" / "segment_summary_g9.json").read_text(encoding="utf-8"))
@@ -362,41 +396,142 @@ def main():
         if any(r["over_index"] for r in arows) or "과대 지수는 정의되지 않는다" not in out:
             F.append(("G6", "세그먼트 전체(all/all)인데 과대 지수를 냈다", out[-200:]))
 
-        # G7 리포트
-        for summ, led_f, name in (("out/segment_summary_kr.json", "ledger.json", "kr"),
-                                  ("outjp/segment_summary_jp.json", "ledger_jp.json", "jp")):
-            if not (t / summ).is_file():
-                continue
-            rc, out = run([BR, "--summary", summ, "--ledger", led_f, "--queried-at", "2026-10-15", "-o", f"r_{name}.json"], t)
-            if rc != 0:
-                F.append(("G7", f"build_report {name} exit {rc}", out[-300:])); continue
-            rc, out = run([RR, f"r_{name}.json", "-o", f"r_{name}.html"], t)
-            if rc != 0:
-                F.append(("G7", f"{name} report.json 이 렌더 계약을 어겼다", out[-400:]))
-            rj = json.loads((t / f"r_{name}.json").read_text(encoding="utf-8"))
-            for why in consulting_faults(rj, t / f"r_{name}.html"):
-                F.append(("G7", f"{name} 컨설팅 한 장 — {why}", ""))
-            if name == "jp" and "세그먼트 순위는 내지 않았다" not in rj["boundary"]:
-                F.append(("G7", "jp 리포트 경계 문장에 «세그먼트 미적용»이 없다", rj["boundary"]))
-            if sum(c["cost"] for c in rj["provenance"]["calls"]) != sum(c["cost"] for c in
-                                                                         json.loads((t / led_f).read_text(encoding="utf-8"))["calls"]):
-                F.append(("G7", "provenance.calls 비용 합이 원장과 다르다", ""))
-        ex = HERE.parent / "assets" / "report.example.json"
-        rc, out = run([RR, ex, "-o", t / "example.html"], t)
+        # G7 리포트 — 후보 → 해석 → 검토 → 조립
+        AN, RV, EX = FIX / "analysis.json", FIX / "review.json", HERE.parent / "assets" / "report.example.json"
+        kr, jp = br_args("out/segment_summary_kr.json", "ledger.json"), br_args("outjp/segment_summary_jp.json", "ledger_jp.json")
+        ck = lambda ok, why, d="": F.append(("G7", why, d)) if not ok else None
+        if (t / "out/segment_summary_kr.json").is_file():
+            rc, out = run([BR, "brief", *kr], t)
+            ck(rc == 0 and all((t / "out" / f).is_file() for f in ("brief.md", "facts.json", "candidates.json", "analysis.template.json")),
+               "brief 가 해석 입력 · 사실 · 후보 · 작성 틀을 내지 않는다", out[-300:])
+            K = json.loads((t / "out" / "candidates.json").read_text(encoding="utf-8")) if rc == 0 else []
+            kinds = {(k["segment"], k["kind"]) for k in K}
+            ck({("톤업 선크림", "faster"), ("톤업 선크림", "share"), ("톤업 선크림", "lean"), ("쿠션", "opposite"), ("선크림", "share"), ("선스틱", "new")} <= kinds
+               and not any(k["segment"] in ("글로우 쿠션", "남자 선크림", "마스크 쿠션", "선쿠션") for k in K),
+               "합계와 다르게 움직이는 세그먼트 후보가 틀린다(작년 값이 작은 묶음은 후보에서 뺀다 T4)", sorted(kinds))
+            st = {(k["segment"], k["kind"]): (k["strength"], k["why_weak"]) for k in K}
+            ck(st.get(("톤업 선크림", "faster"), ("",))[0] == "낮음" and st.get(("톤업 선크림", "share"), ("",))[0] == "중간"
+               and st.get(("선스틱", "new"), ("",))[0] == "낮음" and "잠정" not in st.get(("쿨링 선크림", "faster"), ("", "잠정"))[1]
+               and "마지막 달" in st.get(("쿨링 선크림", "faster"), ("", ""))[1],
+               "후보의 근거 강도가 틀린다(검색어 하나로 된 묶음의 증감률 · 새 후보 · 잠정은 낮음)", st)
+            FA = json.loads((t / "out" / "facts.json").read_text(encoding="utf-8")) if rc == 0 else {}
+            ck(FA.get("P_ABS", {}).get("value") == 9538 and FA.get("E1_DRIVE", {}).get("value") == 57.6 and FA.get("E1_DSHARE", {}).get("value") == 4.7
+               and FA.get("E5_ABS", {}).get("value") == -857 and FA["E5_ABS"].get("signed") and FA.get("N_CMP", {}).get("value") == 5,
+               "사실 목록(합계 · 몫 · 비중 변화 · 개수)이 계산 결과와 다르다", {k: FA.get(k, {}).get("value") for k in ("P_ABS", "E1_DRIVE", "E1_DSHARE", "E5_ABS", "N_CMP")})
+            brief = (t / "out" / "brief.md").read_text(encoding="utf-8") if rc == 0 else ""
+            ck("주인공은 세그먼트 후보" in brief and "확인은 할 일이 아니다" in brief and "고객층 값은 추정" in brief, "brief 에 해석 규칙이 없다")
+            rc, out = run([BR, "assemble", *kr, "--analysis", "out/analysis.template.json", "-o", "tpl_r.json"], t)
+            ck(rc == 1 and not (t / "tpl_r.json").exists(), "작성 틀 그대로인 해석을 조립했다", out[-300:])
+            an = json.loads(AN.read_text(encoding="utf-8"))
+
+            def assemble_with(mut, tag):
+                bad = json.loads(json.dumps(an)); mut(bad)
+                (t / f"{tag}.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+                return run([BR, "assemble", *kr, "--analysis", f"{tag}.json", "-o", f"{tag}_r.json"], t)
+            for tag, mut, want in (
+                    ("total_only", lambda b: [m.__setitem__("about", ["total"]) for m in b["messages"]], "주인공은 세그먼트 후보"),
+                    ("plain", lambda b: b["support"].__setitem__(0, "톤업 선크림은 {{E1_ABS}} 늘어난다."), "합쇼체"),
+                    ("cell", lambda b: b["actions"][0].__setitem__("title", "톤업 선크림에 콘텐츠를 먼저 배정합니다"), "명사형"),
+                    ("barenum", lambda b: b["messages"][0].__setitem__("head", "톤업 선크림은 45% 늘고 있습니다"), "사실 목록을 거치지 않은 숫자"),
+                    ("nofact", lambda b: b["support"].__setitem__(0, "톤업 선크림은 {{NOPE}} 늘고 있습니다."), "사실 목록에 없는 ID"),
+                    ("dated", lambda b: b["actions"][0].__setitem__("title", "톤업 선크림 콘텐츠를 다음 달 안에 배정"), "실행 시기를 쓰지 않는다"),
+                    ("dash", lambda b: b["messages"][0].__setitem__("head", "톤업 선크림이 큽니다 — 절반 이상입니다"), "줄표"),
+                    ("nolabel", lambda b: b["messages"][0].__setitem__("so_what", "톤업 선크림이 중요합니다"), "(해석) 또는 (가설)"),
+                    ("weak", lambda b: (b["messages"][2].__setitem__("about", ["K4", "K7", "K11"]),
+                                        b["messages"][2].__setitem__("so_what", "세 후보를 다음 순서로 둡니다 (해석)")), "(가설)로 쓴다"),
+                    ("chips", lambda b: b["support"].__setitem__(0, "합계는 {{P_ABS}} 늘고 있습니다."), "숫자 칩"),
+                    ("layer", lambda b: b["support"].__setitem__(0, "톤업 선크림 세그먼트는 {{E1_ABS}} 늘고 있습니다."), "«세그먼트»만 따로 쓰지 않는다"),
+                    ("small", lambda b: b["messages"][0].__setitem__("head", "글로우 쿠션이 가장 빠르게 늘고 있습니다"), "순위에서 뺀 후보"),
+                    ("target", lambda b: b["actions"][0].__setitem__("target", "글로우 쿠션"), "target"),
+                    ("sales", lambda b: b["support"].__setitem__(0, "톤업 선크림은 구매가 늘고 있습니다."), "판매 · 점유 · 사람 수"),
+                    ("sign", lambda b: b["support"].__setitem__(0, "쿠션은 {{E5_ABS}}로 늘고 있습니다."), "방향어와 부호"),
+                    ("jargon", lambda b: b["support"].__setitem__(0, "톤업 선크림의 과대 지수는 {{E1_IDX}}입니다."), "내부 말"),
+                    ("badk", lambda b: b["messages"][0].__setitem__("about", ["K99"]), "잘못된 값")):
+                rc, out = assemble_with(mut, tag)
+                ck(rc == 1 and want in out and not (t / f"{tag}_r.json").exists(), f"assemble 이 «{want}» 위반을 막지 않는다({tag})", out[-300:])
+            rc, out = run([BR, "assemble", *kr, "--analysis", AN, "-o", "r_kr.json", "--require-review"], t)
+            ck(rc == 1 and "PASS 기록이 없다" in out, "--require-review 인데 검토 기록 없이 조립했다", out[-200:])
+            rc, out = run([BR, "assemble", *kr, "--analysis", AN, "-o", "r_kr.json"], t)
+            ck(rc == 0, "견본 해석(assets/fixtures/analysis.json)이 조립되지 않는다", out[-400:])
+            if rc == 0:
+                rj = json.loads((t / "r_kr.json").read_text(encoding="utf-8"))
+                ck("판정 전 초안" in rj["boundary"] and rj["meta"].get("review") == "none", "검토 기록이 없는데 경계 문장에 초안 표시가 없다", rj["boundary"])
+                bar = rj["sections"][0]["blocks"][0]
+                ck(bar["data"]["labels"][:5] == ["톤업 선크림", "쿨링 선크림", "선크림", "쿠션 팩트", "쿠션"] and bar["data"]["labels"][-1] == "견줄 수 있는 후보 합계"
+                   and "선스틱" in bar["data"]["labels"] and "글로우 쿠션" not in bar["data"]["labels"] and bar["data"]["abs"][0] == 5493,
+                   "핵심 그림 ①이 세그먼트 후보 전체(견줄 수 있는 후보 · 새 후보 · 합계)가 아니다", bar["data"]["labels"])
+                tk = next(b for b in rj["sections"][0]["blocks"] if b["type"] == "tasks")["items"]
+                ms = [b for b in rj["sections"][0]["blocks"] if b["type"] == "message"]
+                ck("{{E1_PREV}}" in tk[0]["kpi"]["baseline"] and [m["strength"] for m in ms] == ["중간", "중간", "낮음"] and all(m.get("note") for m in ms),
+                   "권고 표의 기준값(대상 후보의 작년 · 최근 값) 또는 메시지의 근거 강도가 틀린다", [m.get("strength") for m in ms])
+                ck(rj["lede_html"].endswith(f"<b>먼저 할 일</b> A1 · {tk[0]['title']}"), "답 끝에 먼저 할 일이 없다", rj["lede_html"])
+            # 검토 기록 — 해석 파일 지문에 묶인다 · PASS 뒤에 고치면 무효 · 세 번째 REVISE 에서 멈춘다
+            rc, out = run([BR, "review-task", *kr, "--analysis", AN], t)
+            task = (t / "out" / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
+            ck(rc == 0 and "쓰지 않은 검토자" in task and "E1_ABS" in task and "판정: PASS | REVISE" in task and "고객층" in task and "다음 질문" in task,
+               "review-task 가 과제(기준 · 사실 · 후보 · 해석)를 내지 않는다", out[-200:])
+            run([BR, "review", "out/segment_summary_kr.json", "--analysis", AN, "--verdict", "PASS", "--by", "시험 검토자", "--date", "2026-12-08"], t)
+            rc, out = run([BR, "assemble", *kr, "--analysis", AN, "-o", "r_ok.json", "--require-review"], t)
+            okr = json.loads((t / "r_ok.json").read_text(encoding="utf-8")) if rc == 0 else {}
+            ck(rc == 0 and okr.get("meta", {}).get("review") == "PASS" and "초안" not in okr.get("boundary", "") and "반영 전" not in okr.get("boundary", "")
+               and '"v": "시험 검토자"' in json.dumps(okr, ensure_ascii=False), "PASS 기록이 있는데 통과로 조립되지 않는다", out[-200:])
+            edited = json.loads(json.dumps(an)); edited["support"][0] += " "
+            (t / "edited.json").write_text(json.dumps(edited, ensure_ascii=False), encoding="utf-8")
+            rc, out = run([BR, "assemble", *kr, "--analysis", "edited.json", "-o", "edited_r.json", "--require-review"], t)
+            ck(rc == 1, "PASS 뒤에 해석을 고쳤는데 통과로 남는다(지문에 묶이지 않았다)", out[-200:])
+            for _ in range(3):
+                rc, out = run([BR, "review", "out/segment_summary_kr.json", "--analysis", "edited.json", "--verdict", "REVISE", "--by", "시험 검토자"], t)
+            ck(rc == 3 and "세 번째 REVISE" in out, "세 번째 REVISE 에서 멈추지 않는다", out[-200:])
+            # 견본 = 빌더 출력 — 픽스처의 검토 기록(실제 쓰지 않은 검토자의 판정)으로 조립한 것과 같아야 한다
+            (t / "out" / "review.json").unlink()
+            if RV.is_file():
+                shutil.copy(RV, t / "out" / "review.json")
+            rc, out = run([SR, "kw_all_kr.json", "--gl", "kr", "--gender", "f", "--age", "a20s", "--category", "KR 선크림·쿠션",
+                           "--sources", "candidate_sources.csv", "--rules", RULES, "--requested", "all_candidates.json", "-d", "out"], t)
+            rc, out = run([BR, "assemble", *br_args("out/segment_summary_KR_선크림·쿠션.json", "ledger.json"), "--analysis", AN, "--subtitle-note", NOTE,
+                           "-o", "r_note.json"], t)
+            made = json.loads((t / "r_note.json").read_text(encoding="utf-8")) if rc == 0 else {}
+            ex = json.loads(EX.read_text(encoding="utf-8"))
+            ck(made.get("meta", {}).get("subtitle", "").startswith(NOTE + " · "), "--subtitle-note 표시가 부제 앞에 붙지 않는다", str(made.get("meta"))[:200] + out[-200:])
+            strip = lambda r: {k: ([{kk: vv for kk, vv in c.items() if kk != "at"} for c in v["calls"]] if k == "provenance" else v) for k, v in r.items()}
+            ck(made and strip(made) == strip(ex), "assets/report.example.json 이 지금 빌더 출력(견본 해석 + 픽스처 검토 기록)과 다르다 — 견본을 다시 만든다")
+            last = [r for r in (json.loads(RV.read_text(encoding="utf-8")) if RV.is_file() else [])]
+            want_rv = last[-1]["verdict"] if last else "none"
+            ck(ex["meta"].get("review") == want_rv and (want_rv == "PASS") == ("초안" not in ex["boundary"] and "반영 전" not in ex["boundary"]),
+               "견본의 검토 상태가 픽스처 검토 기록과 다르다(통과가 아니면 경계 문장에 표시가 있어야 한다)", ex["meta"].get("review"))
+            rc, out = run([RR, "r_kr.json", "-o", "r_kr.html"], t)
+            ck(rc == 0 and "⚠" not in out, "kr report.json 이 렌더 계약을 경고 없이 통과하지 못한다", out[-400:])
+            for why in consulting_faults(json.loads((t / "r_kr.json").read_text(encoding="utf-8")), t / "r_kr.html") if rc == 0 else []:
+                F.append(("G7", f"kr 컨설팅 한 장 — {why}", ""))
+            ck(sum(c["cost"] for c in made.get("provenance", {}).get("calls", [])) == sum(c["cost"] for c in json.loads((t / "ledger.json").read_text(encoding="utf-8"))["calls"]),
+               "provenance.calls 비용 합이 원장과 다르다")
+        if (t / "outjp/segment_summary_jp.json").is_file():       # jp — 성·연령 없음 · 기준을 넘은 후보가 없으면 «같이 움직인다»를 후보로
+            rc, out = run([BR, "brief", *jp], t)
+            KJ = json.loads((t / "outjp" / "candidates.json").read_text(encoding="utf-8")) if rc == 0 else []
+            ck(KJ and all(k["kind"] == "with" for k in KJ) and not any(k["kind"] == "lean" for k in KJ), "jp 후보가 틀린다(고객층 후보가 나오면 안 된다)", str(KJ)[:200])
+            anj = mini_analysis(t / "outjp", t / "jp_an.json") if KJ else {}
+            rc, out = run([BR, "assemble", *jp, "--analysis", "jp_an.json", "-o", "r_jp.json"], t)
+            rc2, out2 = run([RR, "r_jp.json", "-o", "r_jp.html"], t) if rc == 0 else (1, out)
+            ck(rc == 0 and rc2 == 0, "jp report.json 이 조립 · 렌더되지 않는다", (out + out2)[-400:])
+            if rc == 0 and rc2 == 0:
+                rj = json.loads((t / "r_jp.json").read_text(encoding="utf-8"))
+                for why in consulting_faults(rj, t / "r_jp.html"):
+                    F.append(("G7", f"jp 컨설팅 한 장 — {why}", ""))
+                ck("고객층 순위는 내지 않았습니다" in rj["boundary"] and not any(b.get("chart") == "scatter" for b in rj["sections"][0]["blocks"]),
+                   "jp 리포트 경계 문장에 «고객층 미적용»이 없거나 고객층 그림이 나왔다", rj["boundary"])
+                bad = json.loads(json.dumps(anj)); bad["support"][0] = "이 고객층에서 값이 큽니다."
+                (t / "jp_bad.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+                rc, out = run([BR, "assemble", *jp, "--analysis", "jp_bad.json", "-o", "jp_bad_r.json"], t)
+                ck(rc == 1 and "성·연령 비율이 없다" in out, "성·연령이 없는 나라에서 고객층 문장을 막지 않았다", out[-200:])
+        rc, out = run([RR, EX, "-o", t / "example.html"], t)
         if rc != 0:
             F.append(("G7", "assets/report.example.json 이 렌더되지 않는다", out[-300:]))
         else:
-            for why in consulting_faults(json.loads(ex.read_text(encoding="utf-8")), t / "example.html"):
+            for why in consulting_faults(json.loads(EX.read_text(encoding="utf-8")), t / "example.html"):
                 F.append(("G7", f"견본 컨설팅 한 장 — {why}", ""))
-        ex_sub = json.loads(ex.read_text(encoding="utf-8"))["meta"]["subtitle"]
+        ex_sub = json.loads(EX.read_text(encoding="utf-8"))["meta"]["subtitle"]
         if not ex_sub.startswith(NOTE):
             F.append(("G7", "assets/report.example.json 부제에 합성 픽스처 표시가 없다", ex_sub))
-        if (t / "out/segment_summary_kr.json").is_file():          # --subtitle-note 가 부제 앞에 붙는가
-            rc, out = run([BR, "--summary", "out/segment_summary_kr.json", "--ledger", "ledger.json", "--queried-at", "2026-10-15",
-                           "--subtitle-note", NOTE, "-o", "r_note.json"], t)
-            sub_n = json.loads((t / "r_note.json").read_text(encoding="utf-8"))["meta"]["subtitle"] if rc == 0 else out[-200:]
-            if not sub_n.startswith(NOTE + " · "):
-                F.append(("G7", "--subtitle-note 표시가 부제 앞에 붙지 않는다", sub_n))
 
         # G9 범위 점검(v0.1.1 P0 회귀) — 합성 픽스처를 이 자리에서 만든다(가상 볼륨 · 가상 인명)
         g9(t, SC, SR, BR, RR, F)

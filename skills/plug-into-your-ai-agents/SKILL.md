@@ -23,7 +23,7 @@ description: |
   만들지, 분석 결론을 내지 않는다.
 license: MIT
 metadata:
-  version: "0.4.4"
+  version: "0.4.5"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder,cluster_finder,path_finder,serp,trend_finder; flags=monthly,expand; traps=T1,T2,T3,T4,T5,T6,T7 -->
@@ -86,7 +86,7 @@ metadata:
 - 숨긴 인자: `user_query`(에이전트 대화 원문을 API로 보내는 선택 인자 —
   사람이 결정해 `Runtime(pass_params=["user_query"])`로 연다)
 
-## 도구와 크레딧 (운영 명세 v0.0.60 · 2026-09-29 동기화)
+## 도구와 크레딧 (운영 명세 v1.0.29 · 2026-12-07 동기화)
 
 결정식은 전부 **입력 단가 × 입력 수 + 출력 단가 × 출력 수**다. 단가는 잠금 파일에서 오므로 아래 숫자는
 이 판의 잠금 파일 값이다 — 명세가 바뀌면 `sync --write` 뒤 `list`로 다시 본다. 도구 설명에도 명세 버전과
@@ -108,7 +108,7 @@ metadata:
 | `usage/summary` → `lm_usage_summary` | 계정 기간 사용량 집계 | 명세에 단가 없음 → 추정 0 · 원장에 `[데이터 공백]` | — |
 
 `lm_keyword_info`는 `ads_metrics` · `ads_info` · `all`을 모두 노출한다(계약 §1 v1.3) — 시계열만 필요하면 `ads_info`, 의도·인구통계도 필요하면 `all`. `ads_info` 단가는 환경마다 다를 수 있어(명세 1) 원장의 `cost_detail`로 확인한다.
-키워드 목록 도구 두 개는 **싼 대안**이다 — 구조(군집·관계·경로 순서)가 필요 없고 키워드만 필요하면 본 도구의
+키워드 목록 도구 두 개는 **크레딧이 적게 드는 대안**이다 — 구조(군집·관계·경로 순서)가 필요 없고 키워드만 필요하면 본 도구의
 수십 분의 1 비용이다. 도구 설명이 에이전트에게 이 선택을 알려준다.
 
 **2단 조회를 런타임이 강제한다.** `lm_keyword_info`의 `ads_info` · `all`은 같은 세션에서 `ads_metrics`로

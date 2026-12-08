@@ -18,7 +18,7 @@ description: |
   공동검색 구조만 본다 — 카테고리 전체 지도가 아니다.
 license: MIT
 metadata:
-  version: "1.3.2"
+  version: "1.3.3"
 ---
 
 <!-- lm-skill: kind=task; connectors=cluster_finder,keyword_info; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -155,7 +155,7 @@ python3 scripts/check_refmonth.py seed_all.json --queried-at 2026-09-28
 ```
 
 - `volume_total`이 비어 있으면 `cluster_finder`를 부르기 전에 시드를 바꾼다(상위 표현으로).
-  10크레딧으로 고가 호출의 헛발을 막는다. 응답 표기가 요청과 다를 수 있으니(`캠핑 의자`) 공백을 무시하고 대조한다.
+  10크레딧으로 크레딧이 큰 호출의 헛발을 막는다. 응답 표기가 요청과 다를 수 있으니(`캠핑 의자`) 공백을 무시하고 대조한다.
 - **기준월은 여기서 확보한다.** 2단 조회 대상이 0개(S = 0)여도 리포트 헤더의 `데이터 기준월 / 조회일 / 지연`이
   비지 않게 하기 위해서다(실데이터 평가에서 S = 0이 흔했다 — 여기서 확보하지 않으면 기준월이 빈칸이 된다).
   기준월은 응답의 `monthly_volume` 최신 월에서 읽는다 — 관측 지연은 1개월이었지만 고정값으로 쓰지 않는다.

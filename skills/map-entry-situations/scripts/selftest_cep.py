@@ -155,69 +155,142 @@ def rank_window_tests(check):
 
 
 def consulting_checks(check, rep, page):
-    """STEP 8 리포트가 «컨설팅 한 장»인가 — 답 · 핵심 그림 · 메시지 · 의미 · 권고 · 위험 · 다음 · 화면 말."""
+    """STEP 8 리포트가 «컨설팅 한 장»인가 — 답 · 핵심 그림(구매 상황 전체) · 메시지 · 의미 · 권고 · 위험 · 다음 · 화면 말."""
     import html as _h
     sec = rep.get("sections") or [{}]
     blocks = sec[0].get("blocks") or []
     types = [b.get("type") for b in blocks]
     facts = rep.get("facts") or {}
-    val = lambda ph: facts[ph.strip("{}")]["value"]
-    check(rep.get("meta", {}).get("layout") == "consulting" and sec[0].get("kind") == "summary",
-          "리포트: meta.layout 이 consulting 이 아니거나 첫 섹션이 요약이 아니다", str(rep.get("meta")))
+    meta = rep.get("meta", {})
+    check(meta.get("layout") == "consulting" and sec[0].get("kind") == "summary" and meta.get("unit") == "품목"
+          and meta.get("exhibit_level") == "구매 상황" and meta.get("review") == "PASS",
+          "리포트: layout · 입력 층(unit) · 주인공 층(exhibit_level) · 검토(review)가 meta 에 없다", str(meta))
     ex = blocks[0] if blocks else {}
-    check(ex.get("chart") == "bar" and ex["data"]["labels"][0].startswith("아기·아이") and "1위" in ex["data"]["labels"][0]
-          and any("선점 후보" in x and x.startswith("여름") for x in ex["data"]["labels"])
+    check(ex.get("chart") == "bar" and ex["data"]["labels"][0].startswith("아기·아이") and len(ex["data"]["labels"]) == 6
           and ex["data"]["values"] == sorted(ex["data"]["values"], reverse=True),
-          "핵심 그림: 요약의 첫 블록이 상황별 브랜드 없는 검색량 막대(큰 순 · 1위 · 선점 후보 표시)가 아니다", str(ex.get("data"))[:300])
+          "핵심 그림 ①: 요약의 첫 블록이 순위 상황 전체의 브랜드 없는 검색량 막대(큰 순)가 아니다", str(ex.get("data"))[:300])
+    hm = blocks[1] if len(blocks) > 1 else {}
+    check(hm.get("chart") == "heatmap" and "품목" in hm["data"]["rows"][-1] and len(hm["data"]["rows"]) == 7,
+          "핵심 그림 ②: 상황 × 달 계절 지수(맨 아래 줄 = 품목 대표 검색어)가 메시지 앞에 없다", str(hm.get("data", {}).get("rows")))
     msgs = [b for b in blocks if b.get("type") == "message"]
-    check(2 <= len(msgs) <= 4 and all(re.search(r"\((?:해석|가설)\)$", b["so_what"]) and 2 <= len(b["points"]) <= 5 and b.get("strength")
-                                      for b in msgs) and len({b["head"] for b in msgs}) == len(msgs),
-          "메시지: 2~4개 · 사실 2~5 · so-what (해석)/(가설) · 근거 강도 · 헤드 중복 없음", str([b.get("head") for b in msgs]))
+    check(types.index("message") > 1, "핵심 그림이 메시지 앞에 있지 않다", str(types))
+    check(2 <= len(msgs) <= 4 and all(re.search(r"\((?:해석|가설)\)$", b["so_what"]) and 2 <= len(b["points"]) <= 5 and b.get("strength") in ("중간", "낮음")
+                                      and re.search(r"니다$", b["head"]) and "—" not in b["head"] for b in msgs)
+          and len({b["head"] for b in msgs}) == len(msgs),
+          "메시지: 2~4개 · 사실 2~5 · so-what (해석)/(가설) · 근거 강도 · 합쇼체 헤드 · 줄표 없음", str([b.get("head") for b in msgs]))
+    check(any(b["strength"] == "낮음" and "(가설)" in b["so_what"] for b in msgs), "보합 판정 상황에 기댄 메시지가 낮음 · (가설)로 나오지 않는다")
     for t in ("implication", "tasks", "risks", "next"):
         check(types.count(t) == 1, f"한 장: 요약 섹션에 {t} 블록이 하나가 아니다", str(types))
-    check("을 권함" in next((b["html"] for b in blocks if b.get("type") == "implication"), "")
-          and next((b for b in blocks if b.get("type") == "implication"), {}).get("unreviewed"),
-          "의미: «…을 권함» · 보지 않은 것(unreviewed)이 없다")
+    im = next((b for b in blocks if b.get("type") == "implication"), {})
+    check("권합니다" in im.get("html", "") and im.get("unreviewed"), "의미: «…을 권합니다» · 보지 않은 것(unreviewed)이 없다")
     tasks = next((b["items"] for b in blocks if b.get("type") == "tasks"), [])
     titles = [x["title"] for x in tasks]
-    check(1 <= len(tasks) <= 3 and len(set(re.sub(r"«[^»]+»", "", x) for x in titles)) == len(titles)
-          and all(x.get("why") and x.get("kpi", {}).get("metric") and x["kpi"].get("rule") for x in tasks)
-          and not any(re.search(r"(?:확인|살펴|다시\s*잰)[가-힣]*$", x) for x in titles),
-          "권고: 할 일 1~3 · 상황마다 다른 틀 문장 · 근거 · 무엇으로 잴까 · 판단 기준 · 확인으로 끝나지 않음", str(titles))
-    check(tasks and "{{" in (tasks[0]["kpi"].get("baseline") or ""), "권고: A1 기준값이 사실 ID 가 아니다", str(tasks[:1]))
-    check(not any(re.search(r"\d+\s*(?:달|개월)\s*동안|성수기 두 달", json.dumps(x, ensure_ascii=False)) for x in tasks)
-          and not any(re.search(r"성수기 두 달", json.dumps(b, ensure_ascii=False)) for b in blocks if b.get("type") == "action"),
-          "권고: 판단 기준에 실행 시기(«…달 동안»)가 있다 — 순서 · 조건으로")
+    check(1 <= len(tasks) <= 3 and len(set(titles)) == len(titles)
+          and all(x.get("why") and x.get("kpi", {}).get("metric") and x["kpi"].get("rule") and "{{" in (x["kpi"].get("baseline") or "") for x in tasks)
+          and not any(re.search(r"확인|점검|살펴|(?:다|요)\.?$", x) for x in titles),
+          "권고: 할 일 1~3 · 근거 · 무엇으로 잴까 · 기준값(사실 ID) · 판단 기준 · 명사형 · 확인이 아님", str(titles))
+    check(not any(re.search(r"\d+\s*(?:달|개월|주|일)\s*(?:동안|안에)|20\d\d-\d\d", json.dumps(x, ensure_ascii=False)) for x in tasks),
+          "권고: 실행 시기 · 날짜가 있다 — 순서 · 조건으로")
+    check(not any(b in k for x in tasks for k in x.get("keywords") or [] for b in ("아넷사", "닥터지")), "권고: 키워드 칩에 경쟁 브랜드 검색어가 실렸다")
     nxt = next((b for b in blocks if b.get("type") == "next"), {})
     check(nxt.get("steps") and nxt.get("questions") and all(len(q.get("branches") or []) >= 2 for q in nxt["questions"]),
           "다음: 할 일 순서 · 결과마다 행동이 갈리는 질문이 없다")
-    check("먼저 할 일" in rep.get("lede_html", "") and "«아기·아이»다" in rep["lede_html"] and "미분류" not in rep["lede_html"]
-          and not re.search(r"\d+개|중 논브랜드", rep["lede_html"]),
-          "답: 결론 한 문장 + 먼저 할 일이 아니다(데이터 설명 · 운영 지표가 답에 있다)", rep.get("lede_html"))
+    risks = next((b["items"] for b in blocks if b.get("type") == "risks"), [])
+    check(risks and all(re.search(r"니다\.$", x) for x in risks), "위험: 합쇼체 문장이 아니다", str(risks)[:300])
+    check("먼저 할 일" in rep.get("lede_html", "") and "아기·아이" in rep["lede_html"] and "초안" not in rep.get("boundary", "")
+          and re.search(r"니다\.$", rep.get("boundary", "")), "답: 결론 한 문장 + 먼저 할 일 · 경계 문장(합쇼체 · 통과본에는 초안 표시 없음)이 아니다", rep.get("lede_html"))
     kp = [k["fact"] for k in rep.get("kpis") or []]
-    check(len(kp) >= 3 and any(facts[k].get("signed") for k in kp) and any(facts[k]["unit"] == "건" and facts[k].get("signed") for k in kp),
-          "숫자 칩: 상위 상황 브랜드 없는 검색량 · 작년 대비(절대 증감 함께) · 브랜드 비중이 없다", str(kp))
-    check(1 <= len(rep.get("support") or []) <= 4, "답을 받치는 사실(support)이 1~4개가 아니다")
-    check(all(s.get("fold") for s in sec[1:] if s.get("kind") != "appendix"), "받침 자료 섹션(추세 · 구조 · 판단 기준)이 접혀 있지 않다")
-    # 문장 ↔ 사실 값 — 방향어 · 순위어는 값과 맞아야 한다
-    m1 = msgs[0] if msgs else {"points": [""]}
-    nbs = [x for x in ex.get("data", {}).get("values", [])]
-    check(nbs and val(re.search(r"\{\{\w+\}\}", m1["points"][0]).group(0)) == max(nbs), "M1: «가장 많이» 문장의 값이 막대 1위 값이 아니다")
-    for b in msgs:
-        y = re.search(r"대비 (\{\{\w+\}\})", " ".join(b["points"]))
-        if y and "늘었다" in b["head"]:
-            check(val(y.group(1)) > 0, f"방향어 «늘었다»와 값의 부호가 다르다: {b['head']}")
-        if y and "줄었다" in b["head"]:
-            check(val(y.group(1)) < 0, f"방향어 «줄었다»와 값의 부호가 다르다: {b['head']}")
+    check(len(kp) >= 3 and not any("small_base" in facts[k] for k in kp) and not any(k in str(rep.get("support")) for k in kp),
+          "숫자 칩: 품목 맥락 사실이 아니거나 분모 작은 비율이거나 support 가 칩을 되풀이한다", str(kp))
+    check(2 <= len(rep.get("support") or []) <= 3, "답을 받치는 사실(support)이 2~3개가 아니다")
+    check(all(s.get("fold") for s in sec[1:] if s.get("kind") != "appendix"), "받침 자료 섹션이 접혀 있지 않다")
+    app = next((s for s in sec if s.get("kind") == "appendix"), {})
+    check(any("독립 검토 기록" in (b.get("caption") or "") for b in app.get("blocks") or [])
+          and "[가정]" in json.dumps(app, ensure_ascii=False), "부록: 독립 검토 기록 표 · 후보 기준 [가정] 문단이 없다")
+    small = [k for k, f in facts.items() if isinstance(f.get("small_base"), (int, float)) and f["small_base"] < 10]
+    check(small and not any("{{" + k + "}}" in json.dumps(rep["sections"], ensure_ascii=False) + rep["lede_html"] for k in small),
+          "분모가 작은 비율 사실이 표시되지 않았거나 한 장에 쓰였다", str(small))
     # 화면 말 — 사전 접두사 · 내부 용어 · 조사
     vis = _h.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>|<style.*?</style>", "", page, flags=re.S)))
     front = vis.split("받침 자료")[0]
-    bad = [w for w in ("사람:", "시점:", "장소:", "문제:", "게이트", "multi_cep", "결속", "논브랜드", "가능한 결정", "아이»이", "라운드랩가", "«선크림»가")
+    bad = [w for w in ("사람:", "시점:", "장소:", "문제:", "게이트", "multi_cep", "결속", "논브랜드", "가능한 결정", "아이»이", "라운드랩가", "«선크림»가", "미점유")
            if w in vis]
-    check(page and not bad and "CEP" not in front.split("지도이며")[1] if "지도이며" in front else False,
+    check(page and not bad and "CEP" not in front.split("지도입니다")[1] if "지도입니다" in front else False,
           "화면 말: 사전 코드 접두사 · 내부 용어 · 조사 오류가 화면에 남았다(CEP 는 경계 문장에서 한 번만 풀어 쓴다)", str(bad))
     order = [page.find(x) for x in ('class="box ans"', 'class="chart', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="bk"')]
     check(-1 not in order and order == sorted(order), "렌더: 한 장의 순서(답 → 그림 → 메시지 → 의미 → 권고 → 받침)가 아니다", str(order))
+
+
+def analysis_flow_tests(check, t, S):
+    """brief → (해석) → 검토 → assemble — 틀 문장으로는 조립되지 않고, 견본은 빌더 출력과 같아야 한다."""
+    B = [S / "build_report.py"]
+    base = ["out/cep_map.json", "--ledger", "ledger.jsonl"]
+    rc, out = run(B + ["brief"] + base, t)
+    o = t / "out"
+    check(rc == 0 and all((o / f).is_file() for f in ("brief.md", "facts.json", "candidates.json", "analysis.template.json")), "brief 가 네 파일을 내지 않는다", out)
+    if rc != 0:
+        return None
+    cands = json.loads((o / "candidates.json").read_text(encoding="utf-8"))
+    facts = json.loads((o / "facts.json").read_text(encoding="utf-8"))
+    kinds = {k["kind"] for k in cands}
+    check({"faster", "slower", "peak", "share", "brand"} <= kinds and all(k["strength"] in ("중간", "낮음") and k["facts"] for k in cands)
+          and all(k["why_weak"] for k in cands if k["strength"] == "낮음"), "후보: 종류 다섯 가지 · 근거 사실 · 근거 강도 · 낮은 이유가 없다", str(kinds))
+    by = {(k["situation"], k["kind"]): k for k in cands}
+    check(by.get(("아기·아이", "faster"), {}).get("strength") == "중간" and by.get(("여름", "faster"), {}).get("strength") == "낮음"
+          and by.get(("겨울", "peak")) and by.get(("골프·야외운동", "brand"), {}).get("strength") == "중간"
+          and by.get(("아기·아이", "brand"), {}).get("strength") == "낮음" and "경로 표본" in by[("아기·아이", "brand")]["why_weak"],
+          "후보: 보합 판정 · 경로 표본이 작은 후보가 낮음으로 나오지 않거나 기대한 후보가 없다", str(sorted(by)))
+    check(not any(k["situation"] in ("스키·겨울레저", "군대·현장", "여행·휴가") for k in cands), "후보: 순위 기준 미만 상황이 후보에 들었다")
+    check(facts["S1_PATH_RATE"].get("small_base") == 1 and facts["S1_PATH_N"]["value"] == 1 and facts["S1_PATH_B"]["value"] == 1
+          and facts["S1_YOY"]["value"] == 27.8 and facts["S1_YOY"].get("signed") and facts["C_YOY"]["value"] == 0.0,
+          "사실: 분모 작은 비율(small_base)과 «N건 중 M건» 사실 · 부호 있는 증감 사실이 없다", str(facts.get("S1_PATH_RATE")))
+    asm = lambda an, *extra: run(B + ["assemble"] + base + ["--analysis", an, "-o", "r.json"] + list(extra), t)
+    rc, out = asm("out/analysis.template.json")
+    check(rc == 1 and "고친 뒤" in out, "틀(analysis.template.json)로 조립이 거부되지 않는다", out)
+    src = (FX / "analysis.json").read_bytes()
+    (o / "analysis.json").write_bytes(src)
+    (o / "review.json").write_bytes((FX / "review.json").read_bytes())
+    note = json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8"))["meta"]["subtitle"].split(" — ", 1)[1]
+    rc, out = run(B + ["assemble"] + base + ["--analysis", "out/analysis.json", "-o", "report.json", "--require-review", "--subtitle-note", note], t)
+    check(rc == 0, "견본 해석(assets/fixtures/analysis.json)이 검토 통과본으로 조립되지 않는다", out)
+    if rc != 0:
+        return None
+    rep = json.loads((t / "report.json").read_text(encoding="utf-8"))
+    check(rep == json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8")),
+          "assets/report.example.json 이 빌더 출력과 다르다 — 견본을 다시 만든다")
+    an = json.loads(src.decode("utf-8"))
+
+    def variant(name, fn):
+        v = json.loads(json.dumps(an, ensure_ascii=False)); fn(v)
+        (o / name).write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
+        return f"out/{name}"
+    rc, out = asm(variant("v_plain.json", lambda v: v.__setitem__("lede", v["lede"].replace("만합니다.", "만하다."))))
+    check(rc == 1 and "합쇼체" in out, "합쇼체가 아닌 문장을 거부하지 않는다", out)
+    rc, out = asm(variant("v_num.json", lambda v: v["messages"][0].__setitem__("head", "아기·아이는 61,520건으로 가장 큰 상황입니다")))
+    check(rc == 1 and "사실 목록을 거치지 않은 숫자" in out, "사실 목록에 없는 숫자를 거부하지 않는다", out)
+    rc, out = asm(variant("v_id.json", lambda v: v["support"].__setitem__(0, "아기·아이의 브랜드 없는 검색은 {{S9_NB}}입니다.")))
+    check(rc == 1 and "사실 목록에 없는 ID" in out, "사실 목록에 없는 ID 를 거부하지 않는다", out)
+    rc, out = asm(variant("v_dir.json", lambda v: v["messages"][0]["points"].__setitem__(0, "작년 같은 열두 달보다 {{S1_YOY}}({{S1_ABS}}) 줄고 있습니다")))
+    check(rc == 1 and "방향어" in out, "고유 검사: 방향어와 값의 부호가 다른 문장을 거부하지 않는다", out)
+    rc, out = asm(variant("v_small.json", lambda v: v["messages"][0]["points"].__setitem__(2, "경로의 {{S1_PATH_RATE}}에서 자사 브랜드 검색이 함께 나왔습니다")))
+    check(rc == 1 and "N건 중 M건" in out, "분모가 작은 비율을 문장에 쓰면 거부하지 않는다", out)
+    rc, out = asm(variant("v_share.json", lambda v: v["messages"][2].__setitem__("so_what", "골프·야외운동은 경쟁 브랜드가 점유한 상황입니다 (해석)")))
+    check(rc == 1 and "판매 · 인식" in out, "고유 검사: 검색 행동을 점유 · 인식으로 쓴 문장을 거부하지 않는다", out)
+    rc, out = asm(variant("v_gated.json", lambda v: v["headings"].__setitem__("summary", "스키·겨울레저는 겨울에 검색이 많습니다")))
+    check(rc == 1 and "순위 기준 미만" in out, "고유 검사: 순위 기준 미만 상황을 헤드라인에 쓰면 거부하지 않는다", out)
+    edited = variant("v_edit.json", lambda v: v["implication"]["unreviewed"].append("유통 채널"))
+    rc, out = asm(edited, "--require-review")
+    check(rc == 1 and "PASS 기록이 없다" in out, "검토 지문: 해석을 고쳤는데 앞선 PASS 가 그대로 통한다", out)
+    rc, out = asm(edited)
+    d = json.loads((t / "r.json").read_text(encoding="utf-8")) if rc == 0 else {}
+    check(rc == 0 and "초안" in d.get("boundary", "") and d.get("meta", {}).get("review") == "none",
+          "검토 기록이 없는 해석에 초안 표시가 붙지 않는다", out)
+    rc, out = run(B + ["review-task"] + base + ["--analysis", edited], t)
+    check(rc == 0 and "쓰지 않은 검토자" in (o / "review_task.md").read_text(encoding="utf-8"), "review-task 가 과제 파일을 내지 않는다", out)
+    rc, out = run(B + ["review", "out/cep_map.json", "--analysis", edited, "--verdict", "PASS", "--by", "selftest", "--date", "2026-01-01"], t)
+    rc2, out2 = asm(edited, "--require-review")
+    check(rc == 0 and rc2 == 0, "review 로 기록한 PASS 가 같은 지문의 해석에 통하지 않는다", out + out2)
+    return rep
 
 
 def main():
@@ -269,7 +342,7 @@ def main():
         for args in (["--tool", "path_finder", "--step", "경로", "--raw", "path_main.json", "--limit", "10"],
                      ["--tool", "keyword_info", "--step", "볼륨", "--raw", "metrics_ads.json"],
                      ["--tool", "keyword_info", "--step", "시계열", "--raw", "metrics_all.json"]):
-            rc, out = run(L + args, t)
+            rc, out = run(L + args + ["--at", "2026-09-28 10:00"], t)
             check(rc == 0, "ledger add 실패", out)
         rc, out = run([S / "ledger.py", "total", "--ledger", "ledger.jsonl"], t)
         check("1,301" in out, "ledger total: cost_detail 합이 맞지 않는다", out)
@@ -371,11 +444,9 @@ def main():
             check(d2["meta"].get("window_end") == "2026-08" and d2["meta"].get("last_month") == "포함",
                   "--include-last-month 가 창을 바꾸지 않는다", out)
 
-            # STEP 8 — 리포트(사실 · 호출 원장) → 공통 렌더러
-            rc, out = run([S / "build_report.py", "--map", "out/cep_map.json", "--ledger", "ledger.jsonl", "-o", "report.json"], t)
-            check(rc == 0, "build_report 비정상 종료", out)
-            if rc == 0:
-                rep = json.loads((t / "report.json").read_text(encoding="utf-8"))
+            # STEP 8 — brief → 해석 → 검토 → assemble → 공통 렌더러
+            rep = analysis_flow_tests(check, t, S)
+            if rep:
                 check(len(rep["provenance"]["calls"]) == 7 and sum(c["cost"] for c in rep["provenance"]["calls"]) == 1301,
                       "provenance.calls 가 원장과 다르다")
                 rc, out = run([S / "render_report.py", "report.json", "-o", "report.html"], t)
@@ -383,7 +454,7 @@ def main():
                 consulting_checks(check, rep, (t / "report.html").read_text(encoding="utf-8") if rc == 0 else "")
                 rc, out = run([S / "render_report.py", "report.json", "--check"], t)
                 check(rc == 0 and "⚠" not in out and "경고" not in out, "견본 렌더 검사에 경고가 남았다", out)
-                bad = dict(rep); bad["lede_html"] = "논브랜드 검색량 64,263건"
+                bad = dict(rep); bad["lede_html"] = "브랜드 없는 검색량 64,263건"
                 (t / "bad.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
                 rc, out = run([S / "render_report.py", "bad.json", "--check"], t)
                 check(rc == 1, "사실 목록을 거치지 않은 숫자를 렌더러가 막지 않는다", out)
@@ -398,7 +469,7 @@ def main():
         for w, d in fails:
             print(f"  ✗ {w}" + (f"\n      {d.strip()[:300]}" if d else ""))
         return 1
-    print("selftest_cep 통과 — STEP 0~8 명령 · 함정 T1~T8 · 문서 컬럼 = 실제 출력 (API 호출 없음)")
+    print("selftest_cep 통과 — STEP 0~8 명령 · 함정 T1~T8 · 문서 컬럼 = 실제 출력 · brief → 해석 → 검토 → assemble (API 호출 없음)")
     return 0
 
 

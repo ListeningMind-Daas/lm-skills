@@ -95,7 +95,7 @@ def consulting(r, mutate=None):
             "so_what": "가을 직전 콘텐츠가 같은 자리를 다시 받는다 (해석)", "strength": "중간"},
            {"type": "message", "id": "M2", "head": "여름 관심은 줄었다", "points": ["여름 검색이 작년보다 낮다", "고민 검색도 낮다"],
             "so_what": "여름 판촉 비중을 줄일 수 있다 (가설)"},
-           {"type": "implication", "html": "가을 콘텐츠를 먼저 정비하는 쪽을 권함", "unreviewed": ["비용"]},
+           {"type": "implication", "html": "가을 콘텐츠를 먼저 정비하는 쪽을 권합니다", "unreviewed": ["비용"]},
            {"type": "tasks", "items": [{"id": "A1", "title": "가을 비교 글을 정비한다", "owner": "콘텐츠", "why": "가을 반복",
                                         "kpi": {"metric": "가을 유입", "rule": "늘면 확대, 아니면 중단"}}]},
            {"type": "risks", "items": ["검색은 판매가 아니다", "표본 기준이다"]},

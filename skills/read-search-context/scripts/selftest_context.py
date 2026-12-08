@@ -174,7 +174,7 @@ def main():
         ok(ev and len(ev[0]["aio"]) == 4 and ev[0]["collected_at"], "AI 개요의 문단 · 목록 · 목록 안의 목록을 모두 읽고 수집일을 남긴다", ev[0] if ev else "")
         led = [json.loads(x) for x in (r / "calls.jsonl").read_text(encoding="utf-8").splitlines()]
         ok(list(led[0]) == docs.get("calls.jsonl"), "calls.jsonl: 키가 SKILL.md 목록과 같다", list(led[0]))
-        ok(sum(c["cost"] for c in led) == 1161 and [c["status"] for c in led].count("no_snapshot") == 2, "원장: 누적 1,161(월별 검색량 9행 포함) · 저장본 없는 호출은 비용 0", led[-3:])
+        ok(sum(c["cost"] for c in led) == 1001 and [c["status"] for c in led].count("no_snapshot") == 2, "원장: 누적 1,001(월별 검색량 9행 포함) · 저장본 없는 호출은 비용 0", led[-3:])
         blob = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in r.rglob("*") if p.is_file())
         ok(FAKE_KEY not in blob and "LM-API-KEY" not in blob, "실행 폴더 어디에도 키 · 요청 헤더가 없다")
 

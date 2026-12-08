@@ -239,7 +239,7 @@ def cmd_select(a):
               + ", ".join(lost_forms) + " — 그 표기의 볼륨은 0이 아니라 미확인이다. 2단 요청어는 응답에 있는 표기로 골랐다")
     two, one = total_n + 10 * total_p, 10 * total_n
     print(f"손익분기: 2단 방식 1×N + 10×P = {total_n} + {10 * total_p:,} = {two:,} vs 전량 all 10×N = {one:,} "
-          f"— 2단이 싼 조건은 P < 0.9N (이번 P/N = {total_p / total_n:.0%})" if total_n else "")
+          f"— 2단이 크레딧이 적게 드는 조건은 P < 0.9N (이번 P/N = {total_p / total_n:.0%})" if total_n else "")
     if skipped:
         print(f"2단 생략 국가: {', '.join(skipped)} [데이터 공백]")
     print(f"→ {out_dir}/stage2_<gl>.json · {out_dir}/screen_report.csv")

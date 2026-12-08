@@ -9,7 +9,10 @@
   · T7 — 반환 = limit 인 호출이 있으면 --coverage «수렴»을 덮어쓰고 «보류»
   · 회피(부정 표지) · 오탐 차단(고소장) · 최장일치 · 주입 문구는 데이터로만 · 감각어 희소 판정
   · 원장 — cost_detail 없는 파일 거부 · report.json 의 provenance = 원장 · 렌더 통과 · 견본과 일치
-  · 컨설팅 한 장 — layout · 답(결론 + 먼저 할 일) · 핵심 그림 · 메시지 2~4 · 의미 · 권고 · 위험 · 다음 · 받침 접힘 · 화면 말(묶음 · 희소 두 경우)
+  · 후보 → 해석 → 검토 → 조립(v0.2.0) — brief 산출(사실 · 후보 · 틀) · 틀로는 조립 거부 · 견본 해석 조립 · 견본 = 빌더 출력 ·
+    합쇼체 아닌 문장 · 사실 목록에 없는 숫자 · 분모 작은 비율 · 피하는 말을 장점으로 · 화면에만 나온 낱말의 검색량 · 판매 말 거부 ·
+    검토 지문(해석을 고치면 PASS 가 무효) · 세 번째 REVISE 에서 멈춤
+  · 컨설팅 한 장 — layout · 층(unit · exhibit_level) · 답(결론 + 먼저 할 일) · 핵심 그림 · 메시지 2~4 · 의미 · 권고 · 위험 · 다음 · 받침 접힘 · 화면 말(묶음 · 희소 두 경우)
   · 영어 · 일본어 시작 사전의 회피 판정
 
     python3 scripts/selftest_taste.py      # 스킬 폴더에서 (scripts/selftest.py 가 함께 돌린다)
@@ -21,6 +24,7 @@ ROOT = HERE.parent
 NOTE = "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다"   # 견본 부제의 합성 표시
 FX = ROOT / "assets" / "fixtures"
 ENV = dict(os.environ, PYTHONIOENCODING="utf-8")
+sys.path.insert(0, str(HERE))
 
 CMDS = {
     "universe": 'python3 scripts/build_universe.py --metrics metrics_ads.json --themes themes.커피원두.json --seeds seeds.json '
@@ -35,7 +39,10 @@ CMDS = {
     "words": 'python3 scripts/taste_words.py --universe keyword_universe.csv --lexicon themes.커피원두.json --keyword 커피원두 '
              '--gl kr --serp serp_커피원두.json --serp serp_고소한원두.json --intent-call "R1=intent_r1_커피원두.json@20" '
              '--intent-call "R1=intent_r1_커피원두맛.json@50" --coverage "수렴(R1 기여 12%)" --queried-at 2026-11-19',
-    "report": 'python3 scripts/build_report.py --summary taste_summary_커피원두.json --ledger calls_ledger.json -o report.json',
+    "brief": 'python3 scripts/build_report.py brief taste_summary_커피원두.json --ledger calls_ledger.json',
+    "review_task": 'python3 scripts/build_report.py review-task taste_summary_커피원두.json --ledger calls_ledger.json --analysis analysis.json',
+    "review": 'python3 scripts/build_report.py review taste_summary_커피원두.json --analysis analysis.json --verdict PASS --by "문장을 쓰지 않은 검토자"',
+    "report": 'python3 scripts/build_report.py assemble taste_summary_커피원두.json --ledger calls_ledger.json --analysis analysis.json -o report.json',
     "render": 'python3 scripts/render_report.py report.json -o report.html',
 }
 
@@ -85,12 +92,14 @@ def lexicon(dst, cats):
 
 
 SCREEN_JARGON = re.compile(r"\bT\d+\b|자카드|canonical|intent_finder|\blimit\b|반대 근거|SERP")   # 한 장에 나가면 안 되는 내부 말
-OPS_FACTS = {"F1", "F2", "F4", "F5", "F6", "F7", "F8"}                                           # 운영 지표 — 첫 화면 숫자 칩에 쓰지 않는다
+OPS_FACTS = {"C_COST", "C_TRUNC", "C_SERP_KW", "C_HITS", "C_SUSPECT", "C_SUSPECT_N"}             # 운영 지표 — 첫 화면 숫자 칩에 쓰지 않는다
 
 
 def consulting_checks(check, rep, page, settled):
     """컨설팅 한 장 — layout · 답 · 핵심 그림 · 메시지 · 의미 · 권고 · 위험 · 다음 · 받침 접힘 · 화면 말."""
     check(rep["meta"].get("layout") == "consulting", "meta.layout 이 consulting 이 아니다", rep["meta"])
+    check(rep["meta"].get("unit") == "품목" and "취향 표현" in str(rep["meta"].get("exhibit_level")) and rep["meta"].get("review") in ("PASS", "REVISE", "none"),
+          "meta 에 입력 층(unit) · 주인공 층(exhibit_level) · 검토 상태(review)가 없다", rep["meta"])
     secs = rep["sections"]
     summ = [s for s in secs if s["kind"] == "summary"]
     check(len(summ) == 1 and secs[0]["kind"] == "summary", "요약 섹션이 맨 앞 하나가 아니다 — 한 장은 요약 섹션에서 만든다", [s["kind"] for s in secs])
@@ -98,7 +107,8 @@ def consulting_checks(check, rep, page, settled):
     types = [b["type"] for b in blocks]
     check(types[:1] == ["chart"], "요약의 첫 블록이 핵심 그림(차트)이 아니다", types)
     chart = blocks[0] if types[:1] == ["chart"] else {}
-    check(chart.get("chart") == "bar" and chart.get("data", {}).get("labels"), "핵심 그림이 낱말별 검색량 막대가 아니다", chart.get("chart"))
+    check(chart.get("chart") == "bar" and len(chart.get("data", {}).get("labels") or []) == rep["facts"]["C_WORDS"]["value"],
+          "핵심 그림이 낱말 전체를 같은 축에 놓은 검색량 막대가 아니다", chart.get("data"))
     msgs = [b for b in blocks if b["type"] == "message"]
     check(2 <= len(msgs) <= 4, f"메시지는 2~4개 — {len(msgs)}개")
     check(len({m["head"] for m in msgs}) == len(msgs), "메시지 헤드라인이 겹친다")
@@ -109,7 +119,7 @@ def consulting_checks(check, rep, page, settled):
     for t_, n in (("implication", 1), ("tasks", 1), ("risks", 1), ("next", 1)):
         check(types.count(t_) == n, f"요약 섹션의 {t_} 블록이 {n}개가 아니다", types)
     impl = next((b for b in blocks if b["type"] == "implication"), {})
-    check("권함" in impl.get("html", "") and impl.get("unreviewed"), "의미(implication)가 «…을 권함» + 보지 않은 것이 아니다", impl)
+    check("권합니다" in impl.get("html", "") and impl.get("unreviewed"), "의미(implication)가 «…을 권합니다» + 보지 않은 것이 아니다", impl)
     tasks = next((b for b in blocks if b["type"] == "tasks"), {}).get("items") or []
     check(1 <= len(tasks) <= 3 and all(x.get("why") and (x.get("kpi") or {}).get("metric") and (x.get("kpi") or {}).get("rule") for x in tasks),
           "권고는 1~3개 · 할 일마다 근거(why) · 잴 지표 · 판단 기준", tasks)
@@ -119,20 +129,26 @@ def consulting_checks(check, rep, page, settled):
     lede = re.sub(r"<[^>]+>", " ", rep["lede_html"])
     check("먼저 할 일" in lede and tasks and tasks[0]["title"] in lede, "답에 먼저 할 일(A1 · 제목)이 붙지 않았다", lede)
     check(not re.match(r"\s*검색어 그룹", lede) and "찾았고" not in lede, "답이 결론이 아니라 수집 결과 보고다", lede)
-    check(2 <= len(rep.get("support") or []) <= 4, "답을 받치는 사실(support)은 2~4개", rep.get("support"))
-    check(not ({k["fact"] for k in rep.get("kpis") or []} & OPS_FACTS) and rep.get("kpis"),
-          "첫 화면 숫자 칩에 운영 지표(그룹 · 문장 · 묶음 수 · 소진)가 있거나 칩이 없다", rep.get("kpis"))
+    check(2 <= len(rep.get("support") or []) <= 3, "답을 받치는 사실(support)은 2~3개", rep.get("support"))
+    chips = {k["fact"] for k in rep.get("kpis") or []}
+    check(chips and not (chips & OPS_FACTS) and all(f.startswith("C_") for f in chips),
+          "첫 화면 숫자 칩은 품목 합계(맥락)다 — 운영 지표(소진 · 호출)나 낱말 값이 있거나 칩이 없다", rep.get("kpis"))
+    small = [f for f in chips if str(rep["facts"][f].get("unit")) == "%" and (rep["facts"][f].get("small_base") or 99) < 10]
+    check(not small, "숫자 칩에 분모가 10 미만인 비율이 있다", small)
+    polite = re.compile(r"니다\s*(?:\[[^\]]+\]\s*)*(?:\((?:해석|가설)\))?\.?$")
+    fixed = [rep["boundary"]] + next((b for b in blocks if b["type"] == "risks"), {}).get("items", [])
+    check(all(polite.search(x.strip()) or ":" in x for x in fixed), "빌더가 붙이는 경계 · 위험 문장이 합쇼체가 아니다", [x for x in fixed if not polite.search(x.strip())])
     check(all(s.get("fold") for s in secs[1:]), "요약 밖 섹션이 접혀 있지 않다(받침 자료)", [(s["kind"], s.get("fold")) for s in secs])
     screen = json.dumps({"lede": rep["lede_html"], "support": rep.get("support"), "kpis": rep.get("kpis"), "title": [s["title"] for s in secs],
                          "blocks": [b for b in blocks if b["type"] != "finding"]}, ensure_ascii=False)
     bad = sorted(set(m.group(0) for m in SCREEN_JARGON.finditer(screen)))
     check(not bad, f"한 장에 내부 말 {bad} — 업무 말로 바꾼다")
     if settled:
-        avoid = [w for w in rep["facts"] if w == "F13"]
-        check(not avoid or any("피함" in lb for lb in (chart.get("data") or {}).get("labels") or []), "피하는 낱말이 핵심 그림에 표시되지 않았다", chart.get("data"))
-        check("«" in lede and "장점으로 쓰지 않는다" in lede, "답이 문구에 쓸 낱말 · 피할 낱말을 말하지 않는다", lede)
+        check(any("피함" in lb for lb in (chart.get("data") or {}).get("labels") or []), "피하는 낱말이 핵심 그림에 표시되지 않았다", chart.get("data"))
+        check(types[:2] == ["chart", "chart"], "둘째 핵심 그림(낱말별 화면 문장 수)이 메시지 앞에 없다", types)
+        check("«" in lede, "답이 문구에 쓸 낱말을 말하지 않는다", lede)
     else:
-        check("정하지 않는다" in lede, "희소 · 묶음 없음인데 답이 취향 낱말을 결론으로 쓴다", lede)
+        check("가설" in lede, "희소 판정인데 답을 가설로 낮추지 않았다", lede)
     if page:
         order = [page.find(x) for x in ('class="box ans"', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'class="bk"')]
         check(-1 not in order and order == sorted(order), "렌더된 한 장의 순서가 답 → 메시지 → 의미 → 권고 → 위험 · 다음 → 받침이 아니다", order)
@@ -236,14 +252,60 @@ def main():
         rc, out2 = run(CMDS["words"], t)
         check(read(t / "taste_tribes_커피원두.csv") == T, "같은 입력에 다른 묶음 — 결정적이지 않다")
 
-        # ── STEP 8
-        rc, out = run(CMDS["report"], t); check(rc == 0, "build_report 실패", out)
-        rep = json.loads((t / "report.json").read_text(encoding="utf-8"))
+        # ── STEP 8 · 후보 → 해석 → 검토 → 조립
         led = json.loads((t / "calls_ledger.json").read_text(encoding="utf-8"))
+        rc, out = run(CMDS["brief"], t); check(rc == 0, "build_report brief 실패", out)
+        o = t / "out"
+        check(all((o / f).is_file() for f in ("brief.md", "facts.json", "candidates.json", "analysis.template.json")), "brief 산출 네 파일이 out/ 에 없다", out)
+        facts = json.loads((o / "facts.json").read_text(encoding="utf-8"))
+        cands = json.loads((o / "candidates.json").read_text(encoding="utf-8"))
+        check(facts["C_COST"]["value"] == sum(c["cost"] for c in led["calls"]) == 154, "소진(C_COST)이 원장 cost_detail 합(154)과 다르다", facts.get("C_COST"))
+        check(facts["C_TRUNC"]["value"] == 1, "최대치까지 돌아온 호출 수(C_TRUNC)가 사실 목록에 없다 (T7)", facts.get("C_TRUNC"))
+        kinds = {(k["kind"], k["target"]) for k in cands}
+        check({("pair", "고소 · 묵직"), ("avoid", "산미"), ("share", "고소"), ("query_only", "부드러움"), ("screen_only", "편안")} <= kinds,
+              "후보(함께 쓰임 · 피하는 말 · 검색량 치우침 · 검색어에만 · 화면에만)가 예상과 다르다", kinds)
+        check(all(k["id"] and k["facts"] and k["strength"] in ("중간", "낮음") and (k["strength"] == "중간" or k["why_weak"]) for k in cands),
+              "후보에 id · 근거 사실 · 근거 강도 · 약한 이유가 없다", cands)
+        av = next((k for k, v in facts.items() if k.endswith("_AVOID_SHARE")), None)
+        check(av and facts[av].get("small_base") == 5 and av.replace("_AVOID_SHARE", "_AVOID") in facts and av.replace("_AVOID_SHARE", "_UNITS") in facts,
+              "분모가 작은 비율 사실에 small_base 와 «N개 중 M개»로 쓸 수 사실이 없다", facts.get(av))
+        brief = (o / "brief.md").read_text(encoding="utf-8")
+        check("K1" in brief and "[가정" in brief and "합쇼체" in brief, "brief.md 에 후보 · 가정 표시 · 쓰는 법이 없다", brief[:300])
+        asm = lambda an, extra="", out_="x.json": run(CMDS["report"].replace("--analysis analysis.json", f"--analysis {an}").replace("-o report.json", f"-o {out_} {extra}"), t)   # noqa: E731
+        rc, out = asm("out/analysis.template.json")
+        check(rc == 1 and "고친 뒤" in out, "작성 틀(analysis.template.json)을 그대로 넣었는데 조립했다", out)
+
+        base = json.loads((t / "analysis.json").read_text(encoding="utf-8"))
+
+        def variant(name, edit):
+            an = json.loads(json.dumps(base)); edit(an)
+            (t / name).write_text(json.dumps(an, ensure_ascii=False, indent=1), encoding="utf-8")
+            return asm(name)
+        for name, edit, want in (
+                ("v_plain.json", lambda an: an.update(lede=re.sub(r"[가-힣]니다\.\s*$", "한다.", an["lede"])), "합쇼체"),
+                ("v_num.json", lambda an: an["messages"][0].update(head="«고소»가 검색량의 40%를 차지합니다"), "사실 목록을 거치지 않은 숫자"),
+                ("v_unknown.json", lambda an: an["support"].__setitem__(0, "«고소» 검색량은 {{W99_VOL}}입니다."), "사실 목록에 없는 ID"),
+                ("v_small.json", lambda an: an["messages"][1]["points"].__setitem__(1, f"«산미»의 피하는 쓰임 비중은 {{{{{av}}}}}입니다."), "분모가 10 미만"),
+                ("v_praise.json", lambda an: an["messages"][1].update(so_what="«산미»를 문구 맨 앞에 내세울 만합니다 (가설)"), "장점으로 내세우지 않는다"),
+                ("v_screen.json", lambda an: an["messages"][2]["points"].__setitem__(1, "«편안»은 검색량이 큰 낱말입니다."), "검색량을 붙이지 않는다"),
+                ("v_sales.json", lambda an: an["support"].__setitem__(0, "«고소»는 판매량이 큰 맛입니다."), "판매 · 선호 · 사람 수"),
+                ("v_trend.json", lambda an: an["messages"][0].update(head="«고소»와 «묵직»을 찾는 검색이 늘고 있습니다"), "월별 추이를 읽지 않는다"),
+                ("v_check.json", lambda an: an["actions"][0].update(title="«고소 · 묵직» 문구 반응 확인"), "확인 · 점검은 할 일이 아니다"),
+                ("v_date.json", lambda an: an["actions"][0].update(title="«고소 · 묵직» 문구 시안을 3월 안에 게재"), "날짜 · 실행 시기")):
+            rc, out = variant(name, edit)
+            check(rc == 1 and want in out, f"해석 검사가 막지 못했다 — {name} («{want}»)", out)
+
+        rc, out = run(CMDS["report"], t); check(rc == 0, "build_report assemble 실패(견본 해석)", out)
+        rep = json.loads((t / "report.json").read_text(encoding="utf-8"))
         check(rep["provenance"]["calls"] == led["calls"], "provenance.calls 가 원장과 다르다 — 손으로 적으면 안 된다")
-        check(rep["facts"]["F8"]["value"] == sum(c["cost"] for c in led["calls"]) == 194,
-              "소진(F8)이 원장 cost_detail 합(194)과 다르다", rep["facts"]["F8"])
-        check(rep["facts"]["F7"]["value"] == 1, "절단 호출 수(F7)가 리포트에 없다 (T7)", rep["facts"].get("F7"))
+        # 견본 해석의 검토 기록(fixtures/review.json)은 지문에 묶인다. PASS 면 초안 표시가 없고, PASS 가 아니면 초안 표시가 붙으며 --require-review 는 거부한다
+        import analysis_gate as gate                                   # noqa: E402
+        rv = gate.review_state(t, t / "analysis.json")
+        fx_pass = bool(rv and rv["verdict"] == "PASS")
+        check(rv is not None, "견본 해석의 검토 기록(fixtures/review.json)이 해석 파일 지문과 맞지 않는다 — 해석을 고쳤으면 다시 검토받는다", rep["meta"])
+        check(rep["meta"]["review"] == (rv or {}).get("verdict", "none") and (("초안" not in rep["boundary"] and "반영 전" not in rep["boundary"]) if fx_pass
+                                                                             else "반영 전" in rep["boundary"] or "초안" in rep["boundary"]),
+              "검토 판정과 한 장의 초안 표시가 어긋난다", (rep["meta"], rep["boundary"][-40:]))
         rc, out = run(CMDS["render"], t)
         check(rc == 0 and (t / "report.html").is_file() and (t / "report.calls.csv").is_file(), "렌더 실패 — 계약 위반", out)
         consulting_checks(check, rep, (t / "report.html").read_text(encoding="utf-8") if rc == 0 else "", settled=True)
@@ -251,16 +313,36 @@ def main():
         strip =lambda r: json.dumps({**r, "provenance": {**r["provenance"], "calls": [{k: v for k, v in c.items() if k != "at"}
                                                                                     for c in r["provenance"]["calls"]]}},
                                      ensure_ascii=False, sort_keys=True)   # noqa: E731
-        # 견본 = 같은 명령 + `--subtitle-note`(합성 픽스처 표시)
-        rc, out = run(CMDS["report"].replace(" -o report.json", f' --subtitle-note "{NOTE}" -o report_ex.json'), t)
-        check(rc == 0, "build_report --subtitle-note 실패", out)
-        rep_ex = json.loads((t / "report_ex.json").read_text(encoding="utf-8"))
+        # 견본 = 같은 명령 + `--subtitle-note`(합성 픽스처 표시). 견본 해석이 PASS 를 받았으면 `--require-review` 도 붙인다
+        rc, out = asm("analysis.json", "--require-review")
+        check((rc == 0) == fx_pass, "--require-review 가 PASS 기록 유무와 다르게 움직인다", out)
+        rc, out = asm("analysis.json", f'--subtitle-note "{NOTE}"' + (" --require-review" if fx_pass else ""), "report_ex.json")
+        check(rc == 0, "build_report assemble --subtitle-note 실패", out)
+        rep_ex = json.loads((t / "report_ex.json").read_text(encoding="utf-8")) if rc == 0 else rep
         check(rep_ex["meta"]["subtitle"] == f"{NOTE} · {rep['meta']['subtitle']}", "--subtitle-note 표시가 부제 앞에 붙지 않는다",
               rep_ex["meta"]["subtitle"])
         if os.environ.get("LM_WRITE_EXAMPLE"):        # 견본 재생성: LM_WRITE_EXAMPLE=1 python3 scripts/selftest_taste.py
             (ROOT / "assets" / "report.example.json").write_text(json.dumps(rep_ex, ensure_ascii=False, indent=1), encoding="utf-8")
             ex = rep_ex
         check(strip(rep_ex) == strip(ex), "assets/report.example.json 이 build_report.py 산출과 다르다 — 견본을 다시 만들 것")
+
+        # 검토 지문 — 해석을 고치면 PASS 가 무효다
+        (t / "edited.json").write_text(json.dumps({**base, "risks": ["원두 산지별 차이는 보지 않았습니다."]}, ensure_ascii=False, indent=1), encoding="utf-8")
+        rc, out = asm("edited.json", "--require-review")
+        check(rc == 1 and "PASS 기록이 없다" in out, "해석을 고쳤는데 옛 PASS 로 조립했다(--require-review)", out)
+        rc, out = asm("edited.json", "", "draft.json")
+        dr = json.loads((t / "draft.json").read_text(encoding="utf-8")) if rc == 0 else {}
+        check(rc == 0 and dr["meta"]["review"] == "none" and "판정 전 초안" in dr["boundary"]
+              and "기록 없음" in json.dumps(dr["sections"][-1], ensure_ascii=False), "검토 기록이 없는데 초안 표시 · 검토 기록 표가 없다", out)
+        rc, out = run(CMDS["review_task"].replace("analysis.json", "edited.json"), t)
+        task = (o / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
+        check(rc == 0 and "해석 파일 지문" in task and "취향 언어" in task and "K1" in task, "review-task 가 과제(지문 · 기준 · 후보)를 쓰지 않았다", out)
+        rc, out = run(CMDS["review"].replace("analysis.json", "edited.json"), t)
+        rc2, out2 = asm("edited.json", "--require-review")
+        check(rc == 0 and rc2 == 0, "review 로 PASS 를 기록했는데 --require-review 조립이 안 된다", out + out2)
+        (t / "review.json").unlink()
+        rcs = [run(CMDS["review"].replace("analysis.json", "edited.json").replace("PASS", "REVISE"), t)[0] for _ in range(3)]
+        check(rcs == [0, 0, 3], "세 번째 REVISE 에서 멈추라는 종료 코드(3)가 아니다", rcs)
 
         # ── 감각어가 거의 없는 서비스 카테고리
         rc, out = run("python3 scripts/build_universe.py --metrics metrics_ads_자동차보험.json --themes themes.자동차보험.json "
@@ -271,9 +353,23 @@ def main():
         check(rc == 0 and si["verdict"].startswith("감각어 희소") and si["coverage_status"] == "미판정",
               "감각어가 거의 없는 카테고리를 «희소 — 보류»로 판정하지 않았다", out)
         run("python3 scripts/taste_ledger.py --ledger l2.json --step 화면 --tool serp --raw serp_자동차보험.json", t)
-        rc, out = run("python3 scripts/build_report.py --summary taste_summary_자동차보험.json --ledger l2.json -o r2.json", t)
+        rc, out = run("python3 scripts/build_report.py brief taste_summary_자동차보험.json --ledger l2.json", t)
+        c2 = json.loads((o / "candidates.json").read_text(encoding="utf-8")) if rc == 0 else [{}]
+        check(rc == 0 and c2 and all(k.get("kind") == "thin" and k.get("strength") == "낮음" for k in c2),
+              "희소 판정인데 낱말 · 묶음을 «다르게 쓰이는 표현» 후보로 냈다(판정 보류 후보만 낮음으로)", c2)
+        sparse_cmd = "python3 scripts/build_report.py assemble taste_summary_자동차보험.json --ledger l2.json --analysis {} -o r2.json"
+        rc, out = run(sparse_cmd.format("analysis_자동차보험.json"), t)
         r2 = json.loads((t / "r2.json").read_text(encoding="utf-8")) if rc == 0 else {}
-        check(rc == 0 and "보류" in r2["sections"][0]["title"], "희소 판정인데 리포트 헤딩이 묶음을 결론으로 쓴다", out)
+        check(rc == 0 and "판정 전 초안" in r2["boundary"] and all(b.get("strength") == "낮음" for b in r2["sections"][0]["blocks"] if b["type"] == "message"),
+              "희소 판정 해석이 조립되지 않거나 메시지 근거 강도가 낮음이 아니다 · 검토 기록이 없으면 초안 표시", out)
+        sp = json.loads((t / "analysis_자동차보험.json").read_text(encoding="utf-8"))
+        (t / "sp_bad.json").write_text(json.dumps({**sp, "lede": "자동차보험 문구는 조건과 절차의 말로 먼저 정하기를 권합니다."}, ensure_ascii=False), encoding="utf-8")
+        rc, out = run(sparse_cmd.format("sp_bad.json"), t)
+        check(rc == 1 and "가설" in out, "희소 판정인데 답을 단정한 해석을 조립했다", out)
+        sp["actions"][0]["target"] = "만족"
+        (t / "sp_bad2.json").write_text(json.dumps(sp, ensure_ascii=False), encoding="utf-8")
+        rc, out = run(sparse_cmd.format("sp_bad2.json"), t)
+        check(rc == 1 and "감각어 희소" in out, "희소 판정인데 낱말을 할 일의 대상으로 쓴 해석을 조립했다", out)
         rc, out = run("python3 scripts/render_report.py r2.json -o r2.html", t)
         check(rc == 0, "희소 판정 리포트가 렌더되지 않는다", out)
         if rc == 0:
@@ -303,7 +399,7 @@ def main():
             if d:
                 print("      " + d.strip().replace("\n", "\n      ")[:400])
         return 1
-    print(f"selftest_taste 통과 — 예시 명령 {len(CMDS)}개 · 산출 CSV 5종 컬럼 · T5 · T7 · 회피 · 희소 판정 · 원장 · 리포트 (API 호출 없음)")
+    print(f"selftest_taste 통과 — 예시 명령 {len(CMDS)}개 · 산출 CSV 5종 컬럼 · T5 · T7 · 회피 · 희소 판정 · 원장 · 후보 → 해석 → 검토 → 조립 (API 호출 없음)")
     return 0
 
 

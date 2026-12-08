@@ -19,7 +19,7 @@
   {
    "id": 1,
    "prompt": "Claude 에이전트가 cluster_finder랑 path_finder를 알아서 호출해서 여정 분석하게 연결해줘.",
-   "expected_output": "시장(gl)·세션 예산·프레임워크가 없으므로 먼저 묻는다(즉시 실연결하지 않음). cluster_finder 결정식을 150 + 50×고유 키워드(노드) 수로 적는다(관계 수가 아님) — 노드는 기본 응답의 communities 구성원(data_type=all이면 rels 쌍 양끝 포함) 합집합으로 세며 cost_detail.output_count와 같다. limit은 관계 행 상한이라 호출 전 추정은 150 + 50×(limit+1) [가정](보수 옵션 2×limit)이다. path_finder는 50 + 40×경로 안 고유 키워드 수로 네 도구 중 최고가임을 알리고, limit이 경로 수만 묶으므로 호출 전 추정은 ⌈limit×--path-kw-mult(기본 3)⌉ 상한 [가정]에 기댄다는 점(limit보다 고유 키워드가 많이 나올 수 있다)과 실제가 넘으면 halted_after_overrun으로 멈춘다는 점을 설명한다. cluster는 관계 행 ≥ limit 또는 노드 > limit이면 truncated=true, rels 없는 기본 응답에서 판정할 수 없으면 truncated=null로 수렴 판정을 보류한다. path_finder는 세션 인접 집계 행동이지 개인 여정이 아니라고 적는다.",
+   "expected_output": "시장(gl)·세션 예산·프레임워크가 없으므로 먼저 묻는다(즉시 실연결하지 않음). cluster_finder 결정식을 150 + 50×고유 키워드(노드) 수로 적는다(관계 수가 아님) — 노드는 기본 응답의 communities 구성원(data_type=all이면 rels 쌍 양끝 포함) 합집합으로 세며 cost_detail.output_count와 같다. limit은 관계 행 상한이라 호출 전 추정은 150 + 50×(limit+1) [가정](보수 옵션 2×limit)이다. path_finder는 50 + 40×경로 안 고유 키워드 수로 네 도구 중 크레딧이 가장 많이 듦을 알리고, limit이 경로 수만 묶으므로 호출 전 추정은 ⌈limit×--path-kw-mult(기본 3)⌉ 상한 [가정]에 기댄다는 점(limit보다 고유 키워드가 많이 나올 수 있다)과 실제가 넘으면 halted_after_overrun으로 멈춘다는 점을 설명한다. cluster는 관계 행 ≥ limit 또는 노드 > limit이면 truncated=true, rels 없는 기본 응답에서 판정할 수 없으면 truncated=null로 수렴 판정을 보류한다. path_finder는 세션 인접 집계 행동이지 개인 여정이 아니라고 적는다.",
    "files": [],
    "checks": [
     "누락 입력 질문",

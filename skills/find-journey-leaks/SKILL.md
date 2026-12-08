@@ -19,10 +19,10 @@ description: |
   경계: «이 검색 앞뒤에 무엇을 검색하나(단계 전이 · 다음 검색)»만 묻고 브랜드 간 주도권을 묻지 않으면
   `trace-search-journey`로 보낸다 — 그 스킬은 여정의 모양을, 이 스킬은 여정이 경쟁사로 새는 지점을 본다.
   검색량 기준 브랜드 점유(SoV)는 `track-search-share`, 수요 크기 · 키워드 전수는 `map-your-market`.
-  순서가 필요 없는 질문에 이 스킬(최고가 커넥터)을 쓰지 않는다.
+  순서가 필요 없는 질문에 이 스킬(크레딧이 가장 많이 드는 커넥터)을 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.1.4"
+  version: "0.2.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=path_finder,keyword_info; flags=expand,share,report; traps=T5,T7,T8 -->
@@ -101,7 +101,8 @@ metadata:
 | `scripts/record_call.py` | 저장 응답 → 호출 원장 `calls.jsonl` 한 줄. 비용(`cost_detail`) · 요청 limit · 반환 경로 수 · 고유 키워드 · 절단 · 미반환 키워드 수를 응답에서 읽는다 (이 스킬 고유) | STEP 2 · 3 · 5 |
 | `scripts/leak_budget.py` | 원장의 파일럿 `r` × 안전계수로 시드별 본 호출 비용 계획 · 누적 · call/hold 판정 · 예산 안 최대 limit (이 스킬 고유) | STEP 2 |
 | `scripts/journey_leaks.py` | 원장 + 사전 → 귀속 · 누수 엣지 · 허브 점유 · 노드 분류표 · 미등록 브랜드 후보 · 노드 볼륨 요청 목록 · 검색 순서 맵 재료(`flow`) · 결과 JSON · 요약 (이 스킬 고유) | STEP 4 · 5 |
-| `scripts/build_leak_report.py` | 결과 JSON → `report.json` 컨설팅 한 장(사실 목록 · `{{ID}}` 문구 · 값에서 고르는 틀 문장 · 검색 순서 맵 · 원장에서 만든 호출 기록) (이 스킬 고유) | STEP 6 |
+| `scripts/build_leak_report.py` | 결과 JSON + 해석 파일 → `report.json` 컨설팅 한 장. `brief`(사실 목록 · 여정 전체와 다르게 움직이는 «다음 검색 자리» 후보 · 작성 틀) → `review-task` · `review`(쓰지 않은 검토자의 판정 기록) → `assemble`(해석 검사 · 검색 순서 맵 · 원장에서 만든 호출 기록). 문장은 만들지 않는다 (이 스킬 고유) | STEP 6 |
+| `scripts/analysis_gate.py` | 해석 파일의 공통 검사(모양 · 합쇼체 · 사실 ID · 작은 분모 비율 · 글자 수)와 독립 검토 기록(해석 파일 지문) (공유 정본 사본) | STEP 6 |
 | `scripts/leak_lib.py` | 위 스크립트가 함께 쓰는 분류 · 원장 읽기 모듈 (이 스킬 고유) | — |
 | `scripts/series_dedup.py` | canonical 정규화(치환은 공백 제거 전) · 같은 검색의 중복 판정 (공유 정본 사본) | STEP 4 · 5 |
 | `scripts/render_report.py` | 공통 리포트 렌더러 — 계약 위반이면 렌더하지 않는다 (공유 정본 사본) | STEP 6 |
@@ -109,8 +110,8 @@ metadata:
 | `scripts/selftest_leaks.py` | 이 스킬 스크립트의 예시 명령 · 함정 회귀 · 문서 컬럼 = 실제 출력 대조 (이 스킬 고유) | 스킬 수정 후 |
 | `assets/leak-dict.template.json` | 노드 분류 사전 템플릿 — `themes.template.json` 스키마 + 시장별 단계어(채널 · 커뮤니티 · 비교) · 빈 브랜드 슬롯 | STEP 1 |
 | `assets/leak-dict.running-shoes-kr.example.json` | 채운 사전 예시(런닝화 KR · 공개 브랜드) — 그대로 쓰지 않는다 | STEP 1 |
-| `assets/fixtures/*.json` | 합성 응답(path_finder 파일럿 · 본 호출 · 시드 표기 변경 · keyword_info) — 테스트 전용 | selftest |
-| `assets/report.example.json` | 이 스킬 리포트 견본(합성 픽스처로 `build_leak_report.py --example`가 만든 결과 — selftest 가 지금 빌더 출력과 같은지 대조한다) | selftest · STEP 6 |
+| `assets/fixtures/*.json` | 합성 응답(path_finder 파일럿 · 본 호출 · 시드 표기 변경 · keyword_info) — 테스트 전용. `analysis.json`은 그 합성 데이터로 쓴 견본 해석, `review.json`은 그 해석에 대한 쓰지 않은 검토자의 판정 기록(해석 파일 지문에 묶인다) | selftest · STEP 6 |
+| `assets/report.example.json` | 이 스킬 리포트 견본(합성 픽스처 + 견본 해석을 `build_leak_report.py assemble`이 조립한 결과 — selftest 가 지금 빌더 출력과 같은지 대조한다) | selftest · STEP 6 |
 | `assets/themes.template.json` · `report.sample.json` | 공유 템플릿 · 공유 렌더 견본 (공유 정본 사본) | 참고 · selftest |
 | `references/lm-data-contract.md` · `report-contract.md` · `themes-schema.md` | 데이터 계약 · 렌더링 계약 · 사전 스키마 (공유 정본 사본) | 전체 |
 
@@ -248,22 +249,43 @@ keyword_info(keywords=<volume_request의 keywords>, gl="kr", data_type="ads_metr
 canonical 그룹마다 하한(`volume_lo` = 그룹 최댓값)과 상한(`volume_hi` = 합)을 병기한다 — 둘 다 [추정]. 허브 순위는 경로 수 기준이며 볼륨은
 보조 정렬이다. 요청했는데 돌아오지 않은 표기는 `volume_status=not_returned`([데이터 공백]) — 0으로 치지 않는다.
 
-### STEP 6 · 리포트와 서술
+### STEP 6 · 리포트 — 후보 → 해석 → 검토 → 조립 (0크레딧)
+
+스크립트는 숫자와 후보까지만 만들고 문장을 쓰지 않는다. 답 · 메시지 · 의미 · 할 일은 해석 단계가 쓰고, 쓰지 않은 검토자가 판정한다.
 
 ```bash
-python3 scripts/build_leak_report.py out/leak_result_running-shoes-kr.json -o report.json --estimate 1789
+python3 scripts/build_leak_report.py brief out/leak_result_running-shoes-kr.json --label 러닝화
+# → out/brief.md · facts.json · candidates.json · analysis.template.json 을 읽고 analysis.json 을 쓴다
+python3 scripts/build_leak_report.py review-task out/leak_result_running-shoes-kr.json --label 러닝화 --analysis analysis.json
+# → out/review_task.md 를 문장을 쓰지 않은 검토자(하위 에이전트 · 사람)에게 넘기고 판정을 받는다
+python3 scripts/build_leak_report.py review out/leak_result_running-shoes-kr.json --analysis analysis.json --verdict PASS --by "검토자"
+python3 scripts/build_leak_report.py assemble out/leak_result_running-shoes-kr.json --label 러닝화 --analysis analysis.json \
+    -o report.json --estimate 1789 --require-review
 python3 scripts/render_report.py report.json -o report.html     # 계약 위반이면 렌더하지 않는다
 ```
 
-- 사실 목록(`facts`)은 결과 JSON에서 만들고 문구 숫자는 `{{ID}}`로만 쓴다. 모델 번호가 든 검색어(`뉴발란스 1080`)도 사실로 등록해 부른다
-- 문장은 값에서 고르는 틀이다 — «경쟁이 자사보다 많다 · 자사가 많다 · 같다», «브랜드 하나로는 자사가 가장 많다», «가장 많은 경쟁 브랜드(같은 수면 함께)»는
-  모두 결과 값으로 고른다. «가장 많이 넘어간 다음 검색»의 기준은 **경쟁 먼저 경로 수**(검색량이 아니다)이고, 분석 키워드 · 브랜드 검색 · 근거 부족(최소 경로 미만)은 견주지 않는다
+`--label`은 제목에 쓸 품목 이름(사람이 읽는 말)이다. 주지 않으면 파일 식별자(`--category` 값)가 제목에 그대로 나온다.
+
+1. **brief** — 사실 목록(문장에 쓸 수 있는 모든 숫자)과 «여정 전체와 다르게 움직이는 다음 검색 자리» 후보(K1…)를 낸다. 입력은 검색 여정 전체이고
+   주인공은 그 한 단계 아래인 **다음 검색 자리**(브랜드가 아닌 다음 검색 · 자사 검색)다 — 여정 전체의 첫 브랜드 몫은 숫자 칩(맥락)으로만 나간다.
+   후보 종류와 기준 [가정]: `leak`(자리 뒤 경쟁 먼저 몫이 여정 전체보다 15%p 이상 큼) · `hold`(자사 먼저 몫이 15%p 이상 큼) ·
+   `no_brand`(브랜드 없이 끝난 몫이 15%p 이상 크고 2개 이상) · `after_mine`(자사 검색 뒤 경쟁 브랜드 검색 1개 이상) ·
+   `direct`(경쟁으로 바로 넘어간 이음의 30% 이상이 분석 키워드 바로 다음). 지난 경로가 10개 미만이거나 요청한 수만큼 돌아온 호출을 지나는 자리는 근거 강도 `낮음`
+2. **해석** — `analysis.json`에 답(`lede`) · 한 장 제목(`headings.summary`) · 받침 사실(`support`) · 메시지 2~4(`about`에 후보 번호) · 의미 · 할 일(1~3 · `target`은 자리 이름)을 쓴다.
+   숫자는 `{{사실 ID}}`로만. 본문 문장은 합쇼체, 할 일 항목은 명사형. 모델 번호가 든 검색어는 이름 사실(`…_NAME`)로 부른다
+3. **검토** — `review-task`가 기준 · 사실 · 자리 표 · 이음 · 해석을 한 파일로 낸다. 쓴 쪽의 설명 없이 그 파일만 검토자에게 준다. `review`가 판정을 해석 파일 지문과 함께
+   `out/review.json`에 적는다 — 해석을 고치면 PASS 가 무효다. REVISE 면 고치고 다시 받되 **세 번째 REVISE 에서 멈추고**(종료 코드 3) 사람에게 넘긴다
+4. **assemble** — 공통 검사(`analysis_gate.py`)와 이 스킬 고유 검사를 통과해야 `report.json`을 낸다(실패면 종료 코드 1과 고칠 목록).
+   `--require-review`는 PASS 기록이 없으면 조립하지 않는다. 그 옵션 없이 조립하면 경계 문장에 «쓰지 않은 검토자의 판정 전 초안»이 붙는다
+
+이 스킬 고유 검사(조립이 막는 것):
+
+- **작은 분모(T7 · 표본)** — 지난 경로가 10개 미만인 자리의 비율 사실(`small_base`)은 문장에 쓰지 못한다. «N개 중 M개» 사실(`…_OF`)로 쓴다. 표본이 작을 때 «대부분 · 흔히»도 막는다
+- **점유 · 기회 문장 규칙(T8)** — 브랜드에 닿은 경로만 분모로 쓴 값(`T_COMP_BR` · `T_MY_BR`)은 진행 경로 기준 값과 같은 문장에서만 쓴다. «기회 지점»은 브랜드가 아닌 다음 검색에서만 말한다
+- **절단 문장 규칙(T7)** — 요청한 수만큼 돌아온 호출이 있으면 «닿지 않는다 · 넘어가지 않는다 · 다 봤다»를 막는다(받은 경로 기준으로만)
+- **검색 순서 ≠ 판매** — 점유율 · 전환율 · 이탈률 · 사람 수 말을 막는다. "A 다음 B"는 집계된 이웃 검색 빈도다. 경로의 끝은 이탈이 아니라 받은 경로의 끝이다
+- **순위 말과 방향어** — «가장 많»을 쓴 메시지는 가리키는 자리가 그 기준(경로 수)의 최댓값이어야 하고, 여정 전체의 자사 · 경쟁 비교는 값의 방향과 맞아야 한다
 - 호출 기록(`provenance.calls`)은 결과 JSON에 실린 원장(STEP 2 · 3 · 5의 `record_call.py`)에서 만든다
-- 해석을 덧붙이려면 `--notes notes.json`(`{"D1.interpretation": "[추정] …"}`) — «[추정]»으로 시작하지 않으면 거부한다. 원 앱의 LLM 해설 ·
-  경쟁사 제안은 이 스킬에서 규칙 템플릿 + [추정] 메모 + 미등록 브랜드 후보로 바뀌었다
-- **점유 · 기회 문장 규칙(T8)** — «경쟁 몫»을 말할 때 두 분모를 함께 쓰고 «브랜드 없이 끝난» 몫을 같은 문장에 둔다. «기회 지점»은 브랜드가 아닌 다음 검색에서만 말한다
-- **절단 문장 규칙(T7)** — 절단 호출이 있으면 «반환분 기준»을 붙이고 «새지 않는다 · 닿지 않는다 · 다 봤다»를 쓰지 않는다
-- "A 다음 B"는 집계된 인접 빈도다. «사람들이 A를 거쳐 경쟁사 제품을 산다»로 쓰지 않는다. 경로의 끝은 이탈이 아니라 반환 경로의 끝이다 — 이탈률을 계산하지 않는다
 
 ## 산출물
 
@@ -308,6 +330,7 @@ brand_candidates_{category}.csv
 - `leak_result_{category}.json` — 리포트 재료(합계 · 점유 · 엣지 · 허브(경쟁 브랜드별 경로 `competitor_by_brand`) · 후보 · 별칭 누락 의심 `alias_misses` · 검색 순서 맵 재료 `flow`(분석 키워드 뒤 경로를 처음 닿은 브랜드에서 끊어 합친 나무 — 세 걸음 · 단계마다 상위 4개 [가정]) · 원장 · 경고)
 - `leak_summary_{category}.md` — 헤더(조회일 · time_point · 세션 인접 한계) · 호출과 크레딧 표(요청 limit · 반환 · 절단 · 실측 · 식) ·
   절단 경고 · 경고(별칭 누락 의심 포함) · 경로 귀속 표(두 분모) · 누수 엣지 상위 · 허브 점유 · 미등록 브랜드 후보 · 분류 분포 · 라벨 규약
+- `out/brief.md` · `facts.json` · `candidates.json` · `analysis.template.json`(STEP 6 brief) · `analysis.json`(해석 — 에이전트가 쓴다) · `out/review_task.md` · `out/review.json`(검토 기록)
 - `report.json` → `report.html` · `report.calls.csv` · `report.cost.json`
 
 값의 뜻:
@@ -322,8 +345,8 @@ brand_candidates_{category}.csv
 | 라벨 | 이 스킬에서의 적용 |
 |---|---|
 | `[실제 데이터]` | 경로 시퀀스 원본 · 인접 쌍의 경로 수 · 요청 limit과 반환 경로 수 · 고유 키워드 수 · `cost_detail` · `volume_avg` 원값 · 줄기 수 |
-| `[추정]` | 노드 분류(규칙) · 경로 귀속과 점유 몫 · 허브 그룹 · 미등록 브랜드 후보 · 볼륨 하한/상한 · 계획 비용 · `--notes` 해석 |
-| `[가정]` | 분류 사전(별칭 · 카테고리어 · 단계어 · 변형치환) · 최소 경로 3 · 그룹 임계 0.1 · 0.7 · 안전계수 1.3 · 줄기 길이 3 · 파일럿 없을 때의 r |
+| `[추정]` | 노드 분류(규칙) · 경로 귀속과 점유 몫 · 허브 그룹 · 미등록 브랜드 후보 · 볼륨 하한/상한 · 계획 비용 · 해석 파일의 (해석) · (가설) 문장 |
+| `[가정]` | 분류 사전(별칭 · 카테고리어 · 단계어 · 변형치환) · 최소 경로 3 · 그룹 임계 0.1 · 0.7 · 안전계수 1.3 · 줄기 길이 3 · 파일럿 없을 때의 r · 다르게 움직이는 자리 후보 기준(15%p · 2개 · 30%) · 비율을 쓰는 최소 분모 10 · 해석 글자 수 상한 |
 | `[데이터 공백]` | 빈 응답 · off_seed · seed_terminal · 응답에 없는 볼륨(`not_returned`) · 절단으로 보지 못한 limit 밖 경로 |
 
 ## 한계
@@ -343,38 +366,44 @@ brand_candidates_{category}.csv
 이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고,
 `scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 화면 말 · 호출 기록은 렌더러가 검사한다.
-`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처로 `build_leak_report.py --example`가 만든 결과다.
+`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처와 견본 해석(`assets/fixtures/analysis.json`)을 `build_leak_report.py assemble`이 조립한 결과다.
 렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
 **레이아웃은 컨설팅 한 장(`meta.layout: "consulting"`)이다.** 읽는 사람은 브랜드 마케터 · 검색 콘텐츠 담당과 결정자이고,
-답하는 결정 질문은 «검색 여정 어디서 경쟁 브랜드에 첫 자리를 내주고, 어디부터 방어 · 공략하나»다. 한 장은 `summary` 섹션에서 만든다.
+답하는 결정 질문은 «검색 여정 어디서 경쟁 브랜드에 먼저 닿고, 어디부터 방어 · 공략하나»다. 한 장은 `summary` 섹션에서 만든다.
 
-| 칸 | 넣는 것 (값은 전부 사실 목록에서) |
-|---|---|
-| 첫 화면 경계(`boundary`) | «분석 키워드 … 뒤 같은 세션 안 이웃 검색 경로 N개(받은 경로)에서 처음 닿은 브랜드를 셌다 — 한 사람의 여정 · 구매 · 며칠 뒤 행동 · 받지 못한 경로 · 시점 변화는 모른다»(브랜드 출발 표본이면 덧붙인다) |
-| 답(`lede_html`) | 첫 브랜드 몫의 결론(경쟁 · 자사 비교는 값에서) + 경쟁으로 가장 많이 넘어간 다음 검색 한 곳 + `<br><b>먼저 할 일</b> A1 · …` |
-| 받침 사실(`support`) · 숫자 칩(`kpis`) | 경쟁 먼저 · 자사 먼저 · 브랜드 없음(진행 경로 대비) · 최다 이동 자리의 경쟁 먼저 비중과 월 검색량 · 진행 경로 수 |
-| 핵심 그림 | **검색 순서 맵(`flow`)** — 분석 키워드에서 오른쪽으로 편 나무. 경로를 처음 닿은 브랜드에서 끊고, 선 굵기 = 경로 수, 상자 = 월 검색량, 색 = 처음 닿은 브랜드(자사 · 경쟁 · 비교, 회색은 브랜드 아님). 세 걸음이 넘으면 가운데를 접고(중간 생략) 단계마다 상위 4개(나머지 «그 밖 검색»). 경쟁으로 가장 많이 넘어간 검색에 A1, 자사 → 경쟁 이음의 자사 검색에 A2 배지. 재료는 `journey_leaks.py`의 `flow` |
-| 메시지 2~4 | M1 첫 브랜드 몫(두 분모 + 브랜드 없음 · 경쟁 하나로 본 1위) · M2 경쟁으로 가장 많이 넘어간 다음 검색 · M3 자사 검색 바로 뒤 경쟁 검색(있을 때) · M4 브랜드 없이 끝난 몫과 사전 밖 브랜드 후보. `so_what`은 (해석) · (가설)로 끝내고 근거 강도(경로 수 · 받은 경로 기준이면 낮음)를 단다 |
-| 의미(`implication`) | 최다 이동 자리 다음에 보이는 비교 · 선택 정보와 검색 광고를 자사 기준으로 먼저 채우는 방향을 권함(경쟁 지형 모드는 진입 · 공략 지점 후보로) · 비용 · 사내 유입 · 경쟁 콘텐츠 품질은 미검토 |
-| 권고(`tasks`) | A1 최다 이동 자리의 비교 · 선택 가이드와 검색 광고 · A2 자사 제품 페이지의 경쟁 비교표(자사 → 경쟁 이음이 있을 때). 항목마다 근거 · 사내 지표 이름 · 판단 기준(같은 조건으로 다시 받은 경로의 비중). 실행 시기는 쓰지 않고 순서로만 |
-| 위험(`risks`) | 검색 ≠ 판매 · 경로 수 ≠ 사람 수 · 같은 세션만 · 표본(요청 수만큼 돌아온 호출이면 부재 판정 보류) · 단일 시점 · 규칙 사전(사전 밖 비중 · 후보 · 비교 검색 · 별칭 누락 의심) |
-| 다음(`next`) | 할 일 순서 · 결론을 바꿀 질문(받은 경로 밖도 같은가 · 후보가 브랜드인가 · 이 검색이 사내 유입 · 전환으로 이어지나) — 결과마다 이어질 행동 |
+**누가 무엇을 쓰나** — 입력 층은 검색 여정 전체(`meta.unit`), 주인공은 한 단계 아래인 다음 검색 자리(`meta.exhibit_level`)다.
+스크립트는 사실 · 후보 · 그림 · 표 · 공통 위험만 만들고, 답 · 메시지 · 의미 · 할 일의 문장은 해석 파일(`analysis.json`)에서 온다. 빌더에 틀 문장은 없다.
 
-받침 자료(접힘): 요약 안의 발견 카드(D1 첫 브랜드 · D2 최다 이동 자리 · D3 자사 뒤 경쟁) · `structure` 처음 닿은 브랜드 막대 · 경쟁으로 바로 넘어간 이음 표 ·
-다음 검색별 첫 브랜드 몫 표 · `action` 판단 기준 카드(확대 · 수정 · 중단) · `appendix` 정의 · 검색 종류 분포 · 사전 밖 브랜드 후보 · 비용 + 렌더러가 붙이는
-사실 목록 · 호출 순서 · 호출 로그 · 비용 보고서. 시계열을 쓰지 않으므로 `trend` 섹션은 없다.
+| 칸 | 넣는 것 | 누가 |
+|---|---|---|
+| 첫 화면 경계(`boundary`) | 분석 키워드 뒤 같은 세션 안 이웃 검색 경로(받은 경로)에서 처음 닿은 브랜드를 셌다는 범위와 모르는 것. 검토 PASS 가 없으면 «판정 전 초안» 표시 | 스크립트 |
+| 답(`lede_html`) | 해석의 `lede`(결론 한 문장 · 근거 강도가 모두 낮으면 가설로) + `<br><b>먼저 할 일</b> A1 · …` | 해석 |
+| 받침 사실(`support`) | 자리 사실 2~3줄 — 숫자 칩과 겹치지 않게 | 해석 |
+| 숫자 칩(`kpis`) | 여정 전체(맥락): 경쟁 먼저 · 자사 먼저 · 브랜드 없이 끝남(진행 경로 대비 — 진행 경로가 10개 미만이면 비율 대신 경로 수) · 진행 경로 수 · 견준 자리 수. 자리별 비율은 칩에 쓰지 않는다 | 스크립트 |
+| 핵심 그림 ① | **검색 순서 맵(`flow`)** — 분석 키워드에서 오른쪽으로 편 나무. 경로를 처음 닿은 브랜드에서 끊고, 선 굵기 = 경로 수, 상자 = 월 검색량. **색은 처음 닿은 브랜드 한 가지 뜻으로만** 쓴다(자사 · 경쟁 · 비교 — 같은 말을 상자 안 글자로도 적는다 · 색 없는 상자는 브랜드 아닌 검색). 할 일 번호 배지(A1 …)는 브랜드 색과 다른 색 하나이고, 해석의 `actions.target` 자리에 붙는다. 세 걸음이 넘으면 가운데를 접고 단계마다 상위 4개 | 스크립트 |
+| 핵심 그림 ② | 다음 검색 자리 전체를 같은 축으로 — 자리별 경쟁 브랜드로 먼저 간 경로 수 막대(이름 옆 = 지난 경로 수 · 비율이 아니라 개수) | 스크립트 |
+| 메시지 2~4 | 후보(K)를 가리키는 메시지가 둘 이상(여정 전체만 다루는 메시지는 하나까지). `so_what`은 (해석) · (가설)로 끝내고, 근거 강도 · 메모는 후보에서 붙는다 | 해석 + 스크립트 |
+| 의미(`implication`) | «…을 권합니다» + 이 분석이 보지 않은 것 | 해석 |
+| 권고(`tasks`) | 할 일 1~3(명사형 · 실행 시기 없이 순서로) · 근거 · 사내 지표 이름 · 넓히기/멈추기 조건. 기준값은 대상 자리의 이번 경로 수 | 해석 + 스크립트 |
+| 위험(`risks`) | 검색 ≠ 판매 · 경로 수 ≠ 사람 수 · 같은 세션만 · 표본(요청 수만큼 돌아온 호출이면 부재 판정 보류) · 지난 경로가 작은 자리 수 · 단일 시점 · 규칙 사전(사전 밖 비중 · 후보 · 비교 검색 · 별칭 누락 의심) + 해석이 더한 위험 | 스크립트(+해석) |
+| 다음(`next`) | 할 일 순서 · 결론을 바꿀 질문(받은 경로 밖도 같은가 · 후보가 브랜드인가 · 이 검색이 사내 유입 · 전환으로 이어지나) — 결과마다 이어질 행동 | 스크립트(+해석) |
 
-**화면 말** — 화면 문구에는 업무 말만 쓴다: 시드 → 분석 키워드, 허브 · 노드 → 다음 검색 · 검색, 줄기 → 흐름, 누수 엣지 → 경쟁으로 바로 넘어간 이음,
+받침 자료(접힘): `structure` 처음 닿은 브랜드 막대 · 다음 검색 자리별 표(경로 수) · 경쟁으로 바로 넘어간 이음 표 · 후보 표 ·
+`appendix` 정의 · 후보 기준 [가정] · 독립 검토 기록 · 검색 종류 분포 · 사전 밖 브랜드 후보 + 렌더러가 붙이는 사실 목록 · 호출 순서 · 호출 로그 · 비용 보고서.
+시계열을 쓰지 않으므로 `trend` 섹션은 없다.
+
+**화면 말** — 화면 문구에는 업무 말만 쓴다: 시드 → 분석 키워드, 허브 · 노드 → 다음 검색 · 자리, 줄기 → 흐름, 누수 엣지 → 경쟁으로 바로 넘어간 이음,
 `no_brand` → 브랜드 없이 끝남, `switch` → 자사 → 경쟁. 코드 값(`off_seed` · `seed_terminal` · `win_back` · 클래스 이름)은 CSV · 결과 JSON에만 남는다.
-`selftest_leaks.py`가 컨설팅 한 장 칸 · 화면 말 · 맵의 A1 배지 · 방향어 · 견본 최신을 검사한다.
+`selftest_leaks.py`가 후보 계산 · 틀로는 조립 거부 · 해석 검사(합쇼체 · 사실 목록 밖 숫자 · 작은 분모 비율 · 판매 말 · 부재 단정 · 두 분모 · 순위 말) ·
+검토 지문(해석을 고치면 PASS 무효 · 세 번째 REVISE 에서 멈춤) · 컨설팅 한 장 칸 · 화면 말 · 맵의 배지와 색 · 견본 = 빌더 출력을 검사한다.
 
 `report.json`의 `facts`(사실 목록)는 **스크립트의 저장 계산 결과**에서 만든다 — 문구의 숫자는 `{{ID}}`로만 쓴다.
 `provenance.calls`(호출 순서 · 조건 · 반환 수 · 비용 · 원본 파일)는 **수집 스크립트의 원장**에서 만든다 — 손으로 적지 않는다.
 
 호출 원장을 남기는 단계: STEP 2(시드 `keyword_info` · 파일럿) · STEP 3(본 호출) · STEP 5(노드 볼륨)에서 응답 원본을 `raw/`에 저장한 직후
 `record_call.py`가 `calls.jsonl`에 `cost_detail.total_cost` · 요청 limit · 반환 수를 쓴다. `journey_leaks.py`가 이 원장을 결과 JSON에 싣고
-`build_leak_report.py`가 `provenance.calls`로 옮긴다.
+`build_leak_report.py assemble`이 `provenance.calls`로 옮긴다.
 
 ```bash
 python3 scripts/render_report.py report.json -o report.html     # 계약 위반이면 렌더하지 않는다

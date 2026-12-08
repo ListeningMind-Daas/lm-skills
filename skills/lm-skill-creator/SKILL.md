@@ -16,7 +16,7 @@ description: |
   아니다. 이 스킬은 **단일 목적 태스크 스킬**만 만든다.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 <!-- lm-skill: kind=meta -->
@@ -51,6 +51,7 @@ metadata:
 | `scripts/selftest.py` | 크리에이터 자가검증 — 골격 생성·감사기 동작 회귀 검사 |
 | `references/audit-rubric.md` | P0/P1/P2 분류 기준과 근거 |
 | `references/themes-schema.md` | `themes.json` 스키마 — 분류·정규화를 쓰는 스킬이 반드시 읽는다 |
+| `references/skill-schema.md` | **스킬 한 벌의 모양** — 패키지 구성 · 머리 · 선언 블록 · 본문 절 · 실행 폴더 · 해석 파일 · 리포트 입력, 칸마다 강제 수단 |
 | `shared/references/report-contract.md` | **리포트 렌더링 계약 정본** — 문서 뼈대 · 첫 화면 경계 · 지표 표현 · 차트 메타 · 발견/실행 카드 · 숫자 추적 |
 | `shared/scripts/render_report.py` | **공통 리포트 렌더러** — report.json → 단독 HTML. 계약 위반이면 렌더하지 않는다 |
 | `shared/assets/report.sample.json` | 공유 견본 입력 — 렌더러 회귀 시험이 쓴다. 스킬에는 이 사본과 함께, 스킬이 고쳐 쓰는 `assets/report.example.json`이 배치된다 |
@@ -76,7 +77,7 @@ metadata:
 | 변수 | 결정하는 것 |
 |---|---|
 | **잡** | 한 문장 정의. "무엇을 입력받아 무엇을 답하는가" |
-| **커넥터 조합** | 예산식과 한계. 최소 조합으로 — `path_finder`는 최고가다 |
+| **커넥터 조합** | 예산식과 한계. 최소 조합으로 — `path_finder`는 크레딧이 가장 많이 든다 |
 | **시계열 사용 여부** | T1·T2·T3·T4·T6 처리 의무 발생 |
 | **반복 확장 여부** | T7(절단) 처리 의무 발생 |
 | **점유·기회 논의 여부** | T8(논브랜드) 처리 의무 발생 |

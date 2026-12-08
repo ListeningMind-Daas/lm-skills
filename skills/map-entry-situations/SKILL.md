@@ -21,7 +21,7 @@ description: |
   검색결과 화면은 비용 때문에 이 스킬에서 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.1.3"
+  version: "0.2.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,path_finder,keyword_info; flags=monthly,expand,share,report; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -104,13 +104,14 @@ metadata:
 | `scripts/situation_pool.py` | 연관어 + 시드 앞 검색 → 후보 풀 · canonical · 뜻 고정 제외 · 호출 단위 절단 · 시드 표기 변경 검사 (이 스킬 고유) | STEP 3 |
 | `scripts/select_stage2.py` | 2단 대상 B + M_main + M_tail 규칙 선정 · 크레딧 `10 × M` (이 스킬 고유) | STEP 5 |
 | `scripts/cep_map.py` | CEP 지도 — 분류 · 그룹 하한/상한 · 논브랜드 순위 · 추세 · 계절성 · 브랜드 연결 · 머리 정보 (이 스킬 고유) | STEP 6 |
-| `scripts/build_report.py` | `cep_map.json` + `ledger.jsonl` → `report.json` (사실 목록 · `{{ID}}` 문구 · 호출 기록) (이 스킬 고유) | STEP 8 |
+| `scripts/build_report.py` | `brief`(사실 · 품목과 다르게 움직이는 구매 상황 후보) → `review-task` · `review`(독립 검토) → `assemble`(해석 검사 + `report.json`) (이 스킬 고유) | STEP 8 |
+| `scripts/analysis_gate.py` | 해석 파일 공통 검사 · 검토 기록 — 공유 정본 사본, 고치지 않는다 | STEP 8 |
 | `scripts/cep_lib.py` | 뜻 고정 파일 · 상황 사전 · 분류 · 유니버스 조립 공통 함수 (이 스킬 고유) | 위 스크립트 |
 | `scripts/selftest_cep.py` | 합성 픽스처로 STEP 0~8 명령 · 함정 T1~T8 · 문서 컬럼 = 실제 출력 검증 (이 스킬 고유) | 스킬 수정 후 |
 | `scripts/coverage_curve.py` · `check_refmonth.py` · `trend_yoy.py` · `series_dedup.py` · `build_universe.py` · `render_report.py` · `selftest.py` · `selftest_render.py` | 공유 정본 사본 — 고치지 않는다 | STEP 4 · 5.5 · 7 · 8 · 전 구간 |
 | `assets/themes.json` | 한국어 상황 사전 기본판(6축 · 비상황 · 미분류 · 브랜드) — **카테고리마다 복사해 보강** | STEP 0 · 3 · 6 |
 | `assets/sense.template.json` · `sense.sunscreen-kr.example.json` | 뜻 고정 파일 견본 · 선크림 KR 예시 | STEP 0 |
-| `assets/report.example.json` | 이 스킬의 리포트 견본(합성 픽스처로 생성) | STEP 8 · selftest |
+| `assets/report.example.json` | 이 스킬의 리포트 견본(합성 픽스처 + `fixtures/analysis.json` 해석 + `fixtures/review.json` 검토 기록으로 생성) | STEP 8 · selftest |
 | `assets/fixtures/` | 합성 응답 — selftest 전용, 실제 시장 값이 아니다 | selftest |
 | `references/lm-data-contract.md` · `report-contract.md` · `themes-schema.md` | 계약 · 렌더링 계약 · 사전 스키마 사본 | 전 구간 |
 
@@ -318,18 +319,40 @@ python3 scripts/cep_map.py --pool pool.csv --metrics raw/metrics_ads.json --mont
 python3 scripts/trend_yoy.py raw/metrics_all.json -o trend.csv --gate 3000
 ```
 
-### STEP 8 · 리포트 (0크레딧)
+### STEP 8 · 리포트 (0크레딧) — 후보 → 해석 → 검토 → 조립
+
+품목(분석 키워드)을 물었으므로 한 장의 주인공은 **그 아래 구매 상황**이다. 스크립트는 숫자와 후보까지만 내고, 문장은 해석 단계가 쓰고,
+문장을 쓰지 않은 검토자가 판정한다. 빌더는 문장을 지어내지 않는다.
 
 ```bash
-python3 scripts/build_report.py --map out/cep_map.json --ledger ledger.jsonl -o report.json --estimate 6000
+python3 scripts/build_report.py brief       out/cep_map.json --ledger ledger.jsonl
+#   → out/brief.md · facts.json · candidates.json · analysis.template.json
+# (해석) brief.md 만 읽고 analysis.json 을 쓴다 — 숫자는 {{사실 ID}} 로만
+python3 scripts/build_report.py review-task out/cep_map.json --ledger ledger.jsonl --analysis analysis.json   # → out/review_task.md
+python3 scripts/build_report.py review      out/cep_map.json --analysis analysis.json --verdict PASS --by "검토자"
+python3 scripts/build_report.py assemble    out/cep_map.json --ledger ledger.jsonl --analysis analysis.json -o report.json --estimate 6000
 python3 scripts/render_report.py report.json -o report.html     # 계약 위반이면 렌더하지 않는다
 ```
 
-- `facts`는 `cep_map.json`의 값으로만 만든다. 문구 숫자는 `{{ID}}`로만 쓴다.
-- 문장은 빌더가 데이터에서 고르는 틀 문장이다 — 방향어(늘었다 · 줄었다 · 조금 많다)는 추세 판정과 값의 부호에서, 할 일은 상황의
-  브랜드 연결(자사 우위 → 지키기 · 브랜드 연결 약함 + 작년보다 많음 → 선점 · 경쟁 우위 → 브랜드 없는 검색어로 우회)에서 고른다.
-- 에이전트가 쓰는 해석 · 메시지 가설은 `--notes notes.json`(`{"M1": {"so_what": "… (해석)"}, "D1": {"interpretation": "…"},
-  "A1": {"title": "…한다", "hypothesis": "…"}}`)으로 바꿔 넣는다. 숫자를 직접 쓰면 렌더러가 멈춘다 — `{{ID}}`만 쓴다. 이 문장들은 `[추정]`이다.
+1. **brief** — 사실 목록(`facts.json`)과 «품목과 다르게 움직이는 구매 상황» 후보(`candidates.json`)를 계산한다. 후보 종류와 기준은 모두 [가정]이다.
+
+   | 후보 | 기준 [가정] | 근거 강도가 «낮음»이 되는 때 |
+   |---|---|---|
+   | 품목보다 빠르게 는다 · 품목과 달리 준다 | 상황 증감률 − 품목 대표 검색어 증감률이 ±10%p 이상 | 추세 판정이 보합 · 빈 달이 있는 검색어를 뺌 · 월별 검색량을 받은 몫이 절반 미만 |
+   | 검색이 많은 달이 품목과 다르다 | 상황의 검색이 많은 달이 품목의 달과 하나도 겹치지 않음 | 사전 낱말이 긴 낱말의 앞부분에 걸린 비중 30% 이상 · 기준월을 넣으면 순위가 달라짐 |
+   | 상황 안 비중이 달라진다 | 순위 상황 대표 검색어 월 합 안 비중이 2%p 이상 변화 | 추세 후보와 같음 |
+   | 브랜드로 이어지는 몫이 다르다 | 브랜드 검색 비중이 구매 상황 전체와 15%p 이상 다름, 또는 경로에서 브랜드 검색이 함께 나온 몫이 전체와 30%p 이상 다름 | 경로에서만 보이고 경로가 10건 미만 |
+
+   - 분모가 10 미만인 비율 사실(경로 몫)에는 `small_base` 가 붙고 문장에 쓰면 조립이 거부된다. 대신 «N건 중 M건» 사실(`S1_PATH_N` · `S1_PATH_B`)을 쓴다
+   - 순위 기준 미만 상황은 후보에 넣지 않고 표에만 둔다
+2. **해석** — 에이전트가 `analysis.json` 에 답(`lede`) · 한 장 제목(`headings.summary`) · 받치는 사실(`support`) · 메시지 2~4(`about` 은 후보 번호) ·
+   의미(`implication`) · 할 일 1~3(`actions`)을 쓴다. 본문 문장은 합쇼체, 할 일 칸은 명사형, 날짜와 실행 시기는 쓰지 않는다. 해석은 `[추정]`이다
+3. **검토** — `review-task` 가 낸 과제 파일만 문장을 쓰지 않은 검토자(다른 에이전트 · 사람)에게 주고, 판정을 `review` 로 기록한다.
+   판정은 해석 파일 지문에 묶여 해석을 고치면 다시 받아야 한다. REVISE 면 고쳐 다시 받고, **세 번째 REVISE 에서 멈춰 사람에게 넘긴다**
+4. **assemble** — 공통 검사(`analysis_gate.check_common`)와 이 스킬의 검사를 통과해야 `report.json` 을 낸다(실패면 종료 코드 1 과 고칠 목록).
+   - 이 스킬의 검사: 방향어와 증감 값의 부호 · 검색 행동을 점유 · 연상 · 선호 · 사람 수로 쓰지 않기 · 원인 단정 금지 · 순위 기준 미만 상황을 답 · 헤드라인에 쓰지 않기 ·
+     «가장 큰» 상황 = 브랜드 없는 검색 1위 · 보합 판정 상황의 증감에만 기댄 메시지는 (가설)
+   - 검토 PASS 가 없으면 경계 문장에 초안 표시가 붙는다. `--require-review` 를 주면 PASS 없이는 조립하지 않는다(밖으로 내보낼 때 쓴다)
 - `provenance.calls`는 `ledger.jsonl` 그대로다. 렌더하면 `report.calls.csv` · `report.cost.json`이 옆에 나온다.
 
 ## 산출물
@@ -370,6 +393,7 @@ cep_brand.csv
 - `out/cep_map.json` — `meta`(기준월 · 조회일 · 지연 · 창 · 게이트 · 수집 범위 · 절단 호출 · 분류율 · 제외 · 미반환) ·
   `ceps`(위 행 + 월별 `series` + `season_index`) · `brands` · `unclassified_top`
 - `out/cep_summary.md` — 머리 정보 · 상황 CEP 표(순위 · 논브랜드 하한~상한 · 추세 · 성수기 · 브랜드 연결) · 미분류 상위 · 라벨 규약
+- `out/brief.md` · `out/facts.json` · `out/candidates.json` · `out/analysis.template.json` · `out/review_task.md` · `out/review.json` — STEP 8 의 해석 입력과 검토 기록
 - `report.json` · `report.html` · `report.calls.csv` · `report.cost.json`
 
 열 읽는 법:
@@ -392,7 +416,7 @@ cep_brand.csv
 |---|---|
 | `[실제 데이터]` | 검색어 · `volume_total` · `monthly_volume` 원본과 대표 검색어의 전년 동기 직접 계산 · 경로 시퀀스와 시드 앞 경로 수 · `cost_detail` · 기준월 |
 | `[추정]` | CEP 분류(규칙 사전) · CEP 이름과 에이전트가 쓴 해석 · 메시지 가설 · 그룹 하한/상한과 CEP 합산 · 비중 · 분류율 · 논브랜드 비중 · 브랜드 연결 판정 · 계절 지수 · 마지막 달 미완결 의심 · path 계획 비용 |
-| `[가정]` | 게이트 12,000(CEP · 2단) · 1,200(긴 꼬리) · 3,000(3개월 · 검색어) · 추세 임계 ±20% · 브랜드 연결 5% · 성수기 지수 1.30 · 시드 앞 3걸음 · 사전 배열 순서 · 뜻 고정 제외 패턴 · 마지막 달 제외 · 파일럿 없을 때의 r |
+| `[가정]` | 게이트 12,000(CEP · 2단) · 1,200(긴 꼬리) · 3,000(3개월 · 검색어) · 추세 임계 ±20% · 브랜드 연결 5% · 성수기 지수 1.30 · 시드 앞 3걸음 · 사전 배열 순서 · 뜻 고정 제외 패턴 · 마지막 달 제외 · 파일럿 없을 때의 r · 리포트 후보 기준(증감률 차이 10%p · 비중 변화 2%p · 브랜드 검색 비중 차이 15%p · 경로 몫 차이 30%p · 경로 10건) |
 | `[데이터 공백]` | 미반환 검색어 · 결측 월 · 시계열 없음 · 게이트 미달 추세 · 빈 path 응답 · 신생 카테고리의 추세 · 성 · 연령(이 스킬은 쓰지 않음) |
 
 수치를 인용하는 문장은 넷 중 하나를 단다. 순위 자체는 `[추정]`이다(분류가 추정이므로).
@@ -416,41 +440,42 @@ cep_brand.csv
 이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고,
 `scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 호출 기록은 렌더러가 검사한다.
-`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처로 `build_report.py`가 만든 모양 그대로다(부제의 합성 표시는 `--subtitle-note`).
+`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처에 `assets/fixtures/analysis.json`(해석)과 `review.json`(독립 검토 기록)을 넣어
+`build_report.py assemble --require-review`가 만든 모양 그대로다(부제의 합성 표시는 `--subtitle-note`).
 렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
-첫 화면 경계 문장(`boundary`): «(기준월)까지의 검색에서 본 구매 상황(CEP — 사람들이 (키워드)를 떠올리는 때 · 장소 · 대상 · 고민) 지도이며,
-다음 성수기 · 구매 · 브랜드 연상(인식)은 관측하지 않았다» — CEP 는 여기서 한 번 풀어 쓰고, 화면의 나머지는 «구매 상황»으로 쓴다.
+첫 화면 경계 문장(`boundary`): «(기준월)까지의 검색에서 본 구매 상황(CEP · 사람들이 (키워드)를 떠올리는 때 · 장소 · 대상 · 고민) 지도입니다.
+다음 성수기 · 구매 · 브랜드를 떠올리는 정도는 관측하지 않았습니다.» — CEP 는 여기서 한 번 풀어 쓰고, 화면의 나머지는 «구매 상황»으로 쓴다.
+검토 PASS 가 없으면 끝에 «쓰지 않은 검토자의 판정 전 초안입니다.»가 붙는다.
 
 겉모양은 **컨설팅 한 장**(`meta.layout: "consulting"`)이다. 브랜드 담당자 · 결정자가 «어느 구매 상황에 먼저 메시지를 걸까»에 답을 얻는다.
-한 장은 `summary` 섹션에서 만들고, 나머지 섹션은 접힌 받침 자료다.
+입력 층은 품목(`meta.unit`), 한 장의 주인공은 구매 상황(`meta.exhibit_level`)이다. 한 장은 `summary` 섹션에서 만들고, 나머지 섹션은 접힌 받침 자료다.
 
-| 칸 | 이 스킬이 넣는 것 |
-|---|---|
-| 답(`lede_html`) | «먼저 메시지를 걸 구매 상황은 «1위 상황»이다 — 브랜드 없이 가장 많이 찾는 상황이고 (작년 대비 방향어). 다음은 브랜드 검색이 거의 없는 «선점 후보»다» + **먼저 할 일** A1 |
-| 받치는 사실(`support`) · 숫자 칩(`kpis`) | 1위 · 2위 브랜드 없는 검색량, 선점 후보 · 경쟁 우위 상황의 브랜드 검색 비중 / 칩 = 1위 상황 브랜드 없는 검색량 · 작년 대비 증감률 · 절대 증감 · 브랜드 검색 비중 |
-| 핵심 그림 | 순위 상황(상위 6)의 브랜드 없는 검색량 가로 막대 — 이름 옆에 작년 대비 판정(상승 · 보합 · 하락)과 «1위» · «선점 후보» 표시 |
-| 메시지 2~4 | 가장 큰 상황 · 선점 후보(브랜드 검색 비중이 기준 미만이고 작년보다 많음) · 경쟁 브랜드가 브랜드 검색을 쥔 상황 — 겹치지 않게. 증감률은 절대 증감과 함께, so-what 은 (해석) · (가설) |
-| 의미 · 권고 | 상황별 순서(지키기 → 선점 → 우회)를 권함 · 할 일 1~3(상황의 브랜드 연결로 문안이 갈린다 — 근거 · 무엇으로 잴까 · 기준값(자사 브랜드 비중 사실 또는 사내 지표) · 확대/수정/중단 조건, 실행 시기 없이 조건으로) |
-| 위험 · 다음 | 검색 ≠ 판매 · 잘린 호출 · 미분류 비중 · 기준월 미완결 · 어절 일부 비중 · 규칙 분류 [추정] / 할 일 순서 · 결론을 바꿀 질문(잘린 호출 다시 받기 · 미분류 사전 보강 · 기준월이 찬 뒤 순위) |
+| 칸 | 누가 쓰나 | 넣는 것 |
+|---|---|---|
+| 답(`lede_html`) · 한 장 제목 | 해석 | 어느 구매 상황에 먼저 메시지를 걸고 어느 상황을 다르게 다룰지 한 문장 + **먼저 할 일** A1 |
+| 받치는 사실(`support`) | 해석 | 구매 상황 사실 2~3줄 — 숫자 칩의 사실을 되풀이하지 않는다 |
+| 숫자 칩(`kpis`) | 스크립트 | 품목 맥락 — 품목 대표 검색어 검색량 · 작년 대비 · 구매 상황 검색 중 브랜드 없는 검색 · 브랜드 검색 비중(분모 작은 비율은 싣지 않는다) |
+| 핵심 그림 ① ② | 스크립트 | 순위 상황 전체의 브랜드 없는 검색량 막대(이름 옆에 작년 대비 판정) · 상황 × 달 계절 지수(맨 아래 줄 = 품목 대표 검색어) |
+| 메시지 2~4 | 해석 | 후보(K)에서 고른 «품목과 다르게 움직이는 구매 상황» — so-what 은 (해석) · (가설), 근거 강도와 약한 이유는 스크립트가 후보에서 붙인다 |
+| 의미 · 권고 | 해석 | «…을 권합니다» + 보지 않은 것 · 할 일 1~3(명사형 · 순서만 · 근거 · 무엇으로 잴까 · 늘리기/줄이기 조건). 기준값(그 상황의 브랜드 없는 검색 사실)과 키워드 칩은 스크립트 |
+| 위험 · 다음 | 스크립트 + 해석 | 검색 ≠ 판매 · 브랜드 사전 누락 · 끊긴 조회 · 미분류 비중 · 덜 찬 기준월 · 작은 경로 표본 · 규칙 분류 [추정] / 결론을 바꿀 질문과 결과별 행동(해석이 더할 수 있다) |
 
 | 받침 섹션(`kind` · 접힘) | 넣는 것 | 지표 · 차트 |
 |---|---|---|
-| `summary` 안 받침 | 1위 상황 · 경쟁 우위 상황 발견 카드(본 것 · 해석 · 다르게 읽으면 · 한계) | 사실 ID 근거 |
-| `trend` | 상황별 작년 같은 12개월 vs 최근 12개월(기준 · 비교 · 절대 증감 · 증감률 · 판정, 순위 기준 미만 행은 비고) · 달력 월 계절 지수(반대 계절 확인) | 표(`base` · `compare` · `abs_change` · `pct_change`) · heatmap(지수 + 월평균 건 `raw`) |
-| `structure` | 구매 상황 지도 표(순위 · 종류 · 브랜드 없는 검색 하한/상한(순위 창) · 기준월 포함 순위 · 브랜드 검색 · 상황만 · 분석 키워드 앞 경로 · 검색이 많은 달 · 브랜드 연결) · 브랜드 × 구매 상황 표 | 표 · scatter(x 작년 대비 · y 브랜드 비중 · 면적 브랜드 없는 검색, 크기 범례) |
-| `action` | 할 일마다 판단 기준 카드(가설 · 결과물 · 담당 · 사내 데이터 · 확대/수정/중단) — 권고 표의 «카드 보기»와 같은 id | 사실 ID 근거 |
-| `appendix` | 계산 정의 · 미분류 상위 검색어 · 소진 크레딧 + 렌더러의 사실 목록 · 호출 순서 · 로그 · 비용 | 표 · 사실 목록 |
+| `trend` | 상황별 작년 같은 12개월 vs 최근 12개월(기준 · 비교 · 절대 증감 · 증감률 · 판정, 순위 기준 미만 행은 비고) | 표(`base` · `compare` · `abs_change` · `pct_change`) |
+| `structure` | 구매 상황 지도 표 · 작년 대비 × 브랜드 검색 비중 · 브랜드 × 구매 상황 표 · 품목과 다르게 움직이는 상황 후보 표(번호 · 무엇이 다른가 · 근거 강도) | 표 · scatter |
+| `appendix` | 계산 규칙 · 후보 기준 [가정] · 독립 검토 기록 · 미분류 상위 검색어 + 렌더러의 사실 목록 · 호출 순서 · 로그 · 비용 | 표 · 사실 목록 |
 
 화면 말: 사전 테마의 «축:» 접두사(`사람:` · `시점:` …)는 이름에서 빼고 «종류» 열(대상 · 때 · 장소 · 고민 · 계기 · 목표)로 보인다.
-«게이트» · «결속» · `multi_cep` 같은 작업 말은 화면에 쓰지 않는다(순위 기준 · «(키워드)가 함께 든 검색» · «두 상황에 함께 걸린 검색어»).
-조사는 앞말의 받침으로 고른다(«아기·아이»가 · «여름»이).
+«게이트» · «결속» · `multi_cep` · «논브랜드» 같은 작업 말은 화면에 쓰지 않는다 — 해석 파일에 쓰면 조립이 거부된다.
+본문 문장은 합쇼체, 표 칸 · 차트 라벨 · 각주 · 할 일 칸은 명사형이다.
 
 `report.json`의 `facts`(사실 목록)는 **스크립트의 저장 계산 결과**에서 만든다 — 문구의 숫자는 `{{ID}}`로만 쓴다.
 `provenance.calls`(호출 순서 · 조건 · 반환 수 · 비용 · 원본 파일)는 **수집 스크립트의 원장**에서 만든다 — 손으로 적지 않는다.
 
 호출 원장을 남기는 단계: STEP 1 · 2 · 4 · 5에서 응답을 `raw/`에 저장한 직후 `ledger.py add`가 `cost_detail.total_cost`와 반환 수 ·
-절단 · 데이터 마지막 달을 `ledger.jsonl`에 쓴다. 저장본을 다시 쓰면 `--reused-from C5`로 `cost: 0` 행을 남긴다. STEP 8 `build_report.py`가 이 원장을 그대로 싣는다.
+절단 · 데이터 마지막 달을 `ledger.jsonl`에 쓴다. 저장본을 다시 쓰면 `--reused-from C5`로 `cost: 0` 행을 남긴다. STEP 8 `build_report.py assemble`이 이 원장을 그대로 싣는다.
 
 ```bash
 python3 scripts/render_report.py report.json -o report.html     # 계약 위반이면 렌더하지 않는다

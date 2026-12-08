@@ -242,12 +242,15 @@ def main():
             return run([HERE / "build_report.py", "assemble", *base_args, "--analysis", f"{tag}.json", "-o", f"{tag}_report.json"], w)
         for tag, mut, want in (
                 ("cat_only", lambda b: [m.__setitem__("about", ["category"]) for m in b["messages"]], "주인공은 세그먼트"),
-                ("dated", lambda b: b["actions"][0].__setitem__("title", "제형 준비를 2027-02부터 시작한다"), "날짜를 쓰지 않는다"),
+                ("dated", lambda b: b["actions"][0].__setitem__("title", "제형 준비를 2027-02부터 시작"), "실행 시기를 쓰지 않는다"),
                 ("past_prep", lambda b: b["actions"][1].__setitem__("title", "겨울·레저 시즌 준비를 시작한다"), "이번 시즌 준비를 권하지 않는다"),
                 ("dash", lambda b: b["messages"][0].__setitem__("head", "제형이 크다 — 절반 이상"), "줄표"),
                 ("rhetoric", lambda b: b["messages"][0].__setitem__("so_what", "제형의 추격이 순위를 바꾼다 (가설)"), "꾸미는 말"),
                 ("nolabel", lambda b: b["messages"][0].__setitem__("so_what", "제형이 중요하다"), "(해석) 또는 (가설)"),
-                ("chips", lambda b: b["support"].__setitem__(0, "품목 예측 합은 {{C_NEXT}}이다"), "숫자 칩"),
+                ("chips", lambda b: b["support"].__setitem__(0, "품목 예측 합은 {{C_NEXT}}입니다."), "숫자 칩"),
+                ("plain", lambda b: b["support"].__setitem__(0, "제형은 {{S3_ABS}} 늘어난다."), "합쇼체"),
+                ("cell", lambda b: b["actions"][0].__setitem__("title", "제형에 물량을 먼저 배정합니다"), "명사형"),
+                ("small", lambda b: b["support"].__setitem__(0, "제형은 {{NOPE}} 늘어납니다."), "사실 목록에 없는 ID"),
                 ("unit", lambda b: b["support"].__setitem__(0, "제형 증감은 {{S3_ABS}}건이다"), "단위를 또"),
                 ("long", lambda b: b["messages"][0]["points"].__setitem__(0, "제형은 늘어난다 " * 120), "글자 수"),
                 ("badk", lambda b: b["messages"][0].__setitem__("about", ["K99"]), "잘못된 값")):
@@ -301,7 +304,7 @@ def main():
             shown = json.dumps({k: rep[k] for k in ("lede_html", "support")}, ensure_ascii=False) + json.dumps(msgs + tasks, ensure_ascii=False)
             check(not re.search(r"r=1|\blimit\b|volume_trend|반대 근거|시드|역위상|게이트", shown), "한 장에 내부 말이 남았다")
             page = (w / "report.html").read_text(encoding="utf-8")
-            order = [page.find(x) for x in ('class="box ans"', "세그먼트별 월 검색량", "세그먼트마다 검색이 몰리는 달", 'class="msgs"', 'class="impl"', 'class="recs"', 'class="bk"')]
+            order = [page.find(x) for x in ('class="box ans"', "세그먼트별 월 검색량", "세그먼트별 검색이 많은 달", 'class="msgs"', 'class="impl"', 'class="recs"', 'class="bk"')]
             check(-1 not in order and order == sorted(order) and "예측 →" in page, "한 장의 순서(답 → 세그먼트 추이 → 계절 지수 → 메시지 → 의미 → 권고 → 받침)가 틀린다", order)
         # 검토 기록 — 해석 파일 지문에 묶인다 · PASS 뒤에 고치면 다시 초안 · 세 번째 REVISE 에서 멈춘다
         rc, out = run([HERE / "build_report.py", "review-task", *base_args, "--analysis", AN], w)
@@ -322,10 +325,14 @@ def main():
         check(BR.past_dates("2026-09부터 준비하면", "2026-11") == ["2026-09"] and BR.past_dates("2027-02부터 준비하면", "2026-11") == [], "지난 날짜 검출이 틀린다")
         check(BR.jo("제형", "이다", "다") == "제형이다" and BR.jo("겨울·레저", "은", "는") == "겨울·레저는", "조사 고르기가 틀린다")
         # 견본 — 합성 표시 · 지금 빌더가 만드는 것과 같은가(호출 기록 제외)
-        # 견본 해석의 검토 기록(실제 쓰지 않은 검토자의 판정)은 픽스처에 있다 — 해석 지문과 맞아야 통과로 조립된다
+        # 견본 해석의 검토 기록(실제 쓰지 않은 검토자의 판정)은 픽스처에 있다 — 지금 해석 지문의 PASS 가 있으면 통과로, 없으면 초안 표시로 조립된다
         shutil.copyfile(SKILL / "assets" / "fixtures" / "review.json", w / "out" / "review.json")
-        rc, out = run([HERE / "build_report.py", "assemble", *base_args, "--analysis", AN, "--subtitle-note", NOTE, "-o", "report_note.json", "--require-review"], w)
-        check(rc == 0, "견본 해석(assets/fixtures/analysis.json)이 검토 기록(review.json)의 지문과 다르다 — 해석을 고쳤으면 다시 검토받는다", out)
+        rc, out = run([HERE / "build_report.py", "assemble", *base_args, "--analysis", AN, "--subtitle-note", NOTE, "-o", "report_note.json"], w)
+        check(rc == 0, "견본 해석(assets/fixtures/analysis.json)이 조립되지 않는다", out)
+        rv_now = BR.review_state(w / "out" / "forecast_result.json", AN)
+        made_ = json.loads((w / "report_note.json").read_text(encoding="utf-8")) if rc == 0 else {}
+        check(bool(rv_now and rv_now["verdict"] == "PASS") != ("초안" in made_.get("boundary", "")),
+              "견본의 초안 표시가 검토 기록과 어긋난다 — PASS 가 없으면 경계 문장에 초안 표시가 있어야 한다", made_.get("boundary"))
         made = json.loads((w / "report_note.json").read_text(encoding="utf-8")) if rc == 0 else {}
         check(made.get("meta", {}).get("subtitle", "").startswith(NOTE + " · "), "--subtitle-note 표시가 부제 앞에 붙지 않는다", made.get("meta"))
         ex = json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8"))

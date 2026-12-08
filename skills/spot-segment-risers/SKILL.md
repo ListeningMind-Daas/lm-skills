@@ -19,7 +19,7 @@ description: |
   일본·미국 요청이면 세그먼트 없이 전체 순위만 내고 그 사실을 적는다.
 license: MIT
 metadata:
-  version: "0.1.3"
+  version: "0.2.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=trend_finder,intent_finder,keyword_info; flags=monthly,expand,report; traps=T1,T2,T3,T4,T5,T6,T7 -->
@@ -91,17 +91,19 @@ N ≤ 시드 2 + 이슈 120 + 연관 200 = 322 · all 10 × 80 = 800 → **합�
 |---|---|---|
 | `scripts/segment_candidates.py` | **수집**(issue_list · intent_finder 응답 → 후보 · 출처 CSV · 넓힘 · 절단 · 크레딧 대조) · **스크린**(ads_metrics → all 대상) · **원장**(호출마다 조건 · 반환 · cost_detail · 원본 파일) (이 스킬 고유) | STEP 1~5 |
 | `scripts/segment_risers.py` | demography 파서 · 세그먼트 비중 · 급등 · 신규 · 과대 지수 · 게이트 · 대상 묶음 (이 스킬 고유) | STEP 6~8 |
-| `scripts/build_report.py` | 저장된 계산 결과 + 원장 → `report.json`(사실 목록 · `{{ID}}` 문구 · provenance) (이 스킬 고유) | STEP 9 |
+| `scripts/build_report.py` | `brief`(사실 목록 · 합계와 다르게 움직이는 세그먼트 후보 · 작성 틀) → `review-task` · `review`(쓰지 않은 검토자의 판정 기록) → `assemble`(해석 검사 + `report.json`) (이 스킬 고유) | STEP 9 |
+| `scripts/analysis_gate.py` | 해석 파일의 공통 검사 · 검토 과제와 기록(공유 — `build_report.py`가 import) | STEP 9 |
 | `scripts/render_report.py` | 공통 렌더러 — 계약 위반이면 렌더하지 않는다 (공유) | STEP 9 |
 | `scripts/check_refmonth.py` | 데이터 기준월 · 지연 · 마지막 달 완결성 (공유) | STEP 5.5 |
 | `scripts/series_dedup.py` | 표기 정규화 · 같은 검색의 중복 판정 (공유 — 두 고유 스크립트가 import) | STEP 3 · 6 |
 | `scripts/trend_yoy.py` | 개별 검색어 전년 동기 검증 (공유 · 교차확인) | STEP 8 |
 | `scripts/build_universe.py` · `scripts/coverage_curve.py` | 공유 사본 — 이 스킬 절차에서는 쓰지 않는다(유니버스 · 수렴 판정은 `map-your-market`) | — |
 | `scripts/selftest.py` · `scripts/selftest_render.py` | 공유 스크립트 계약 · 렌더러 회귀 검사 + `selftest_*.py` 실행 | 스킬 수정 후 |
-| `scripts/selftest_segments.py` | 이 스킬 고유 회귀 검사(G1~G9 — 빈 결과 넓힘 · 절단 · 스크린 · 기저 폭발 · 신규 · 중복 · 결측 · 잠정 · jp 사양 · 파서 · 리포트 · 컬럼 대조 · 범위 점검(범위 미확인 인명 이슈 보류 · `--include` 승격 · 창 이후 이슈)) | 스킬 수정 후 |
+| `scripts/selftest_segments.py` | 이 스킬 고유 회귀 검사(G1~G9 — 빈 결과 넓힘 · 절단 · 스크린 · 기저 폭발 · 신규 · 중복 · 결측 · 잠정 · jp 사양 · 파서 · 리포트(후보 계산 · 틀 거부 · 견본 일치 · 글 규칙 · 검토 지문) · 컬럼 대조 · 범위 점검(범위 미확인 인명 이슈 보류 · `--include` 승격 · 창 이후 이슈)) | 스킬 수정 후 |
 | `assets/entity_rules.json` | 대상(엔티티) 묶음 불용어 · 꼬리말 규칙 — 카테고리마다 복사해 고친다 | STEP 3 · 8 |
 | `assets/fixtures/*.json` | 합성 응답(issue_list 빈 결과 · 절단 · intent_finder 절단 · ads_metrics · kr all(기저 폭발 · 신규 · demography 없음 · 결측 · 마지막 달 급락) · jp all) — selftest 전용 | 스킬 수정 후 |
-| `assets/report.example.json` | 이 스킬 리포트 견본(합성 픽스처를 STEP 1~9로 돌린 결과) | STEP 9 참고 |
+| `assets/fixtures/analysis.json` · `review.json` | 견본 해석(합성 픽스처에서 읽은 결론)과 그 해석에 대한 쓰지 않은 검토자의 판정 기록 | STEP 9 참고 |
+| `assets/report.example.json` | 이 스킬 리포트 견본(합성 픽스처를 STEP 1~9로 돌리고 견본 해석으로 조립한 결과) | STEP 9 참고 |
 | `assets/themes.template.json` · `references/themes-schema.md` | 공유 사본 — `--rules`에 `themes.json`(rules.변형치환)을 줄 때 견본 | STEP 3 |
 
 ## 사전 확인
@@ -277,17 +279,28 @@ python3 scripts/segment_risers.py raw/kw_all.json --gl kr --gender f --age a20s 
 - 이슈 근거(`candidate_sources.csv`의 `issue_*`)는 원인 **가설**이다 — 인과로 단정하지 않는다. `issue_timing`이
   «창 이후 이슈(첫 인덱스 > 창 끝) — 원인 근거 아님»이면 그 창의 증감 원인으로 쓰지 않는다(시점 역전 · summary `issue_after_window`).
 
-### STEP 9 · 리포트
+### STEP 9 · 리포트 — 후보 → 해석 → 검토 → 조립
 
 ```bash
-python3 scripts/build_report.py --summary out/segment_summary_KR_선크림·쿠션.json --ledger ledger.json \
-    --queried-at 2026-10-15 -o report.json
+R=out/segment_summary_KR_선크림·쿠션.json
+python3 scripts/build_report.py brief       $R --ledger ledger.json --queried-at 2026-10-15
+#   → out/brief.md · facts.json · candidates.json · analysis.template.json
+python3 scripts/build_report.py review-task $R --ledger ledger.json --queried-at 2026-10-15 --analysis analysis.json
+python3 scripts/build_report.py review      $R --analysis analysis.json --verdict PASS --by "<검토자>"
+python3 scripts/build_report.py assemble    $R --ledger ledger.json --queried-at 2026-10-15 --analysis analysis.json -o report.json [--require-review]
 python3 scripts/render_report.py report.json -o report.html     # 계약 위반이면 렌더하지 않는다
 ```
 
-`build_report.py`는 사실 목록(`facts`)을 summary · CSV 값에서만 만들고 문구 숫자를 `{{ID}}`로 쓴다. `provenance.calls`는 `ledger.json`에서 옮긴다.
-원장에 `keyword_info all` 호출(데이터 마지막 달 있음)이 없으면 멈춘다.
-리포트는 컨설팅 한 장(답 → 핵심 그림 → 메시지 → 의미 → 권고 → 위험 · 다음 → 접힌 받침 자료)이다 — 칸과 화면 말은 아래 «리포트» 절.
+1. **brief** — 스크립트가 사실 목록과 «합계와 다르게 움직이는 세그먼트 후보»(K 번호)를 계산해 낸다. 답 · 메시지 · 할 일 문장은 쓰지 않는다.
+2. **해석** — 에이전트가 `brief.md`만 읽고 `analysis.json`에 답 · 받침 · 메시지 · 의미 · 할 일을 쓴다(모양은 `analysis.template.json` · 견본은 `assets/fixtures/analysis.json`).
+   숫자는 `{{사실 ID}}`로만 쓴다. 본문 문장은 합쇼체, 할 일 칸은 명사형이다.
+3. **검토** — `review-task`가 낸 `out/review_task.md`의 경로만 **문장을 쓰지 않은 검토자**(하위 에이전트 · 사람)에게 준다(쓴 쪽의 설명을 주지 않는다).
+   판정을 `review`로 기록한다 — 기록은 해석 파일 지문에 묶여, 해석을 고치면 다시 받아야 한다. REVISE 면 고치고 새 검토자에게 다시 받는다.
+   **세 번째 REVISE 에서 멈추고**(종료 코드 3) 사람에게 넘긴다. 스스로 PASS 를 적지 않는다.
+4. **assemble** — 공통 검사(`analysis_gate.check_common`)와 이 스킬 고유 검사를 통과해야 `report.json`을 낸다. 걸리면 종료 코드 1과 고칠 목록을 낸다.
+   검토 PASS 가 없으면 첫 화면 경계 문장에 초안 표시가 붙는다. `--require-review`를 주면 PASS 없이는 조립하지 않는다.
+
+`provenance.calls`는 `ledger.json`에서 옮긴다. 원장에 `keyword_info all` 호출(데이터 마지막 달 있음)이 없으면 멈춘다. 칸과 화면 말은 아래 «리포트» 절.
 
 ## 산출물
 
@@ -323,7 +336,8 @@ segment_summary_{category}.json
   small_overindex_out, small_newcomer_out, no_demography, scope_held, scope_promoted, include,
   issue_after_window, not_returned, notes, files
 
-report.json · report.html · report.calls.csv · report.cost.json   (build_report.py → render_report.py)
+out/brief.md · facts.json · candidates.json · analysis.template.json · review_task.md · review.json   (build_report.py brief · review-task · review)
+report.json · report.html · report.calls.csv · report.cost.json   (build_report.py assemble → render_report.py)
 ```
 
 컬럼 뜻 — `share_basis` 비중 근거(«성별 × 연령 곱(독립 가정) [추정]» · «성별 비율 [실제 데이터]» · «전체(세그먼트 없음)») ·
@@ -361,44 +375,58 @@ report.json · report.html · report.calls.csv · report.cost.json   (build_repo
 
 ## 리포트
 
-이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고,
-`scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
-뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 호출 기록은 렌더러가 검사한다.
-`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처를 STEP 3~9로 돌린 `build_report.py` 출력이다.
-견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `build_report.py --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
-렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
+이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고, `scripts/render_report.py`(공통 렌더러)로만 만든다.
+레이아웃은 **컨설팅 한 장**(`meta.layout: "consulting"` · 렌더링 계약 §8-1)이다 — 읽는 사람은 «이 고객층 기획에서 무엇을 먼저 다룰까»를 정하는 마케터 · MD · 콘텐츠 기획자다.
 
-**레이아웃은 컨설팅 한 장**(`meta.layout: "consulting"` · 렌더링 계약 §8-1)이다 — 읽는 사람은 «이 세그먼트에서 무엇을 먼저 다룰까»를 정하는 마케터 · MD · 콘텐츠 기획자다.
-한 장은 `summary` 섹션에서 만들고, 나머지 섹션은 접힌 받침 자료(`fold: true`)다.
+**층 — 한 단계 아래가 주인공이다.** 입력은 품목(카테고리와 고객층 조건)이고, 한 장의 주인공은 그 아래 **세그먼트 후보**(낱말 규칙으로 묶은 대상 · `segment_entities` CSV)다
+(`meta.unit: "품목"` · `meta.exhibit_level: "세그먼트 후보"`). 합계(작년과 견줄 수 있는 후보의 합)는 숫자 칩으로만 둔다.
+화면 말: 성 · 연령은 **고객층**, 규칙 묶음은 판정 전이므로 **세그먼트 후보**로 쓴다. «세그먼트»만 따로 쓰지 않는다
+(STEP 1~8 본문과 CSV 컬럼의 «세그먼트»는 계산 용어로 그대로 둔다 — 화면에는 나가지 않는다).
 
-| 한 장의 칸 | 이 스킬이 넣는 것 |
-|---|---|
-| 답 `lede_html` | «{세그먼트}에서는 «{급등 1위}»가 절대 증가 기준으로 가장 크게 늘고 있다(+절대 증가 · +전년비) — 이 주제를 먼저 기획 대상에 올린다» + `먼저 할 일 A1 · …`. 급등이 없으면 «급등 기준을 넘는 검색이 없다 — 지금 기획 순서를 바꿀 근거가 검색에는 없다» |
-| 받침 `support` · 숫자 칩 `kpis` | 1위의 작년 · 최근 창 값 · 세그먼트 비중 배수 · 증가율 1위가 다르면 그 사실 · 새로 나타난 검색 / 칩 = 답의 값(절대 증가 · 전년비 · 비중 배수 · 최근 검색량) |
-| 핵심 그림(요약 첫 차트) | 세그먼트가 있으면 **점그림** — 가로 = 세그먼트 비중 배수(1 = 평균) · 세로 = 세그먼트 절대 증가 · 점 면적 = 최근 창 검색량(크기 범례). 판정한 검색어만 그린다. 세그먼트가 없으면(jp · us) 절대 증가 막대 |
-| 메시지 2~4 | M1 무엇이 가장 크게 늘었나(절대 증가 · 전년비 · 2~3위와 잠정 표시) · M2 늘어난 검색이 세그먼트에 치우쳤나(비중 배수 · 평균 비중) · M3 새로 나타난 검색(없으면 작년 값이 작아 뺀 급등). so-what 은 (해석) · (가설)로 끝낸다 |
-| 의미 `implication` | «{세그먼트} 대상 기획에서 «1위»를 첫 주제로 두고 «2 · 3위»를 그다음 후보로 묶어 검토하기를 권함» + 보지 않은 것(비용 · 재고 · 다른 세그먼트 · 경쟁 상품) |
-| 권고 `tasks` | A1 1위 주제의 콘텐츠 기획안 · 상품 구색 점검표 / A2 2 · 3위를 다음 후보로 — 근거(`why`) · 무엇으로 잴까 · 기준값(검색 절대 증가 · 판매는 사내 지표) · 판단 기준(급등 최소 전년비) |
-| 위험 `risks` | 검색 ≠ 판매 · 세그먼트 값은 현재 비율을 작년에도 씌운 추정 · 작년 값이 작아 뺀 급등 · 잠정 급등 · 범위 미확인 보류 · 창 이후 이슈 · 평균은 함께 본 검색어 기준 |
-| 다음 `next` | 할 일 순서(A1 → A2) · 질문(세그먼트 비중이 구매에서도 큰가 · 잠정 급등이 기준 위에 남나 · 새 검색이 이어지나) — 결과마다 행동 |
+**누가 무엇을 쓰나.** 스크립트는 사실 · 후보 · 그림 · 표 · 공통 위험과 다음 질문을 만들고, 답 · 메시지 · 의미 · 할 일은 해석 단계가 `analysis.json`에 쓰며,
+쓰지 않은 검토자가 판정한다(STEP 9). 빌더의 틀 문장으로 대신하지 않는다.
 
-화면 말: «과대 지수»는 **세그먼트 비중 배수**(그 검색어의 세그먼트 비중이 함께 본 검색어 평균보다 큰 정도), «후보 풀»은 **함께 본 검색어**,
-«기저 · 게이트»는 **작년 값 · 최소 기준**으로 쓴다. 호출 ID · 열 이름 · 스크립트 이름은 받침 자료와 사실 목록에만 둔다. 할 일에는 실행 시기를 쓰지 않는다(순서로만).
-범위 미확인 보류 후보는 답 · 메시지 · 할 일의 주어가 되지 않는다(`selftest_segments.py` G9).
+**합계와 다르게 움직이는 세그먼트 후보** `[가정]`(기준값은 `build_report.py` 상수 · 리포트 부록에 적힌다):
 
-첫 화면 경계 문장(`boundary`): «{전년 창} 대비 {최근 창} 검색량과 현재 시점 성·연령 비율을 관측했고, 세그먼트별 월 추이 · {기준월} 이후 · 구매는 관측하지 못했다»
-— jp·us 는 «전체 검색량만 관측했다 — 성·연령 비율이 없어 세그먼트 순위는 내지 않았다».
-
-| 받침 섹션(`kind` · 접힘) | 이 스킬이 넣는 것 | 쓰는 지표 · 차트 |
+| 종류 | 기준 | 근거 강도 |
 |---|---|---|
-| `summary`(받침 부분) | 발견 카드 D1(범위 확인된 세그먼트 절대 증가 1위 · 전년비 1위가 다르면 함께 · 승격 후보면 그 사실) | 세그먼트 작년/최근 창 · 절대 증가 · 전년비 · 비중 배수 |
-| `trend` | 급등 표(기준 · 비교 · 절대 증가 · 전년비) → 절대 증가 막대 → 작년 값이 작아 뺀 급등 표 → 범위 미확인 보류 표 → 새로 나타난 검색 표(검색 시작 월) | `bar`(세그먼트 절대 증가 · 건) · 표 |
-| `structure` | 세그먼트 비중 배수 표 · 막대(kr) · 대상별 세그먼트 규모 하한~상한과 증가 | `bar`(비중 배수 · 배) · 표 |
-| `action` | 실행 카드 A1 — 가설 · 결과물 · 담당 · 사내 데이터 · 확대/수정/중단 조건(할 일 A1 의 «카드 보기») | 급등 1위 사실 |
-| `appendix` | 기준값 [가정] · 계산 정의 · 수집 기록(접힘) · 검색어 전체 판정(접힘) + 렌더러의 사실 목록 · 호출 순서 · 호출 로그 · 비용 보고서 | 표 |
+| 합계보다 빠르게 는다 | 증감률 − 합계 증감률 ≥ 10%p · 늘어남 | 묶음의 검색어가 2개 미만이거나 잠정 검색어가 들면 낮음 |
+| 합계와 반대로 움직인다 | 방향 반대 · 증감률 크기 ≥ 3% | 위와 같다 |
+| 합계 안 비중이 달라진다 | 비중 변화 ≥ 2%p | 잠정 검색어가 들면 낮음 |
+| 고객층 비중이 평균보다 크다 | 비중 배수 ≥ `--min-index` 1.2 · 고객층 최근 창 ≥ 1,000 (kr만) | 중간 |
+| 새로 나타났다 | 작년 창 값 없음 · 최근 등장 | 낮음 |
+
+작년 값이 작아 순위에서 뺀 묶음과 범위 미확인 보류 후보는 후보가 되지 않는다. 기준을 넘은 후보가 하나도 없으면 견줄 수 있는 묶음을 «합계와 같이 움직인다»로 낸다.
+
+| 한 장의 칸 | 누가 · 무엇을 |
+|---|---|
+| 답 `lede_html` · 받침 `support` | 해석 — 결론 한 문장 + `먼저 할 일 A1 · …`(조립이 붙인다) · 숫자 칩과 겹치지 않는 세그먼트 후보 사실 2~3줄 |
+| 숫자 칩 `kpis` | 스크립트 — 합계(견줄 수 있는 후보의 최근 창 합 · 증감 · 증감률). 맥락이다 |
+| 핵심 그림 | 스크립트 — ① 세그먼트 후보별 전년비 막대(절대 증감 병기 · 새 후보는 결측 · 맨 아래 합계) ② kr이면 고객층 비중 배수 × 절대 증감 점그림(점 면적 = 최근 창 검색량) |
+| 메시지 2~4 | 해석 — `about`에 후보 번호(K…). 후보가 둘 이상이면 메시지 둘 이상이 후보를 가리킨다. 근거 강도는 조립이 후보에서 붙인다. 낮은 후보에만 기대면 (가설) |
+| 의미 `implication` · 권고 `tasks` | 해석 — «…을 권합니다» · 보지 않은 것 / 할 일 1~3(대상은 순위에 든 세그먼트 후보 이름 또는 «품목») · 기준값(대상의 작년 · 최근 값)은 조립이 붙인다 |
+| 위험 `risks` · 다음 `next` | 스크립트 공통분(검색 ≠ 판매 · 고객층 값은 현재 비율을 작년에도 씌운 추정 · 판정 전 묶음 · 검색어가 적은 묶음 · 작년 값이 작은 묶음 · 잠정 · 범위 보류 · 창 이후 이슈) + 해석이 더한 것 |
+
+**이 스킬 고유 검사**(공통 검사 뒤): «세그먼트»를 «후보» 없이 쓴 문장 · 범위 미확인 보류 이름을 쓴 문장 · 작년 값이 작아 뺀 후보를 답 · 제목 · 할 일의 주어로 쓴 문장 ·
+검색을 판매 · 점유 · 사람 수로 쓴 문장 · 인용한 증감의 부호와 방향어가 어긋난 문장 · 성·연령이 없는 나라(jp · us)에서 고객층을 말하는 문장을 막는다.
+답 · 제목 · 할 일 제목에는 사실 ID 밖의 숫자를 쓸 수 없으므로, 고객층 이름에 숫자가 들면(«20대 여성») 그 자리에서는 «이 고객층»으로 쓴다.
+할 일에는 실행 시기를 쓰지 않는다(순서로만).
+
+첫 화면 경계 문장(`boundary`): «{전년 창} 대비 {최근 창} 검색량과 현재 시점 성·연령 비율을 관측했습니다. 고객층별 월 추이, {기준월} 이후, 구매는 관측하지 못했습니다.»
+— jp·us 는 «전체 검색량만 관측했습니다. … 고객층 순위는 내지 않았습니다.» 검토 PASS 가 없으면 끝에 초안 표시가 붙는다.
+
+| 받침 섹션(`kind` · 접힘) | 넣는 것 |
+|---|---|
+| `trend` | 검색어별 급등 표 → 작년 값이 작아 뺀 급등 표 → 범위 미확인 보류 표 → 새로 나타난 검색어 표 |
+| `structure` | 세그먼트 후보별 규모 · 증감 · 합계 안 비중 · 비중 배수 표 → 합계와 다르게 움직이는 후보 목록(번호 · 종류 · 근거 강도) → 고객층 비중이 큰 검색어 표(kr) |
+| `appendix` | 기준값 [가정] · 후보 기준 [가정] · 계산 정의 · **독립 검토 기록** · 수집 기록(접힘) · 검색어 전체 판정(접힘) + 렌더러의 사실 목록 · 호출 순서 · 호출 로그 · 비용 보고서 |
+
+`assets/report.example.json`은 견본이다 — 합성 픽스처를 STEP 3~8로 돌린 뒤 `assets/fixtures/analysis.json`(견본 해석)과 `assets/fixtures/review.json`(그 해석의 검토 기록)으로 조립한 출력이다.
+견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
+렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
 `report.json`의 `facts`(사실 목록)는 **스크립트의 저장 계산 결과**에서 만든다 — 문구의 숫자는 `{{ID}}`로만 쓴다.
 `provenance.calls`(호출 순서 · 조건 · 반환 수 · 비용 · 원본 파일)는 **수집 스크립트의 원장**에서 만든다 — 손으로 적지 않는다.
 
 호출 원장을 남기는 단계: STEP 3(`collect` — trend_finder · intent_finder 응답과 `cost_detail`) · STEP 4(`screen` — ads_metrics) ·
-STEP 5(`ledger` — keyword_info all)에서 `ledger.json`에 쓰고, STEP 9 `build_report.py`가 그대로 `provenance.calls`로 옮긴다.
+STEP 5(`ledger` — keyword_info all)에서 `ledger.json`에 쓰고, STEP 9 `build_report.py assemble`이 그대로 `provenance.calls`로 옮긴다.

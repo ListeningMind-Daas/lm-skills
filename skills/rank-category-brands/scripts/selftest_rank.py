@@ -9,6 +9,9 @@
      T5 시계열 동일 어순 변형(나이키) · canonical 변형 하한·상한과 순위 뒤집힘(아디다스) / T6 2024년에 생긴 검색어(온러닝) ·
      결측 월(미즈노) · 짧은 시계열 / T8 논브랜드 분리 · 두 분모 합 / 브랜드명 단독은 순위 밖 / gl≠kr 세그먼트 사양 /
      리포트 사실 · 원장 비용
+  3-1. 리포트 네 단계(v0.2.0) — brief 산출(사실 · 후보 · 작성 틀) · 작성 틀로는 조립 거부 · 견본 해석 조립 · 견본 = 빌더 출력 ·
+     합쇼체 아닌 문장 · 사실 목록에 없는 숫자 · «점유» · 분모 작은 비율 · 방향어와 부호 · 자사 없는 실행에서 «자사» 거부 ·
+     검토 지문(해석을 고치면 판정이 무효) · --require-review
   4. v0.1.1 회귀(P0 2건) — 생활가전 렌탈 합성 사전(공개 브랜드 문자열 · 지어낸 볼륨, `hr_*`):
      variants 만 걸리는 패밀리 검색(«쿠쿠 정수기» · «lg 정수기» · «웰스 정수기»)이 논브랜드로 새지 않는다 ·
      분야어가 든 별칭(«코지마 안마의자» · «노비타 비데» · 정식명 «세스코 정수기»)이 단독으로 버려지지 않는다 ·
@@ -84,7 +87,7 @@ def y0(kw, end="2026-09"):
 
 def setup(tmp):
     shutil.copy(SKILL / "assets" / "brands.running-shoes-kr.example.json", tmp / "brands.json")
-    for f in ("stage1_ads_metrics.json", "stage2_all.json"):
+    for f in ("stage1_ads_metrics.json", "stage2_all.json", "analysis.json"):
         shutil.copy(FX / f, tmp / f)
 
 
@@ -242,16 +245,12 @@ def main():
             if any(t["volume_y2"] or "36개월" not in t["trend_status"] for t in tu):
                 fails.append(("T6", "시계열이 36개월 창보다 짧은데 3년 흐름을 계산했다", ""))
 
-        # --subtitle-note 가 부제 앞에 붙는가 (견본 합성 표시)
-        rc, outp = run([str(SKILL / "scripts" / "build_report.py"), "--outdir", "out", "--category", CAT,
-                        "--ledger", "ledger.jsonl", "--subtitle-note", NOTE, "-o", "report_note.json"], tmp)
-        sub_n = json.loads((tmp / "report_note.json").read_text(encoding="utf-8"))["meta"]["subtitle"] if rc == 0 else outp[-200:]
-        if not sub_n.startswith(NOTE + " · "):
-            fails.append(("report", "--subtitle-note 표시가 부제 앞에 붙지 않는다", sub_n))
+        four_steps(tmp, fails)
+        recent_direction(tmp, fails)
 
         hr_regression(tmp, fails)
 
-    # 견본 리포트가 이 스킬 모양인가
+    # 견본 리포트가 이 스킬 모양인가 (견본 = 빌더 출력 대조는 four_steps 에서)
     ex = json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8"))
     if ex.get("meta", {}).get("skill") != "rank-category-brands":
         fails.append(("report.example.json", "견본이 이 스킬의 결과 모양이 아니다", ""))
@@ -267,6 +266,7 @@ HR_VOL = {  # 12개월 볼륨(12의 배수 — 월별 값이 일정한 합성 �
     "노비타 비데": 312_000, "세스코 정수기": 36_000, "정수기 렌탈": 600_000, "얼음 정수기": 60_000,
 }
 HR_STAGE1_ONLY = {"청호나이스"}          # 단독은 2단에 가지 않는다
+HR_PREV = {"코지마 안마의자": 240_000, "노비타 비데": 384_000}   # 최근 12개월 이전의 12개월 값 — 품목과 다르게 움직이는 브랜드 후보용(나머지는 일정)
 
 
 def hr_config(with_variants):
@@ -289,7 +289,7 @@ def hr_rows(keys, stage2):
         row = {"keyword": k, "ads_metrics": {"volume_total": v, "volume_avg": v // 12, "volume_trend": 0.0,
                                              "cpc": round(0.5 + i / 100, 2), "competition": "MEDIUM", "competition_index": 40 + i}}
         if stage2:
-            row["monthly_volume"] = [{"month": m, "total": v // 12} for m in months]
+            row["monthly_volume"] = [{"month": m, "total": (v if m >= "2025-10" else HR_PREV.get(k, v)) // 12} for m in months]
         out.append(row)
     return out
 
@@ -375,26 +375,223 @@ def hr_regression(tmp, fails):
         for raw, step in (("stage1_ads_metrics.json", "1단"), ("stage2_all.json", "2단")):
             run([str(SKILL / "scripts" / "log_call.py"), "--ledger", f"{sub}.ledger.jsonl", "--step", step, "--raw", raw,
                  "--at", "2026-11-19 10:00"], hr)
-    titles = {}
+    BR = str(SKILL / "scripts" / "build_report.py")
     for sub in ("out_gap", "out_fixed"):
-        rc, outp = run([str(SKILL / "scripts" / "build_report.py"), "--outdir", sub, "--category", "hr",
-                        "--ledger", f"{sub}.ledger.jsonl", "-o", f"{sub}.report.json"], hr)
-        rc2, outp2 = run([str(SKILL / "scripts" / "render_report.py"), f"{sub}.report.json", "-o", f"{sub}.html"], hr) \
-            if rc == 0 else (1, "")
+        res, led = f"{sub}/rank_summary_hr.json", f"{sub}.ledger.jsonl"
+        rc, outp = run([BR, "brief", res, "--ledger", led], hr)
+        if rc:
+            fails.append(("리포트", f"{sub} brief 실패", outp[-300:]))
+            continue
+        cands = json.loads((hr / sub / "candidates.json").read_text(encoding="utf-8"))
+        kinds = {(k["brand"], k["kind"]) for k in cands}
+        if not {("코지마", "faster"), ("노비타", "opposite")} <= kinds:
+            fails.append(("후보", f"{sub}: 품목보다 빠른 브랜드 · 품목과 반대로 움직이는 브랜드 후보를 내지 못했다", str(sorted(kinds))))
+            continue
+        weak_rank = [k for k in cands if k["kind"] == "rank" and "별칭 누락" in k["why_weak"]]
+        if (sub == "out_gap") != bool(weak_rank) and any(k["kind"] == "rank" for k in cands):
+            fails.append(("후보", f"{sub}: 별칭 누락 의심이 순위 후보의 근거 강도에 반영되지 않았다(또는 의심이 없는데 낮췄다)", str(cands)[:200]))
+        (hr / f"{sub}.an.json").write_text(json.dumps(neutral_analysis(cands), ensure_ascii=False), encoding="utf-8")
+        rc, outp = run([BR, "assemble", res, "--ledger", led, "--analysis", f"{sub}.an.json", "-o", f"{sub}.report.json"], hr)
+        rc2, outp2 = run([str(SKILL / "scripts" / "render_report.py"), f"{sub}.report.json", "-o", f"{sub}.html"], hr) if rc == 0 else (1, "")
         if rc or rc2:
             fails.append(("리포트", f"{sub} 리포트 조립 · 렌더 실패", (outp + outp2)[-300:]))
             continue
         rj = json.loads((hr / f"{sub}.report.json").read_text(encoding="utf-8"))
-        titles[sub] = next(sc["title"] for sc in rj["sections"] if sc["kind"] == "summary")
         consulting_checks(rj, fails, where=sub)
         if rj["meta"]["version"] != skill_version():
             fails.append(("리포트", "report.json meta.version 이 SKILL.md 판과 다르다", rj["meta"]["version"]))
-        if sub == "out_gap" and not any(b.get("type") == "table" and "별칭 누락 의심" in b.get("caption", "")
-                                        for sc in rj["sections"] for b in sc["blocks"]):
-            fails.append(("리포트", "별칭 누락 의심 표가 리포트 부록에 없다", ""))
-    if titles and ("판정 보류" not in titles.get("out_gap", "") or "판정 보류" in titles.get("out_fixed", "")
-                   or "논브랜드 검색이 함께 크다" in titles.get("out_gap", "")):
-        fails.append(("리포트", "요약 제목이 별칭 누락 의심을 반영하지 않는다(«논브랜드 검색이 함께 크다» 고정 문구)", str(titles)))
+        has_tbl = any(b.get("type") == "table" and "별칭 누락 의심" in b.get("caption", "") for sc in rj["sections"] for b in sc["blocks"])
+        hold = "판정을 보류" in rj["boundary"]
+        if (sub == "out_gap") != has_tbl or (sub == "out_gap") != hold:
+            fails.append(("리포트", f"{sub}: 별칭 누락 의심 표 · 경계 문장의 판정 보류가 의심 유무와 맞지 않는다", rj["boundary"]))
+        if "자사 관점은 생략" not in rj["boundary"] or rj["meta"].get("own"):
+            fails.append(("리포트", f"{sub}: 자사 브랜드 없이 조립했는데 생략 표시가 없다", rj["boundary"]))
+        # 판정 보류 사실(브랜드 없는 검색)을 답에 쓰면 — 의심이 있을 때만 막는다
+        bad = neutral_analysis(cands)
+        bad["lede"] = "브랜드 없는 검색이 품목의 {{NB_SHARE}}이므로 품목 콘텐츠부터 준비하기를 권합니다."
+        (hr / f"{sub}.bad.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+        rc, outp = run([BR, "assemble", res, "--ledger", led, "--analysis", f"{sub}.bad.json", "-o", f"{sub}.bad_report.json"], hr)
+        if (sub == "out_gap") != (rc == 1 and "판정을 보류한 사실" in outp):
+            fails.append(("리포트", f"{sub}: 판정 보류 사실을 답에 쓴 해석의 처리(의심 있으면 거부 · 없으면 통과)가 틀렸다", outp[-300:]))
+
+
+def neutral_analysis(cands):
+    """자사 없는 실행용 시험 해석 — 후보에서 기계적으로 채운다(문장 품질이 아니라 조립 경로를 시험한다)."""
+    kf = next(k for k in cands if k["kind"] == "faster")
+    ko = next((k for k in cands if k["kind"] == "opposite"), kf)
+    cf, co = kf["code"], ko["code"]
+    return {"lede": f"품목보다 빠르게 늘고 있는 {kf['brand']} 에 대응하는 쪽의 메시지부터 준비하기를 권합니다.",
+            "headings": {"summary": f"{kf['brand']} 검색은 품목보다 빠르게 늘고 {ko['brand']} 검색은 품목과 다르게 움직이고 있습니다"},
+            "support": [f"브랜드 {kf['brand']} 의 전년 대비 증감은 {{{{{cf}_ABS}}}}({{{{{cf}_YOY}}}})입니다.",
+                        f"브랜드 {ko['brand']} 의 전년 대비 증감은 {{{{{co}_ABS}}}}({{{{{co}_YOY}}}})입니다."],
+            "messages": [{"about": [kf["id"]], "head": f"{kf['brand']} 검색이 품목보다 빠르게 늘고 있습니다",
+                          "points": [f"증감률은 품목보다 {{{{{cf}_GAP}}}} 높습니다.", f"전년 대비 증감은 {{{{{cf}_ABS}}}}입니다."],
+                          "so_what": "대응하는 브랜드가 먼저 견줄 상대입니다 (해석)"},
+                         {"about": [ko["id"]], "head": f"{ko['brand']} 검색은 품목과 다른 방향입니다",
+                          "points": [f"전년 대비 증감은 {{{{{co}_ABS}}}}입니다.", f"증감률은 {{{{{co}_YOY}}}}입니다."],
+                          "so_what": "품목이 느는 동안의 변화여서 원인은 따로 가려야 합니다 (가설)"}],
+            "implication": {"html": f"{kf['brand']} 에 대응하는 메시지를 먼저 준비하는 순서를 권합니다.", "unreviewed": ["판매 · 재고 · 가격 자료"]},
+            "actions": [{"id": "A1", "title": f"{kf['brand']} 에 대응하는 메시지 초안 작성", "target": kf["brand"], "why": f"증감 {{{{{cf}_ABS}}}}",
+                         "metric": "대응하는 브랜드의 검색 유입(사내 지표)", "expand": "유입 증가", "stop": "유입 변화 없음"}]}
+
+
+def recent_direction(tmp, fails):
+    """최근 석 달 방향이 열두 달과 다른 브랜드의 후보는 근거 강도가 낮아야 한다(합성 픽스처의 최근 석 달을 꺾어 확인)."""
+    d = tmp / "recent"
+    d.mkdir()
+    for f in ("brands.json", "stage1_ads_metrics.json"):
+        shutil.copy(tmp / f, d / f)
+    s2 = json.loads((FX / "stage2_all.json").read_text(encoding="utf-8"))
+    for row in s2["data"]:
+        if "호카" in row["keyword"]:
+            for m in row["monthly_volume"]:
+                if m["month"] in ("2026-07", "2026-08", "2026-09"):
+                    m["total"] = m["total"] // 4
+    (d / "stage2_all.json").write_text(json.dumps(s2, ensure_ascii=False), encoding="utf-8")
+    rc, out = run([str(SKILL / "scripts" / "rank_brands.py"), "stage2_all.json", "--config", "brands.json", "--category", CAT,
+                   "--stage1", "stage1_ads_metrics.json", "--queried-at", "2026-11-19", "--outdir", "out"], d)
+    if rc:
+        fails.append(("최근 석 달", "최근 석 달을 꺾은 픽스처에서 rank_brands 비정상 종료", out[-300:]))
+        return
+    for raw, step in (("stage1_ads_metrics.json", "1단"), ("stage2_all.json", "2단")):
+        run([str(SKILL / "scripts" / "log_call.py"), "--ledger", "ledger.jsonl", "--step", step, "--raw", raw, "--at", "2026-11-19 10:00"], d)
+    rc, out = run([str(SKILL / "scripts" / "build_report.py"), "brief", f"out/rank_summary_{CAT}.json", "--ledger", "ledger.jsonl"], d)
+    if rc:
+        fails.append(("최근 석 달", "brief 실패", out[-300:]))
+        return
+    cands = [k for k in json.loads((d / "out" / "candidates.json").read_text(encoding="utf-8")) if "호카" in json.dumps(k, ensure_ascii=False)]
+    hit = [k for k in cands if "최근 석 달" in (k.get("why_weak") or "") and k.get("strength") == "낮음"]
+    if not cands or not hit:
+        fails.append(("최근 석 달", "최근 석 달 방향이 열두 달과 다른데 후보의 근거 강도가 낮아지지 않는다", str([(k.get("id"), k.get("strength"), k.get("why_weak")) for k in cands])))
+
+
+def four_steps(tmp, fails):
+    """리포트 네 단계 — brief → (해석) → review-task · review → assemble. 문서 예시 명령을 돌린 뒤의 tmp 에서 실행한다."""
+    BR = str(SKILL / "scripts" / "build_report.py")
+    RES, OWN = f"out/rank_summary_{CAT}.json", "아식스"
+    base = [RES, "--ledger", "ledger.jsonl", "--own", OWN]
+    AN = json.loads((FX / "analysis.json").read_text(encoding="utf-8"))
+    check = lambda ok, why, d="": fails.append(("네 단계", why, d)) if not ok else None
+
+    rc, out = run([BR, "brief"] + base, tmp)
+    check(rc == 0 and all((tmp / "out" / f).is_file() for f in ("brief.md", "facts.json", "candidates.json", "analysis.template.json")),
+          "brief 가 해석 입력 · 사실 · 후보 · 작성 틀을 내지 않는다", out[-300:])
+    if rc:
+        return
+    facts = json.loads((tmp / "out" / "facts.json").read_text(encoding="utf-8"))
+    cands = json.loads((tmp / "out" / "candidates.json").read_text(encoding="utf-8"))
+    brief = (tmp / "out" / "brief.md").read_text(encoding="utf-8")
+    check("주인공은 브랜드" in brief and "확인은 할 일이 아니다" in brief and "합쇼체" in brief and "자사는 아식스" in brief, "brief 에 해석 규칙 · 자사 표시가 없다")
+    kinds = {(k["brand"], k["kind"]) for k in cands}
+    want = {("호카", "faster"), ("호카", "rank"), ("호카", "share"), ("호카", "driver"), ("아디다스", "opposite"), ("아디다스", "rank"), ("온러닝", "faster"), ("아식스", "own_gap")}
+    check(kinds == want, "후보(품목과 다르게 움직이는 브랜드)가 픽스처 기대와 다르다", f"{sorted(kinds)}")
+    check(all(set(k) >= {"id", "kind", "brand", "facts", "strength", "why_weak"} and k["strength"] in ("중간", "낮음") and (k["strength"] == "중간") == (not k["why_weak"]) for k in cands),
+          "후보에 id · kind · 대상 · 근거 사실 · 근거 강도 · 약한 이유가 없다")
+    check(not any(k["brand"] in ("써코니", "미즈노") for k in cands), "전년 검색량이 작은 브랜드가 후보에 올랐다(T4)")
+    weak = {(k["brand"], k["kind"]) for k in cands if k["strength"] == "낮음"}
+    check({("호카", "rank"), ("아디다스", "rank"), ("온러닝", "faster"), ("아식스", "own_gap")} == weak, "근거 강도 낮음(표기 합산 순위 · 세 해 흐름 없음 · 세는 방법에 따라 달라지는 가장 가까운 브랜드)이 기대와 다르다", str(sorted(weak)))
+    check("B9_YOY" not in facts and "B9_LY" in facts and facts.get("UP_RATE", {}).get("small_base") == facts["N_BR"]["value"] < 10
+          and facts["OWN_GAP_LY"]["value"] - facts["OWN_GAP_NOW"]["value"] == -facts["OWN_GAP_CHG"]["value"],
+          "사실 목록 — 게이트 미만 증감률 제외 · 분모 작은 비율의 small_base · 자사 차이 계산이 틀렸다")
+
+    def assemble_with(mut, tag, own=True, extra=()):
+        an = json.loads(json.dumps(AN))
+        mut(an)
+        (tmp / f"{tag}.json").write_text(json.dumps(an, ensure_ascii=False, indent=1), encoding="utf-8")
+        return run([BR, "assemble", RES, "--ledger", "ledger.jsonl"] + (["--own", OWN] if own else []) + ["--analysis", f"{tag}.json", "-o", f"{tag}_report.json"] + list(extra), tmp)
+
+    rc, out = run([BR, "assemble"] + base + ["--analysis", "out/analysis.template.json", "-o", "tpl_report.json"], tmp)
+    check(rc == 1 and not (tmp / "tpl_report.json").exists(), "작성 틀(analysis.template.json)을 그대로 조립했다", out[-300:])
+
+    def m_plain(an): an["support"][0] = "아식스는 전년 열두 달보다 {{B2_ABS}} 늘었다."
+    def m_num(an): an["lede"] = an["lede"].replace("차이가 줄고", "차이가 100,772건 줄고")
+    def m_unknown(an): an["support"][1] = "호카는 같은 기간 {{B3_NOPE}} 늘고 있습니다."
+    def m_share(an): an["messages"][0]["points"][2] = "품목 안 점유율은 {{B3_SH_LY}}에서 {{B3_SH_NOW}}로 커지고 있습니다."
+    def m_small(an): an["messages"][2]["points"][1] = "증감률을 낸 브랜드의 {{UP_RATE}}가 전년보다 많습니다."
+    def m_dir(an): an["messages"][2]["points"][0] = "아디다스는 전년 열두 달보다 {{B5_ABS}} 늘고 있습니다."
+    def m_gated(an): an["messages"][2]["head"] = "써코니는 품목이 느는 동안 다르게 움직이고 있습니다"
+    def m_fast(an): an["messages"][1]["head"] = "아식스가 가장 빠르게 늘고 있습니다"
+    def m_check(an): an["actions"][0]["title"] = "호카 검색량 추이 확인"
+    def m_sched(an): an["actions"][0]["title"] = "2027-01까지 아식스 러닝화 메시지 초안 작성"
+    def m_cell(an): an["actions"][0]["why"] = "호카가 품목보다 빠르게 늘고 있습니다"
+    def m_noown(an): an["actions"][0]["target"] = "호카"
+    def m_total(an):
+        for m in an["messages"]: m["about"] = ["total"]
+    for mut, tag, want_msg in ((m_plain, "plain", "합쇼체"), (m_num, "num", "사실 목록을 거치지 않은 숫자"), (m_unknown, "unknown", "사실 목록에 없는 ID"),
+                               (m_share, "share", "«점유»"), (m_small, "small", "분모가"), (m_dir, "dir", "값은 줄었는데"), (m_gated, "gated", "증감률을 내지 않은 브랜드"),
+                               (m_fast, "fast", "증감률 1위"), (m_check, "chk", "확인 · 점검은 할 일이 아니다"), (m_sched, "sched", "실행 시기"),
+                               (m_cell, "cell", "명사형"), (m_noown, "noown", "자사(아식스)를 대상으로 한 할 일"), (m_total, "total", "주인공은 브랜드")):
+        rc, out = assemble_with(mut, tag)
+        check(rc == 1 and want_msg in out and not (tmp / f"{tag}_report.json").exists(), f"assemble 이 «{want_msg}» 위반을 막지 않는다({tag})", out[-300:])
+    # 자사 브랜드 없이 — 자사 사실(OWN_…)과 «자사»를 쓴 견본 해석은 거부된다
+    rc, out = assemble_with(lambda an: None, "ownless", own=False)
+    check(rc == 1 and ("자사 브랜드를 받지 않았다" in out or "사실 목록에 없는 ID" in out), "자사 브랜드 없이도 «자사» 문장을 조립했다", out[-300:])
+    (tmp / "neutral.json").write_text(json.dumps(neutral_analysis(cands), ensure_ascii=False), encoding="utf-8")
+    rc, out = run([BR, "assemble", RES, "--ledger", "ledger.jsonl", "--analysis", "neutral.json", "-o", "neutral_report.json"], tmp)
+    nr = json.loads((tmp / "neutral_report.json").read_text(encoding="utf-8")) if rc == 0 else {}
+    check(rc == 0 and "자사 관점은 생략" in nr.get("boundary", "") and not any(k.startswith("OWN_") for k in nr.get("facts", {})),
+          "자사 브랜드 없는 실행 — 생략 표시가 없거나 자사 사실이 나왔다", out[-300:])
+    (tmp / "ctx.json").write_text(json.dumps({"brands": {"ours": ["없는브랜드", OWN]}}, ensure_ascii=False), encoding="utf-8")
+    rc, out = run([BR, "brief", RES, "--ledger", "ledger.jsonl", "--context", "ctx.json"], tmp)
+    check(rc == 0 and "자사 아식스" in out, "--context 의 brands.ours 에서 자사 브랜드를 읽지 못했다", out[-200:])
+    rc, out = run([BR, "brief", RES, "--ledger", "ledger.jsonl", "--own", "없는브랜드"], tmp)
+    check(rc != 0, "순위에 없는 자사 브랜드를 받고도 진행했다", out[-200:])
+    run([BR, "brief"] + base, tmp)
+
+    # 검토 — 과제 · 지문 · --require-review
+    rev = tmp / "out" / "review.json"
+    rev.unlink(missing_ok=True)
+    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "-o", "rr.json", "--require-review"], tmp)
+    check(rc == 1 and "PASS 기록이 없다" in out, "--require-review 인데 검토 기록 없이 조립했다", out[-200:])
+    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "-o", "draft.json"], tmp)
+    dr = json.loads((tmp / "draft.json").read_text(encoding="utf-8")) if rc == 0 else {}
+    check(rc == 0 and "판정 전 초안" in dr.get("boundary", "") and dr["meta"].get("review") == "none"
+          and dr["meta"].get("unit") == "품목" and dr["meta"].get("exhibit_level") == "브랜드" and dr["meta"].get("own") == OWN
+          and any(b.get("type") == "table" and "독립 검토 기록" in b.get("caption", "") for sc in dr["sections"] for b in sc["blocks"]),
+          "검토 전 조립 — 초안 표시 · meta(unit · exhibit_level · review · own) · 부록 검토 표가 없다", out[-300:])
+    if dr:
+        sm = next(sc for sc in dr["sections"] if sc["kind"] == "summary")["blocks"]
+        charts = [b for b in sm if b.get("type") == "chart"]
+        first_msg = next(i for i, b in enumerate(sm) if b.get("type") == "message")
+        check(len(charts) == 2 and all(sm.index(c) < first_msg for c in charts) and all(len(c["data"]["labels"]) >= 8 for c in charts)
+              and "품목 전체" in charts[1]["data"]["labels"] and any("자사" in x for x in charts[0]["data"]["labels"]),
+              "핵심 그림 — 브랜드 전체를 같은 축으로 보이는 그림 두 장(검색량 · 증감률과 품목 전체)이 메시지 앞에 없다")
+        body = [dr["boundary"]] + sm[-2]["items"] + [q["q"] for q in sm[-1]["questions"]] + [b["html"] for sc in dr["sections"] for b in sc["blocks"] if b.get("type") == "paragraph"]
+        plain_end = [t for t in body if not re.search(r"(?:니다|니까)(?:\([^)]*\))?\.?\s*$", re.sub(r"\{\{\w+\}\}", "", t).strip())]
+        check(not plain_end, "빌더가 내는 고정 문장(경계 · 위험 · 다음 질문 · 부록 문단)이 합쇼체가 아니다", str(plain_end[:2]))
+        blob = json.dumps(dr, ensure_ascii=False)
+        check("점유" not in blob and "세그먼트" not in blob, "리포트에 «점유» 또는 판정을 거치지 않은 «세그먼트» 낱말이 있다")
+    rc, out = run([BR, "review-task"] + base + ["--analysis", "analysis.json"], tmp)
+    task = (tmp / "out" / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
+    check(rc == 0 and "쓰지 않은 검토자" in task and "OWN_GAP_NOW" in task and "판정: PASS | REVISE" in task and "**자사**" in task and "**검색량 기준**" in task,
+          "review-task 가 과제(공통 기준 + 스킬 기준 · 사실 · 해석)를 내지 않는다", out[-200:])
+    run([BR, "review", RES, "--analysis", "analysis.json", "--verdict", "PASS", "--by", "시험 검토자", "--date", "2026-11-28"], tmp)
+    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "-o", "ok.json", "--require-review"], tmp)
+    ok = json.loads((tmp / "ok.json").read_text(encoding="utf-8")) if rc == 0 else {}
+    check(rc == 0 and ok["meta"]["review"] == "PASS" and "초안" not in ok["boundary"] and "반영 전" not in ok["boundary"], "PASS 기록이 있는데 초안 표시가 남았다", out[-200:])
+    rc, out = assemble_with(lambda an: an["support"].__setitem__(1, "호카는 같은 기간 {{B3_ABS}} 늘고 있습니다."), "edited", extra=["--require-review"])
+    check(rc == 1 and "PASS 기록이 없다" in out, "해석을 고쳤는데 앞선 PASS 가 그대로 통했다(검토 지문)", out[-200:])
+    for i in range(3):
+        rc, out = run([BR, "review", RES, "--analysis", "edited.json", "--verdict", "REVISE", "--by", "시험 검토자"], tmp)
+    check(rc == 3, "세 번째 REVISE 에서 멈춤 신호(종료 코드 3)를 내지 않는다", out[-200:])
+
+    # 견본 = 빌더 출력 (견본 해석 + 견본 검토 기록 · 호출 시각만 빼고 대조)
+    shutil.copyfile(FX / "review.json", rev)
+    log = json.loads(rev.read_text(encoding="utf-8"))
+    sha = __import__("hashlib").sha256((FX / "analysis.json").read_bytes()).hexdigest()[:16]
+    last = next((r for r in reversed(log) if r["sha"] == sha), None)
+    check(last is not None, "견본 해석(assets/fixtures/analysis.json)이 검토 기록(review.json)의 지문과 다르다 — 해석을 고쳤으면 다시 검토받는다")
+    rc, out = run([BR, "assemble"] + base + ["--analysis", "analysis.json", "--subtitle-note", NOTE, "--estimate", "244", "-o", "ex.json"]
+                  + (["--require-review"] if last and last["verdict"] == "PASS" else []), tmp)
+    if rc:
+        check(False, "견본 해석을 조립하지 못한다", out[-300:])
+        return
+    strip = lambda r: [c.pop("at", None) for c in r["provenance"]["calls"]] and r
+    got, ex = strip(json.loads((tmp / "ex.json").read_text(encoding="utf-8"))), strip(json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8")))
+    check(got["meta"]["subtitle"].startswith(NOTE + " · "), "--subtitle-note 표시가 부제 앞에 붙지 않는다", got["meta"]["subtitle"])
+    check(got == ex, "견본(assets/report.example.json)이 빌더 출력과 다르다 — 견본을 다시 만든다",
+          str([k for k in got if got.get(k) != ex.get(k)]))
+    check(ex["meta"].get("review") == (last or {}).get("verdict"), "견본의 검토 상태가 검토 기록과 다르다", str(ex["meta"].get("review")))
 
 
 def skill_version():
@@ -403,7 +600,7 @@ def skill_version():
 
 
 CHECK_WORDS = re.compile(r"(?:확인|살펴|점검|지켜보|다시\s*(?:잰|재|본|보))[가-힣]*\s*\.?$")
-SCREEN_JARGON = ["하한", "상한", "기저 게이트", "1단", "2단", "묶음", "D1", "D2"]
+SCREEN_JARGON = ["하한", "상한", "기저 게이트", "1단", "2단", "묶음", "D1", "D2", "점유", "세그먼트", "논브랜드"]
 
 
 def consulting_checks(r, fails, where="리포트"):
@@ -420,19 +617,19 @@ def consulting_checks(r, fails, where="리포트"):
         fails.append((w, "요약 섹션의 첫 블록이 핵심 그림(브랜드별 검색량 막대)이 아니다", str(B[0].get("type") if B else None)))
     else:
         labs = B[0]["data"]["labels"]
-        if not any("논브랜드" in x for x in labs) or not any("1위" in x for x in labs):
-            fails.append((w, "핵심 그림에 논브랜드 막대 · 1위 표시가 없다", str(labs)))
+        if not any("브랜드 없는 검색" in x for x in labs) or not any("1위" in x for x in labs):
+            fails.append((w, "핵심 그림에 브랜드 없는 검색 막대 · 1위 표시가 없다", str(labs)))
     if "<b>먼저 할 일</b> A1" not in r.get("lede_html", ""):
         fails.append((w, "답(lede_html)에 «먼저 할 일 A1»이 없다", r.get("lede_html", "")[:120]))
     if any(x in r.get("lede_html", "") for x in ("개 가운데", "개 중")):
         fails.append((w, "답이 데이터 설명(개수 나열)이다", r["lede_html"][:120]))
-    if not 2 <= len(r.get("support") or []) <= 4:
-        fails.append((w, "support 는 답을 받치는 사실 문장 2~4개", str(len(r.get("support") or []))))
+    if not 2 <= len(r.get("support") or []) <= 3:
+        fails.append((w, "support 는 답을 받치는 사실 문장 2~3개", str(len(r.get("support") or []))))
     kp = r.get("kpis") or []
     if not kp or any(k["fact"] not in F for k in kp):
         fails.append((w, "숫자 칩이 없거나 사실 목록 밖 값을 쓴다", str(kp)))
     for k in kp:                                       # 증감률 칩은 절대 증감 칩과 함께(계약 §3-1)
-        if "증감률" in k["label"] and not any("증감(건)" in x["label"] or "절대 증감" in x["label"] for x in kp):
+        if "증감률" in k["label"] and not any("증감" in x["label"] and "증감률" not in x["label"] for x in kp):
             fails.append((w, "증감률 칩에 절대 증감 칩이 없다", k["label"]))
     for k in kp:
         if ("증감" in k["label"]) and not F[k["fact"]].get("signed"):
@@ -444,11 +641,11 @@ def consulting_checks(r, fails, where="리포트"):
     if len(set(heads)) != len(heads):
         fails.append((w, "메시지 헤드라인이 겹친다", str(heads)))
     for m in ms:
-        if not 2 <= len(m.get("points") or []) <= 5 or not re.search(r"\((?:해석|가설)\)\s*$", m.get("so_what", "")):
-            fails.append((w, f"메시지 {m.get('id')} — 사실 2~5 · so_what (해석)/(가설) 끝", m.get("so_what", "")[-40:]))
+        if not 2 <= len(m.get("points") or []) <= 4 or not re.search(r"\((?:해석|가설)\)\s*$", m.get("so_what", "")) or m.get("strength") not in ("중간", "낮음"):
+            fails.append((w, f"메시지 {m.get('id')} — 사실 2~4 · so_what (해석)/(가설) 끝 · 근거 강도", m.get("so_what", "")[-40:]))
     imp = typ("implication")
-    if len(imp) != 1 or not imp[0]["html"].rstrip(".").endswith("권함") or not imp[0].get("unreviewed"):
-        fails.append((w, "의미(implication)는 «…을 권함» 하나 + unreviewed", str(imp)[:120]))
+    if len(imp) != 1 or "권합니다" not in imp[0]["html"] or not imp[0].get("unreviewed"):
+        fails.append((w, "의미(implication)는 «…을 권합니다» 하나 + unreviewed", str(imp)[:120]))
     ts = typ("tasks")
     items = ts[0]["items"] if len(ts) == 1 else []
     if not 1 <= len(items) <= 3:
@@ -484,7 +681,7 @@ def report(fails):
                 print(f"      {d.strip()[:300]}")
         return 1
     print("selftest_rank 통과 — 문서 예시 명령 · 컬럼 · 함정(T1·T2·T3·T4·T5·T6·T8) · 리포트 원장 · "
-          "v0.1.1 회귀(패밀리 귀속 · 분야어 든 별칭 · 별칭 누락 의심) 검증 (API 호출 없음)")
+          "리포트 네 단계(brief · 검사 · 검토 지문 · 견본 = 빌더 출력) · v0.1.1 회귀(패밀리 귀속 · 분야어 든 별칭 · 별칭 누락 의심) 검증 (API 호출 없음)")
     return 0
 
 
