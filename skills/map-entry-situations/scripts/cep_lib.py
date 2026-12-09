@@ -70,6 +70,9 @@ def load_sense(path, allow_unconfirmed=False):
     s.setdefault("exclude", [])
     s.setdefault("competitors", [])
     s.setdefault("focal_brand", "")
+    s.setdefault("brand_lines", {})
+    if not isinstance(s["brand_lines"], dict):
+        sys.exit("sense.json brand_lines 는 {브랜드: [제품 라인 이름]} 모양이어야 한다")
     return s
 
 
@@ -85,18 +88,30 @@ class Lexicon:
             if b and b not in brands:
                 brands.append(b)
         # 긴 브랜드명부터 — «라운드랩»과 «라운드» 같은 부분 일치에서 긴 쪽이 이긴다
+        # 제품 라인 이름 — 브랜드명 없이 라인 이름만 든 검색어(«자작나무 선크림»)를 그 브랜드의 검색으로 센다
+        self.lines = {}
+        for b, names in (sense.get("brand_lines") or {}).items():
+            if b and b not in brands:
+                brands.append(b)
+            for n in names or []:
+                if b and n and self.canon_raw(n, self.rules):
+                    self.lines[self.canon_raw(n, self.rules)] = b
         self.brands = sorted({b for b in brands if b}, key=lambda b: (-len(self.canon(b)), b))
         self.anchor = [self.canon(a) for a in (sense.get("anchor_terms") or []) if a]
         self.exclude = [re.compile(p) for p in (sense.get("exclude") or []) if p]
         self.seed = self.canon(sense.get("keyword", "")) if sense else ""
         # 마스킹 대상 — 카테고리어(키워드 · 앵커어)와 브랜드명, 긴 것부터
-        terms = {t for t in [self.seed] + self.anchor + [self.canon(b) for b in self.brands] if t}
+        terms = {t for t in [self.seed] + self.anchor + [self.canon(b) for b in self.brands] + list(self.lines) if t}
         self.mask_terms = sorted(terms, key=lambda t: (-len(t), t))
         self.themes = [(t["name"], re.compile(self._mask_pattern(t["pattern"]))) for t in themes.get("themes", [])
                        if t.get("name") and t.get("pattern")]
 
     def canon(self, kw):
         return _canon(kw, self.rules)
+
+    @staticmethod
+    def canon_raw(kw, rules):
+        return _canon(kw, rules)
 
     def _mask_pattern(self, pat):
         """패턴에 문자 그대로 적힌 카테고리어 · 브랜드명도 «□»로 바꾼다 — 검색어 쪽이 가려지므로(`간이정수기` → `간이□`)."""
@@ -185,6 +200,9 @@ class Lexicon:
         for b in self.brands:
             bc = self.canon(b)
             if bc and bc in c and not any(bc in self.canon(h) for h in hit):
+                hit.append(b)
+        for lc, b in self.lines.items():
+            if lc in c and b not in hit:
                 hit.append(b)
         return hit
 

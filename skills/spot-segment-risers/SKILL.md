@@ -19,7 +19,7 @@ description: |
   일본·미국 요청이면 세그먼트 없이 전체 순위만 내고 그 사실을 적는다.
 license: MIT
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=trend_finder,intent_finder,keyword_info; flags=monthly,expand,report; traps=T1,T2,T3,T4,T5,T6,T7 -->
@@ -102,8 +102,9 @@ N ≤ 시드 2 + 이슈 120 + 연관 200 = 322 · all 10 × 80 = 800 → **합�
 | `scripts/selftest_segments.py` | 이 스킬 고유 회귀 검사(G1~G9 — 빈 결과 넓힘 · 절단 · 스크린 · 기저 폭발 · 신규 · 중복 · 결측 · 잠정 · jp 사양 · 파서 · 리포트(후보 계산 · 틀 거부 · 견본 일치 · 글 규칙 · 검토 지문) · 컬럼 대조 · 범위 점검(범위 미확인 인명 이슈 보류 · `--include` 승격 · 창 이후 이슈)) | 스킬 수정 후 |
 | `assets/entity_rules.json` | 대상(엔티티) 묶음 불용어 · 꼬리말 규칙 — 카테고리마다 복사해 고친다 | STEP 3 · 8 |
 | `assets/fixtures/*.json` | 합성 응답(issue_list 빈 결과 · 절단 · intent_finder 절단 · ads_metrics · kr all(기저 폭발 · 신규 · demography 없음 · 결측 · 마지막 달 급락) · jp all) — selftest 전용 | 스킬 수정 후 |
-| `assets/fixtures/analysis.json` · `review.json` | 견본 해석(합성 픽스처에서 읽은 결론)과 그 해석에 대한 쓰지 않은 검토자의 판정 기록 | STEP 9 참고 |
-| `assets/report.example.json` | 이 스킬 리포트 견본(합성 픽스처를 STEP 1~9로 돌리고 견본 해석으로 조립한 결과) | STEP 9 참고 |
+| `assets/fixtures/analysis.json` · `review.json` | 픽스처 해석(합성 픽스처에서 읽은 결론)과 그 해석에 대한 쓰지 않은 검토자의 판정 기록 | STEP 9 참고 |
+| `assets/report.example.json` | 이 스킬 리포트 견본 — 실측 예시(조회일 2026-12-08 · «KR 선크림·쿠션» · 20대 여성) | STEP 9 참고 |
+| `assets/fixtures/report.expected.json` | 합성 픽스처를 STEP 1~9로 돌리고 픽스처 해석으로 조립한 기대 출력(자가검증 대조용) | STEP 9 참고 |
 | `assets/themes.template.json` · `references/themes-schema.md` | 공유 사본 — `--rules`에 `themes.json`(rules.변형치환)을 줄 때 견본 | STEP 3 |
 
 ## 사전 확인
@@ -243,7 +244,7 @@ python3 scripts/segment_risers.py raw/kw_all.json --gl kr --gender f --age a20s 
   어느 것도 아니면 `demography_status` = «형식 확인 필요»로 순위에서 빼고 알린다 — 값을 지어내지 않는다.
   kr 인데 demography 가 없으면 «미반환 [데이터 공백]», jp·us 는 «사양상 없음(gl=…)»이다.
 - gl ≠ kr 이면 세그먼트를 적용하지 않는다: 비중 1.0(«전체(세그먼트 없음)»)으로 급등 · 신규만 내고, 과대 지수는 비우며,
-  `segment_summary.notes`에 «요청 세그먼트 대신 전체 검색량 순위만 낸다»가 들어가 리포트 경계 문장까지 옮겨진다.
+  `segment_summary.notes`에 «요청한 고객층 대신 전체 검색량 순위만 냅니다»가 들어가고, 리포트 경계 문장도 전체 검색량만 관측했다고 적는다.
 
 ### STEP 7 · 게이트와 순위 (T4)
 
@@ -403,12 +404,13 @@ report.json · report.html · report.calls.csv · report.cost.json   (build_repo
 | 답 `lede_html` · 받침 `support` | 해석 — 결론 한 문장 + `먼저 할 일 A1 · …`(조립이 붙인다) · 숫자 칩과 겹치지 않는 세그먼트 후보 사실 2~3줄 |
 | 숫자 칩 `kpis` | 스크립트 — 합계(견줄 수 있는 후보의 최근 창 합 · 증감 · 증감률). 맥락이다 |
 | 핵심 그림 | 스크립트 — ① 세그먼트 후보별 전년비 막대(절대 증감 병기 · 새 후보는 결측 · 맨 아래 합계) ② kr이면 고객층 비중 배수 × 절대 증감 점그림(점 면적 = 최근 창 검색량) |
-| 메시지 2~4 | 해석 — `about`에 후보 번호(K…). 후보가 둘 이상이면 메시지 둘 이상이 후보를 가리킨다. 근거 강도는 조립이 후보에서 붙인다. 낮은 후보에만 기대면 (가설) |
+| 메시지 2~4 | 해석 — `about`에 후보 번호(K…). 후보가 둘 이상이면 메시지 둘 이상이 후보를 가리킨다. 근거 강도는 조립이 후보에서 붙인다. 낮은 후보가 하나라도 들면 (가설) |
 | 의미 `implication` · 권고 `tasks` | 해석 — «…을 권합니다» · 보지 않은 것 / 할 일 1~3(대상은 순위에 든 세그먼트 후보 이름 또는 «품목») · 기준값(대상의 작년 · 최근 값)은 조립이 붙인다 |
 | 위험 `risks` · 다음 `next` | 스크립트 공통분(검색 ≠ 판매 · 고객층 값은 현재 비율을 작년에도 씌운 추정 · 판정 전 묶음 · 검색어가 적은 묶음 · 작년 값이 작은 묶음 · 잠정 · 범위 보류 · 창 이후 이슈) + 해석이 더한 것 |
 
 **이 스킬 고유 검사**(공통 검사 뒤): «세그먼트»를 «후보» 없이 쓴 문장 · 범위 미확인 보류 이름을 쓴 문장 · 작년 값이 작아 뺀 후보를 답 · 제목 · 할 일의 주어로 쓴 문장 ·
 검색을 판매 · 점유 · 사람 수로 쓴 문장 · 인용한 증감의 부호와 방향어가 어긋난 문장 · 성·연령이 없는 나라(jp · us)에서 고객층을 말하는 문장을 막는다.
+근거 강도가 낮은 후보가 하나라도 든 메시지의 `so_what`을 (가설)로 쓰는지는 공통 검사가 본다(조립은 메시지 아래에 `about` 후보 가운데 가장 낮은 근거 강도를 붙인다).
 답 · 제목 · 할 일 제목에는 사실 ID 밖의 숫자를 쓸 수 없으므로, 고객층 이름에 숫자가 들면(«20대 여성») 그 자리에서는 «이 고객층»으로 쓴다.
 할 일에는 실행 시기를 쓰지 않는다(순서로만).
 
@@ -421,8 +423,14 @@ report.json · report.html · report.calls.csv · report.cost.json   (build_repo
 | `structure` | 세그먼트 후보별 규모 · 증감 · 합계 안 비중 · 비중 배수 표 → 합계와 다르게 움직이는 후보 목록(번호 · 종류 · 근거 강도) → 고객층 비중이 큰 검색어 표(kr) |
 | `appendix` | 기준값 [가정] · 후보 기준 [가정] · 계산 정의 · **독립 검토 기록** · 수집 기록(접힘) · 검색어 전체 판정(접힘) + 렌더러의 사실 목록 · 호출 순서 · 호출 로그 · 비용 보고서 |
 
-`assets/report.example.json`은 견본이다 — 합성 픽스처를 STEP 3~8로 돌린 뒤 `assets/fixtures/analysis.json`(견본 해석)과 `assets/fixtures/review.json`(그 해석의 검토 기록)으로 조립한 출력이다.
-견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
+스크립트가 붙이는 글은 화면 말로만 나간다: 위험 문장은 이름을 다섯 개까지만 적고 나머지는 개수 사실(`N_FEW` · `N_SMALL` · `N_PROV` · `N_NEW`)로 돌리며, 다음 질문은 후보마다 되풀이하지 않고 종류(잠정 · 새로 나타남)마다 하나만 낸다.
+«데이터 범위»와 수집 기록은 원장의 기록을 다시 세어 풀어 쓴다(옵션 이름 · 필드 이름 · 범위 밖 정규식 원문을 화면에 내지 않는다). 검색어 전체 판정 표의 상태 말도 화면 말로 옮긴다.
+비중 배수가 소수 둘째 자리에서 기준값(`--min-index`)과 같은 숫자로 보이면(기준과 꼭 같은 값 포함) 사실과 표에 셋째 자리까지 적는다(예: 1.202배 · 1.200배). 합계 안 비중의 변화가 소수 첫째 자리에서 기준값과 같은 숫자로 보이면 둘째 자리까지 적는다(예: +2.02%p).
+
+`assets/report.example.json`은 실측 예시(조회일 2026-12-08)이고, `assets/fixtures/`는 자가검증용 합성 자료다.
+실측 예시는 분석 키워드 «선크림» «쿠션»을 기본 인자(이슈 14일 · 연관 검색어 100 · 월 검색량 최소 기준 3,000 · 상세 조회 상한 80)로 돌린 결과이며, 범위 밖 낱말(`--exclude`)과 표기 규칙(`--rules`)은 이 품목에 맞게 따로 준 것이라 키트의 예시 값과 다르다(쓴 범위는 리포트의 데이터 범위와 수집 기록에 적힌다).
+`assets/fixtures/report.expected.json`은 합성 픽스처를 STEP 3~8로 돌린 뒤 `assets/fixtures/analysis.json`(픽스처 해석)과 `assets/fixtures/review.json`(그 해석의 검토 기록)으로 조립한 기대 출력이다.
+기대 출력 부제 앞의 «합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님»은 `assemble --subtitle-note`로 붙인 표시다.
 렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
 `report.json`의 `facts`(사실 목록)는 **스크립트의 저장 계산 결과**에서 만든다 — 문구의 숫자는 `{{ID}}`로만 쓴다.

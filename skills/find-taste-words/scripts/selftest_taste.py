@@ -21,8 +21,10 @@ import csv, json, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-NOTE = "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다"   # 견본 부제의 합성 표시
+NOTE = "합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님"   # 합성 기대 파일(assets/fixtures/report.expected.json) 부제의 표시
 FX = ROOT / "assets" / "fixtures"
+EXPECTED = FX / "report.expected.json"          # 합성 픽스처를 조립한 기대 결과
+EXAMPLE = ROOT / "assets" / "report.example.json"  # 실측 예시 견본
 ENV = dict(os.environ, PYTHONIOENCODING="utf-8")
 sys.path.insert(0, str(HERE))
 
@@ -297,7 +299,11 @@ def main():
 
         rc, out = run(CMDS["report"], t); check(rc == 0, "build_report assemble 실패(견본 해석)", out)
         rep = json.loads((t / "report.json").read_text(encoding="utf-8"))
-        check(rep["provenance"]["calls"] == led["calls"], "provenance.calls 가 원장과 다르다 — 손으로 적으면 안 된다")
+        sans = lambda cs: [{k: v for k, v in c.items() if k not in ("params", "step")} for c in cs]   # noqa: E731
+        check(sans(rep["provenance"]["calls"]) == sans(led["calls"]), "provenance.calls 가 원장과 다르다 — 손으로 적으면 안 된다")
+        shown = " ".join(c["params"] for c in rep["provenance"]["calls"])
+        check("=" not in shown and not re.search(r"volume_threshold|data_type|limit|sort|ads_metrics", shown),
+              "호출 조건 칸에 API 인자 이름이 그대로 나간다 — 화면에서는 업무 말로 바꿔 보인다", shown)
         # 견본 해석의 검토 기록(fixtures/review.json)은 지문에 묶인다. PASS 면 초안 표시가 없고, PASS 가 아니면 초안 표시가 붙으며 --require-review 는 거부한다
         import analysis_gate as gate                                   # noqa: E402
         rv = gate.review_state(t, t / "analysis.json")
@@ -309,11 +315,11 @@ def main():
         rc, out = run(CMDS["render"], t)
         check(rc == 0 and (t / "report.html").is_file() and (t / "report.calls.csv").is_file(), "렌더 실패 — 계약 위반", out)
         consulting_checks(check, rep, (t / "report.html").read_text(encoding="utf-8") if rc == 0 else "", settled=True)
-        ex = json.loads((ROOT / "assets" / "report.example.json").read_text(encoding="utf-8"))
+        ex = json.loads(EXPECTED.read_text(encoding="utf-8")) if EXPECTED.is_file() else {}
         strip =lambda r: json.dumps({**r, "provenance": {**r["provenance"], "calls": [{k: v for k, v in c.items() if k != "at"}
                                                                                     for c in r["provenance"]["calls"]]}},
                                      ensure_ascii=False, sort_keys=True)   # noqa: E731
-        # 견본 = 같은 명령 + `--subtitle-note`(합성 픽스처 표시). 견본 해석이 PASS 를 받았으면 `--require-review` 도 붙인다
+        # 기대 파일 = 같은 명령 + `--subtitle-note`(합성 픽스처 표시). 견본 해석이 PASS 를 받았으면 `--require-review` 도 붙인다
         rc, out = asm("analysis.json", "--require-review")
         check((rc == 0) == fx_pass, "--require-review 가 PASS 기록 유무와 다르게 움직인다", out)
         rc, out = asm("analysis.json", f'--subtitle-note "{NOTE}"' + (" --require-review" if fx_pass else ""), "report_ex.json")
@@ -321,10 +327,29 @@ def main():
         rep_ex = json.loads((t / "report_ex.json").read_text(encoding="utf-8")) if rc == 0 else rep
         check(rep_ex["meta"]["subtitle"] == f"{NOTE} · {rep['meta']['subtitle']}", "--subtitle-note 표시가 부제 앞에 붙지 않는다",
               rep_ex["meta"]["subtitle"])
-        if os.environ.get("LM_WRITE_EXAMPLE"):        # 견본 재생성: LM_WRITE_EXAMPLE=1 python3 scripts/selftest_taste.py
-            (ROOT / "assets" / "report.example.json").write_text(json.dumps(rep_ex, ensure_ascii=False, indent=1), encoding="utf-8")
+        if os.environ.get("LM_WRITE_EXAMPLE"):        # 기대 파일 재생성: LM_WRITE_EXAMPLE=1 python3 scripts/selftest_taste.py
+            EXPECTED.write_text(json.dumps(rep_ex, ensure_ascii=False, indent=1), encoding="utf-8")
             ex = rep_ex
-        check(strip(rep_ex) == strip(ex), "assets/report.example.json 이 build_report.py 산출과 다르다 — 견본을 다시 만들 것")
+        check(bool(ex) and strip(rep_ex) == strip(ex), "assets/fixtures/report.expected.json 이 build_report.py 산출과 다르다 — 기대 파일을 다시 만들 것")
+
+        # 실측 예시 견본(assets/report.example.json) — 렌더 통과 · 이 스킬의 것 · 실측 표시 · 초안 표시와 밖에 내지 않을 문자열 없음
+        check(EXAMPLE.is_file(), "실측 예시 견본 assets/report.example.json 이 없다")
+        if EXAMPLE.is_file():
+            raw_ex = EXAMPLE.read_text(encoding="utf-8")
+            real = json.loads(raw_ex)
+            check(real["meta"].get("skill") == "find-taste-words", "실측 견본의 meta.skill 이 이 스킬이 아니다", real["meta"])
+            check("실측 예시" in real["meta"].get("subtitle", ""), "실측 견본 부제에 «실측 예시» 표시가 없다", real["meta"].get("subtitle"))
+            check(real["meta"].get("review") == "PASS" and "초안" not in raw_ex and "반영 전" not in real.get("boundary", ""),
+                  "실측 견본에 초안 표시가 있다 — 독립 검토를 통과한 조립본만 싣는다", real["meta"])
+            r2 = subprocess.run([sys.executable, str(HERE / "render_report.py"), str(EXAMPLE), "-o", str(t / "example.html")],
+                                capture_output=True, text=True, env=ENV)
+            check(r2.returncode == 0 and (t / "example.html").is_file(), "실측 견본이 렌더되지 않는다", (r2.stdout + r2.stderr)[-400:])
+            html_ex = (t / "example.html").read_text(encoding="utf-8") if r2.returncode == 0 else ""
+            check("{{" not in html_ex, "실측 견본 렌더에 치환되지 않은 자리표시가 남았다")
+            banned = ["합성", "used_credits", "user_type", "/Users/", "99_Scratch", "운영 서버", "개발 서버", "실제 시장 값"]
+            hit = [w for w in banned if w in raw_ex]
+            check(not hit and not re.search(r"\bdev\b", raw_ex) and not re.search(r'"monthly_used"\s*:\s*\d', raw_ex),
+                  "실측 견본에 밖에 내지 않을 문자열이 있다", hit)
 
         # 검토 지문 — 해석을 고치면 PASS 가 무효다
         (t / "edited.json").write_text(json.dumps({**base, "risks": ["원두 산지별 차이는 보지 않았습니다."]}, ensure_ascii=False, indent=1), encoding="utf-8")

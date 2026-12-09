@@ -108,7 +108,7 @@ def main():
                       "cost": cost, "formula": formula})
         L.put(led, {"step": "STEP 2 연관 검색어", "step_order": 2, "at": L.saved_at(path, obj),
                     "tool": "intent_finder", "params": f"seed={seed} · limit {limit if limit is not None else '미상'} · gl={a.gl}",
-                    "purpose": "시드의 연관 검색어로 풀 만들기", "returned": len(kws), "cost": cost,
+                    "purpose": "분석 키워드의 연관 검색어 모으기", "returned": len(kws), "cost": cost,
                     "cost_source": src, "formula": f"30 × 1 + 2 × {len(kws)} = {formula}",
                     "raw": str(path).replace("\\", "/"), "data_through": None,
                     "status": "ok" if kws else "empty"})

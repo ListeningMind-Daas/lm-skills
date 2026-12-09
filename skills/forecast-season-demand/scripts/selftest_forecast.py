@@ -17,7 +17,7 @@
 import csv, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-NOTE = "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다"   # 견본 부제의 합성 표시
+NOTE = "합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님"   # 견본 부제의 합성 표시
 SKILL = HERE.parent
 FIX = SKILL / "assets" / "fixtures"
 THEMES = SKILL / "assets" / "themes.json"
@@ -309,7 +309,7 @@ def main():
         # 검토 기록 — 해석 파일 지문에 묶인다 · PASS 뒤에 고치면 다시 초안 · 세 번째 REVISE 에서 멈춘다
         rc, out = run([HERE / "build_report.py", "review-task", *base_args, "--analysis", AN], w)
         task = (w / "out" / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
-        check(rc == 0 and "쓰지 않은 검토자" in task and "S3_ABS" in task and "판정: PASS | REVISE" in task, "review-task 가 과제(기준 · 사실 · 해석)를 내지 않는다", out)
+        check(rc == 0 and "쓰지 않은 검토자" in task and "S3_ABS" in task and '"verdict"' in task, "review-task 가 과제(기준 · 사실 · 해석)를 내지 않는다", out)
         run([HERE / "build_report.py", "review", "out/forecast_result.json", "--analysis", AN, "--verdict", "PASS", "--by", "시험 검토자", "--date", "2026-11-28"], w)
         rc, out = run([HERE / "build_report.py", "assemble", *base_args, "--analysis", AN, "-o", "report_ok.json", "--require-review"], w)
         ok_rep = json.loads((w / "report_ok.json").read_text(encoding="utf-8")) if rc == 0 else {}
@@ -335,10 +335,20 @@ def main():
               "견본의 초안 표시가 검토 기록과 어긋난다 — PASS 가 없으면 경계 문장에 초안 표시가 있어야 한다", made_.get("boundary"))
         made = json.loads((w / "report_note.json").read_text(encoding="utf-8")) if rc == 0 else {}
         check(made.get("meta", {}).get("subtitle", "").startswith(NOTE + " · "), "--subtitle-note 표시가 부제 앞에 붙지 않는다", made.get("meta"))
-        ex = json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8"))
-        check(ex["meta"]["subtitle"].startswith(NOTE), "assets/report.example.json 부제에 합성 픽스처 표시가 없다", ex["meta"]["subtitle"])
+        ex = json.loads((FIX / "report.expected.json").read_text(encoding="utf-8"))
+        check(ex["meta"]["subtitle"].startswith(NOTE), "assets/fixtures/report.expected.json 부제에 합성 픽스처 표시가 없다", ex["meta"]["subtitle"])
         same = lambda r: json.dumps({k: v for k, v in r.items() if k != "provenance"}, ensure_ascii=False, sort_keys=True)
-        check(same(ex) == same(made), "assets/report.example.json 이 지금 빌더 · 픽스처 해석과 다르다 — 견본을 다시 만든다")
+        check(same(ex) == same(made), "assets/fixtures/report.expected.json 이 지금 빌더 · 픽스처 해석과 다르다(합성 기대 파일을 다시 만든다)")
+        # 견본(실측 예시): 렌더 통과 · 이 스킬 · 실측 표시 · 초안 · 합성 · 금지 문자열 없음
+        real_p = SKILL / "assets" / "report.example.json"
+        real_t = real_p.read_text(encoding="utf-8")
+        real = json.loads(real_t)
+        rc, out = run([HERE / "render_report.py", real_p, "-o", "example.html"], w)
+        check(rc == 0, "assets/report.example.json 이 렌더되지 않는다", out)
+        check(real["meta"].get("skill") == "forecast-season-demand" and "실측 예시" in real["meta"].get("subtitle", ""), "견본의 스킬 이름 · 부제 «실측 예시» 표시가 없다", real["meta"])
+        check(real["meta"].get("review") == "PASS" and "초안" not in real.get("boundary", ""), "견본에 초안 표시가 남았다", real.get("boundary"))
+        bad = [x for x in ("합성", "{{NOPE", "used_credits", "monthly_used", "user_type", "/Users/", "99_Scratch", "운영 서버", "api_key", "API 키") if x in real_t]
+        check(not bad and not re.search(r"\bdev\b", real_t), "견본에 들어가면 안 되는 문자열이 있다", bad)
     return report()
 
 

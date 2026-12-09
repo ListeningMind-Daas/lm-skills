@@ -42,7 +42,7 @@ ACTION_KEYS = ("title", "target", "why", "metric", "expand", "stop")
 COMMON_CRITERIA = [
     ("답", "맨 위 답이 결정에 답하는 결론 한 문장인가(데이터 설명 · 개수 나열이 아닌가)"),
     ("주인공", "메시지가 {upper} 합계가 아니라 {upper_wa} 다르게 {moves} {lower_reul} 다루는가"),
-    ("사실", "문장의 주장(가장 큰 · 늘고 있다 · 다르다)이 사실 값과 맞는가 — 비율 1위와 절대량 1위, 방향어와 부호, «대부분» 같은 말의 세기"),
+    ("사실", "문장의 주장(가장 큰 · 늘고 있다 · 다르다)이 사실 값과 맞는가: 비율 1위와 절대량 1위, 방향어와 부호, «대부분» 같은 말의 세기"),
     ("그래서", "so_what 이 사실을 되풀이하지 않고 결정에 닿는 뜻을 말하는가 · (해석)/(가설) 구분이 맞는가"),
     ("할 일", "할 일이 실행할 수 있는 한 줄인가 · 확인이나 다시 재기가 아닌가 · 날짜와 실행 시기가 없는가 · 가설에 기댄 일을 확정처럼 쓰지 않았는가"),
     ("과장", "작은 표본 · 잠정 · 가정에 기댄 것을 단정하지 않았는가 · 검색 행동을 인과 · 판매 · 점유로 쓰지 않았는가"),
@@ -80,6 +80,41 @@ def jo(word, with_final, without_final):
     """조사 — 앞말 끝 글자에 받침이 있으면 앞의 것, 없으면 뒤의 것."""
     ch = next((c for c in reversed(str(word)) if "가" <= c <= "힣"), None)
     return str(word) + (with_final if ch and (ord(ch) - 0xAC00) % 28 else without_final)
+
+
+# 회사 규칙 자리 — 스킬 폴더의 assets/context.json `guardrails`(또는 LM_SKILL_CONTEXT 가 가리키는 파일).
+# 있으면 검토 과제의 기준에 «회사 규칙 N»으로 실리고, 판정 기록이 규칙 지문과 묶인다(규칙을 바꾸면 다시 검토받는다).
+CONTEXT_FILE = pathlib.Path(__file__).resolve().parent.parent / "assets" / "context.json"
+
+
+def context_path():
+    import os
+    p = os.environ.get("LM_SKILL_CONTEXT", "").strip()
+    return pathlib.Path(p).expanduser() if p else CONTEXT_FILE
+
+
+def company_guardrails(path=None):
+    """회사 규칙 목록. 맥락 파일이 없으면 빈 목록, 있는데 읽을 수 없으면 멈춘다(규칙 없이 검토하지 않는다)."""
+    f = pathlib.Path(path) if path else context_path()
+    if not f.is_file():
+        if path or f != CONTEXT_FILE:
+            sys.exit(f"✗ 맥락 파일이 없다: {f}")
+        return []
+    try:
+        ctx = json.loads(f.read_text(encoding="utf-8"))
+    except ValueError as e:
+        sys.exit(f"✗ 맥락 파일 JSON 오류({f}): {e}")
+    g = ctx.get("guardrails") or []
+    if isinstance(g, str):
+        g = [g]
+    if not isinstance(g, list):
+        sys.exit(f"✗ 맥락 파일 guardrails 는 문장 목록이어야 한다({f})")
+    return [str(x).strip() for x in g if str(x).strip() and not str(x).strip().startswith("⬜")]
+
+
+def rules_sha(rules):
+    """회사 규칙 지문 — 규칙이 없으면 None."""
+    return hashlib.sha256("\n".join(rules).encode("utf-8")).hexdigest()[:16] if rules else None
 
 
 def criteria(upper, lower, extra=(), moves="움직이는"):
@@ -128,8 +163,8 @@ def check_common(an, *, facts, cands, targets, upper="품목", lower="세그먼�
         need(2 <= len(m.get("points") or []) <= 4, f"messages[{i}].points 는 사실 2~4줄")
         sw = plain(m.get("so_what"))
         need(SO_WHAT_END.search(sw), f"messages[{i}].so_what 은 (해석) 또는 (가설)로 끝낸다")
-        if ks and all(k.get("strength") == "낮음" for k in ks):
-            need("(가설)" in sw, f"messages[{i}]: 근거 강도가 낮은 후보에만 기댄다 — so_what 을 (가설)로 쓴다")
+        if any(k.get("strength") == "낮음" for k in ks):
+            need("(가설)" in sw, f"messages[{i}]: 근거 강도가 낮은 후보에 기댄다 — so_what 을 (가설)로 쓴다")
     want = min(2, len(cmap))
     need(on_cand >= want, f"{jo(upper, '을', '를')} 물었으니 주인공은 {jo(lower, '이다', '다')} — 후보(K)를 가리키는 메시지가 {want}개 이상이어야 한다(지금 {on_cand}개)")
     if cmap:                                                   # 후보가 없으면(하위가 상위와 같이 움직인다) 합계 기준 메시지로 쓴다
@@ -200,16 +235,23 @@ def fact_rows(facts):
 def write_review_task(out_dir, analysis_path, *, title, crit, facts, sections=()):
     """쓰지 않은 검토자에게 줄 과제 파일(review_task.md)을 쓴다. sections = [(제목, [줄…])]"""
     an = json.loads(pathlib.Path(analysis_path).read_text(encoding="utf-8"))
-    L = [f"# 검토 과제 — {title}", "",
+    rules = company_guardrails()
+    crit = list(crit) + [(f"회사 규칙 {i}", g) for i, g in enumerate(rules, 1)]
+    L = [f"# 검토 과제: {title}", "",
          "당신은 이 문장을 쓰지 않은 검토자다. 쓴 쪽의 설명을 받지 않는다. 아래 사실과 해석만 보고 판정한다. 문장을 대신 고쳐 쓰지 않는다.",
          "판정: 모든 기준을 통과하면 **PASS**, 하나라도 걸리면 **REVISE** 와 걸린 기준 · 문장 · 이유를 적는다.", "",
          f"해석 파일 지문: `{sha_of(analysis_path)}`", "", "## 기준"]
-    L += [f"{i}. **{k}** — {v}" for i, (k, v) in enumerate(crit, 1)]
+    L += [f"{i}. **{k}**: {v}" for i, (k, v) in enumerate(crit, 1)]
+    if rules:
+        L += ["", f"회사 규칙 {len(rules)}개는 맥락 파일 `guardrails` 에서 왔다(규칙 지문 `{rules_sha(rules)}`). 걸리면 다른 기준과 같이 REVISE 다."]
     L += ["", "## 사실 목록"] + fact_rows(facts)
     for head, lines in sections:
         L += ["", f"## {head}"] + list(lines)
     L += ["", "## 해석(판정 대상)", "```json", json.dumps(an, ensure_ascii=False, indent=1), "```", "",
-          "## 돌려줄 형식", "```", "판정: PASS | REVISE", "걸린 것: (기준 이름) «문장» — 이유", "```"]
+          "## 돌려줄 형식", "아래 JSON 하나로 돌려준다. verdict 는 PASS 또는 REVISE 이고, PASS 면 findings 는 빈 목록이다.", "```json",
+          json.dumps({"verdict": "REVISE", "reviewer": "검토자 이름",
+                      "findings": [{"where": "messages[1].so_what", "problem": "걸린 기준 이름과 이유", "evidence": "걸린 문장 또는 사실 ID"}]},
+                     ensure_ascii=False, indent=1), "```"]
     f = pathlib.Path(out_dir) / "review_task.md"
     f.write_text("\n".join(L) + "\n", encoding="utf-8")
     return f
@@ -219,7 +261,11 @@ def record_review(out_dir, analysis_path, verdict, by, notes="", date=None):
     """판정을 review.json 에 더한다. 세 번째 REVISE 면 3 을 돌려준다(멈추고 사람에게 넘긴다)."""
     f = pathlib.Path(out_dir) / "review.json"
     log = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else []
-    log.append({"sha": sha_of(analysis_path), "verdict": verdict, "by": by, "date": date or datetime.date.today().isoformat(), "notes": notes or ""})
+    rec = {"sha": sha_of(analysis_path), "verdict": verdict, "by": by, "date": date or datetime.date.today().isoformat(), "notes": notes or ""}
+    rs = rules_sha(company_guardrails())
+    if rs:
+        rec["rules"] = rs
+    log.append(rec)
     f.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
     n = sum(1 for r in log if r["verdict"] == "REVISE")
     print(f"검토 기록 → {f} · {verdict} · 해석 지문 {log[-1]['sha']} · 지금까지 REVISE {n}번")
@@ -234,14 +280,16 @@ def review_state(out_dir, analysis_path):
     f = pathlib.Path(out_dir) / "review.json"
     if not f.is_file():
         return None
-    sha = sha_of(analysis_path)
-    recs = [r for r in json.loads(f.read_text(encoding="utf-8")) if r.get("sha") == sha]
+    sha, rs = sha_of(analysis_path), rules_sha(company_guardrails())
+    # 회사 규칙이 있으면 같은 규칙으로 받은 판정만 센다(규칙을 바꾸거나 새로 넣으면 다시 검토받는다)
+    recs = [r for r in json.loads(f.read_text(encoding="utf-8")) if r.get("sha") == sha and (not rs or r.get("rules") == rs)]
     return recs[-1] if recs else None
 
 
 def review_table(rv):
     """부록에 넣는 검토 기록 표 블록."""
     rows = ([{"k": "판정", "v": rv["verdict"]}, {"k": "검토자", "v": rv["by"]}, {"k": "판정일", "v": rv["date"]}, {"k": "해석 파일 지문", "v": rv["sha"]}]
+            + ([{"k": "회사 규칙 지문", "v": rv["rules"]}] if rv.get("rules") else [])
             + ([{"k": "메모", "v": rv["notes"]}] if rv.get("notes") else [])) if rv else [{"k": "판정", "v": "기록 없음 · 쓰지 않은 검토자의 판정 전 초안"}]
     return {"type": "table", "caption": "독립 검토 기록 · 문장을 쓰지 않은 검토자의 판정",
             "columns": [{"key": "k", "label": "항목"}, {"key": "v", "label": "내용"}], "rows": rows}

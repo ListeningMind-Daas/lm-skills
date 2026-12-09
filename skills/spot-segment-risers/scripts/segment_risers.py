@@ -144,10 +144,10 @@ def run(a):
                  else GENDER[a.gender][0] if a.gender != "all" else AGE[a.age][0] if a.age != "all" else "전체")
     notes = []
     if gl not in DEMO_GL and (a.gender != "all" or a.age != "all"):
-        notes.append(f"gl={gl} 는 demography 를 돌려주지 않는다(데이터 사양 — 공백 아님). 요청 세그먼트 «{seg_label}» 대신 "
-                     "전체 검색량 순위만 낸다 · 과대 지수 없음")
+        notes.append(f"gl={gl} 자료에는 성·연령 비율이 없습니다(데이터 사양이며 공백이 아닙니다). 요청한 고객층 «{seg_label}» 대신 "
+                     "전체 검색량 순위만 냅니다.")
     if gl in DEMO_GL and not segment_on:
-        notes.append("세그먼트가 전체(성별 all · 연령 all)라 과대 지수는 정의되지 않는다 — 급등 · 신규만 낸다")
+        notes.append("고객층을 고르지 않아(성별 · 연령 모두 전체) 비중 배수는 계산하지 않고 급등과 새로 나타난 검색어만 냅니다.")
 
     series = {d["keyword"]: mv_map(d) for d in data}
     allm = [m for s in series.values() for m in s]
@@ -257,7 +257,7 @@ def run(a):
     if segment_on and len(pool) >= a.min_pool:
         baseline = sum(r["_share"] * r["_cur"] for r in pool) / sum(r["_cur"] for r in pool)
     elif segment_on:
-        notes.append(f"세그먼트 비중이 있는 대표 검색어 {len(pool)}개 < {a.min_pool} [가정] — 과대 지수 기준이 불안정해 내지 않는다")
+        notes.append(f"고객층 비중이 있는 대표 검색어가 {len(pool)}개로 최소 {a.min_pool}개 [가정]에 못 미쳐 비중 배수를 내지 않습니다.")
 
     for r in rows:
         if r["gate_status"]:
@@ -386,14 +386,14 @@ def run(a):
     cnt = lambda p: sum(1 for r in rows if r["gate_status"].startswith(p))
     after = [r["keyword"] for r in rows if r["issue_timing"].startswith("창 이후")]
     if held_rows:
-        notes.append(f"범위 미확인 {len(held_rows)}개(trend_finder 단독 · 시드·카테고리어·연관어 토큰과 겹침 없음)는 순위 · 과대 지수 기준 풀 · "
-                     "대상 헤드라인에서 뺐다 — 표에는 남는다: "
+        notes.append(f"범위 미확인 {len(held_rows)}개(급상승 이슈에서만 왔고 분석 키워드 · 품목 낱말 · 연관 검색어와 겹침 없음)는 순위 · 평균 비중 계산 · "
+                     "한 장의 주어에서 빼고 표에만 남겼습니다: "
                      + ", ".join(r["keyword"] + (f"(기준 충족: {'·'.join(r['_would'])})" if r["_would"] else "") for r in held_rows[:10])
                      + (f" 외 {len(held_rows) - 10}개" if len(held_rows) > 10 else ""))
     if promoted:
-        notes.append(f"--include «{a.include}»로 승격한 범위 미확인 행: {', '.join(promoted)} — 순위에 들어간다(사람 판단)")
+        notes.append(f"사람이 범위 안이라고 확인해 승격한 검색어가 순위에 들어갑니다: {', '.join(promoted)}")
     if after:
-        notes.append(f"이슈 첫 인덱스가 계산 창 끝({end})보다 뒤인 후보 {len(after)}개는 이 창 증감의 원인 근거로 쓰지 않는다: "
+        notes.append(f"이슈가 계산 창 끝({end})보다 뒤에 처음 잡힌 후보 {len(after)}개는 이 창 증감의 원인 근거로 쓰지 않습니다: "
                      + ", ".join(after[:10]))
     brief = lambda r: {"keyword": r["keyword"], "entity": r["entity"], "yoy": r["yoy"], "volume_window": r["volume_window"],
                        "volume_prev_year_window": r["volume_prev_year_window"], "segment_share": r["segment_share"],

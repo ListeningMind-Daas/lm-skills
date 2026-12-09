@@ -10,6 +10,8 @@ import csv, json, os, pathlib, re, subprocess, sys, tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent
 FX = SKILL / "assets" / "fixtures"
+SYNTH_NOTE = "합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님"       # 합성 자료로 조립한 리포트(report.expected.json)에만 쓴다
+EXAMPLE_BANNED = ("합성 픽스처", "합성 자료", "초안", "used_credits", "monthly_used", "user_type", "/Users/", "99_Scratch", "운영 서버", "Bearer ", "api_key")
 FAKE_KEY = "SELFTEST-NOT-A-REAL-KEY"
 
 
@@ -226,7 +228,21 @@ def main():
         ok("캠핑 의자" in (nodes.get("캠핑의자") or {}).get("variants", "") or "캠핑 의자" in seed.get("variants", ""), "검색어 표의 묶인 표기에 검색량 응답 표기도 보인다", seed.get("variants"))
         facts = json.loads((r / "out/facts.json").read_text(encoding="utf-8")) if (r / "out/facts.json").is_file() else {}
         ok(facts.get("B1V", {}).get("value") == 12100, "facts: 갈래 검색량 사실(B1V)이 있다", facts.get("B1V"))
-        ok(facts.get("B1G", {}).get("value") == 25.0 and facts.get("B1G", {}).get("unit") == "%", "facts: 갈래 구글 비중 사실(B1G)이 있다", facts.get("B1G"))
+        ok(facts.get("B1G", {}).get("value") == "25.0%" and facts.get("B1G", {}).get("num") == 25.0 and facts.get("B1G", {}).get("unit") == "%",
+           "facts: 갈래 구글 비중 사실(B1G)이 있다 — 비율은 소수 한 자리 글자로 싣는다", facts.get("B1G"))
+        ok(all(re.fullmatch(r"[+-]?\d[\d,]*\.\d%", str(v_["value"])) for v_ in facts.values() if v_.get("unit") == "%"),
+           "facts: 비율 표기가 한 가지다(소수 한 자리 · 증감률은 부호)", {k_: v_["value"] for k_, v_ in facts.items() if v_.get("unit") == "%"})
+        ok(facts.get("B1C1N", {}).get("unit") == "개" and "B1C1S" in facts and "F19" in facts and "F20" in facts,
+           "facts: 다음 검색 바로 뒤 연결의 경로 수 · 흐름 수와 흐름이 하나인 다음 검색 수가 있다", [k_ for k_ in facts if "C" in k_[1:]][:6])
+        ok(all(f"{p_}Z" in facts and f"{p_}ZS" in facts and "→" in facts[f"{p_}Z"]["calc"] for p_ in ("P1",)),
+           "facts: 대표 경로의 가장 약한 연결(경로 수 · 흐름 수)이 있다", facts.get("P1Z"))
+        ok(any(re.fullmatch(r"T\d+Y", k_) for k_ in facts), "facts: 열두 달 전년비(T…Y)가 있다")
+        ok(facts.get("A1E", {}).get("unit") == "개" and 1 <= facts["A1E"]["value"] <= facts["A1N"]["value"] and facts.get("A1EN", {}).get("value", 0) <= facts["A1N"]["value"]
+           and "진입 줄" in facts["A1S"]["calc"], "facts: 앞 검색의 진입 줄 수 · 가장 큰 줄의 경로 수가 있고 흐름 수 뜻에 차이를 적는다", facts.get("A1E"))
+        pc = json.loads(json.dumps(an)); pc["summary"]["findings"][0] += " 구글 비중은 {{B1G}}%입니다."
+        (ws / "pct.json").write_text(json.dumps(pc, ensure_ascii=False), encoding="utf-8")
+        rc, out = run("build_report.py", "assemble", "--run", str(r), "--analysis", str(ws / "pct.json"), "-o", str(r / "pct_report.json"))
+        ok(rc == 1 and "단위" in out, "assemble: 비율 사실 뒤에 %를 또 쓰면 멈춘다", out)
         brief = (r / "out/brief.md").read_text(encoding="utf-8") if (r / "out/brief.md").is_file() else ""
         ok("더 앞:" in brief and "단위까지" in brief, "brief: 시드 앞 갈래 하위는 «더 앞:» · 단위 안내가 있다")
         rc, out = run("build_report.py", "assemble", "--run", str(r), "--analysis", str(FX / "analysis.json"), "-o", str(r / "report.json"))
@@ -237,13 +253,32 @@ def main():
            "render: 조립한 리포트가 렌더링 계약을 통과하고 호출 로그 · 비용 보고서가 나온다", out)
         ok("경고" not in out.splitlines()[-1] if out.strip() else False, "render: 렌더러 경고가 없다", out)
         rep_j = json.loads((r / "report.json").read_text(encoding="utf-8")) if (r / "report.json").is_file() else {}
+        rc, out = run("build_report.py", "assemble", "--run", str(r), "--analysis", str(FX / "analysis.json"), "-o", str(r / "expected.json"), "--subtitle-note", SYNTH_NOTE)
+        new_j = json.loads((r / "expected.json").read_text(encoding="utf-8")) if (r / "expected.json").is_file() else {}
+        exp_f = json.loads((FX / "report.expected.json").read_text(encoding="utf-8")) if (FX / "report.expected.json").is_file() else {}
+        day = lambda j: re.sub(r"\d{4}-\d{2}-\d{2}", "DAY", json.dumps([j.get("facts"), j.get("sections")], ensure_ascii=False, sort_keys=True))
+        ok(rc == 0 and SYNTH_NOTE in new_j.get("meta", {}).get("subtitle", "") and day(new_j) == day(exp_f),
+           "assemble: 합성 자료로 조립한 사실 · 본문이 assets/fixtures/report.expected.json 과 같다(--subtitle-note 로 합성 표시)", out)
+        rep_txt = json.dumps(rep_j, ensure_ascii=False)
+        ok(all(k_ in rep_j.get("facts", {}) for k_ in ("D1N", "D1V")) and "다음 검색 경로" in str(rep_j["facts"]["D1N"]["value"]),
+           "assemble: 대표 경로 카드의 근거 칩은 이름이 붙은 숫자다", rep_j.get("facts", {}).get("D1N"))
+        ok("· 수정: " in rep_txt and "화면 저장일" in rep_txt and "(조회한 날" in str(rep_j.get("scope", {}).get("collected_at")),
+           "assemble: 판단 기준에 수정 조건이 있고 조회한 날과 화면 저장일을 다른 말로 적는다")
         kinds = [s_["kind"] for s_ in rep_j.get("sections", [])]
         trend_txt = json.dumps([s_ for s_ in rep_j.get("sections", []) if s_["kind"] == "trend"], ensure_ascii=False)
         ok(kinds[:2] == ["summary", "trend"] and rep_j.get("scope", {}).get("latest_month") == "2026-10" and "2026-10" in rep_j.get("boundary", ""),
            "report: 요약 다음에 추이 섹션 · 데이터 범위와 경계 문장에 기준월", kinds)
-        ok('"role": "pct_change"' in trend_txt and '"role": "abs_change"' in trend_txt and "계산 불가" in trend_txt and "게이트 미만" in trend_txt
-           and "미완결" in trend_txt, "report: 전년비 표에 절대 증감 · 계산 불가 · 게이트 미만 · 미완결 표시가 있다", trend_txt[:200])
+        ok('"role": "pct_change"' in trend_txt and '"role": "abs_change"' in trend_txt and "계산 불가" in trend_txt and "순위 기준 미만" in trend_txt
+           and "미완결" in trend_txt and "게이트" not in trend_txt, "report: 전년비 표에 절대 증감 · 계산 불가 · 순위 기준 미만 · 미완결 표시가 있다", trend_txt[:200])
         ok("volume_trend" not in json.dumps(rep_j.get("facts"), ensure_ascii=False), "report: volume_trend 를 사실로 쓰지 않는다(T3)")
+        scr = json.dumps(rep_j, ensure_ascii=False)
+        ok(not [w_ for w_ in ("시드", "게이트", "이음", "세션 인접", "부모당") if w_ in scr], "report: 화면에 작업 말(시드 · 게이트 · 이음 · 세션 인접)이 없다",
+           [w_ for w_ in ("시드", "게이트", "이음", "세션 인접", "부모당") if w_ in scr])
+        rk = json.dumps([b_ for b_ in rep_j.get("sections", [{}])[0].get("blocks", []) if b_.get("type") in ("risks", "next")], ensure_ascii=False)
+        ok("한 달 앞당기면 바뀝니다" in rk and "최신 달 값이 찬 뒤" not in rk and "두 비교에서 모두 줄었으면" in rk,
+           "report: 작년 대비 방향 보류는 사유에 맞춰 쓰고(방향이 바뀜 · 최신 달 미완결) 다음 질문에 실행 시기를 쓰지 않는다", rk[:300])
+        ok(rep_j.get("scope", {}).get("windows", {}).get("전년 같은 석 달") and "base" not in rep_j.get("scope", {}).get("windows", {}),
+           "report: 비교 기간 이름이 화면 말이다", rep_j.get("scope", {}).get("windows"))
         rc, out = run("build_map.py", "--run", str(r), "-o", str(r / "context_map.html"))
         mp = (r / "context_map.html").read_text(encoding="utf-8") if (r / "context_map.html").is_file() else ""
         ok(rc == 0 and 'id="d"' in mp and "캠핑의자" in mp and "http" not in mp.split("<script>")[-1], "build_map: 외부 자원 없는 단독 HTML 을 낸다", out)
@@ -260,7 +295,7 @@ def main():
            and 'class="chart flow"' in page and 'data-kw="헬리녹스 체어원"' in page,
            "report: 컨설팅 한 장 — 답 · 받치는 사실 → 검색 순서 맵 → 메시지 셋 → 의미 → 권고 표 → 위험 · 다음 질문", types)
         order = [page.find(x) for x in ('class="box ans"', 'class="chart flow"', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'class="bk"')]
-        ok(-1 not in order and order == sorted(order) and "사내 지표 입력" in page and "비용 미검토" in page and "(가설)" in page
+        ok(-1 not in order and order == sorted(order) and "사내 지표 입력" in page and "미검토: 비용" in page and "(가설)" in page
            and "다음 질문" in page and "줄었으면" in page,
            "render: 한 장의 순서 · 기준값 자리(사내 지표 입력) · 미검토 표시 · so-what 라벨 · 결과별 다음 질문", order)
         ok(fd.get("stages", [None])[0] == "더 앞" and "제품 · 매장 이름" in fd.get("stages", []) and nl.get("캠핑의자 추천", {}).get("tag") == {"pct": 15.0, "abs": 8580}
@@ -274,7 +309,7 @@ def main():
            and all(ln_.get("more") for b_ in sec[0]["blocks"] if b_.get("type") == "tasks" for it_ in b_["items"] for ln_ in it_["lines"]),
            "report: 할 일 카드의 수요 · 순서 이유 · 판단 기준은 «자세히» 안, 맨 위에 먼저 할 일", rep_j.get("lede_html"))
         ok(all(s_.get("fold") for s_ in sec[1:] if s_["kind"] != "appendix") and any("경로 맵" in s_["title"] for s_ in sec)
-           and "B1" in json.dumps([s_ for s_ in sec if s_.get("title") == "다음 검색은 추천 · 종류 · 저가 대안으로 나뉜다"], ensure_ascii=False),
+           and "B1" in json.dumps([s_ for s_ in sec if s_.get("title") == "다음 검색은 추천 · 종류 · 저가 대안으로 나뉩니다"], ensure_ascii=False),
            "report: 요약(순서 맵) 밖은 모두 접힌다 — 다음 검색 유형별 요약 · 경로 맵 · 작년 비교 · Q1~Q4")
         import html as _h
         vis = _h.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>|<style.*?</style>", "", page, flags=re.S)))
@@ -301,8 +336,20 @@ def main():
         if f.is_file() and sub and script in ("collect.py", "build_report.py"):
             ok(f'"{sub}"' in f.read_text(encoding="utf-8"), f"scripts/{script} 에 하위 명령 {sub} 가 있다")
     ex = SKILL / "assets" / "report.example.json"
-    ok(ex.is_file() and json.loads(ex.read_text(encoding="utf-8")).get("meta", {}).get("skill") == "read-search-context",
-       "assets/report.example.json 이 이 스킬의 견본이다")
+    ex_txt = ex.read_text(encoding="utf-8") if ex.is_file() else "{}"
+    ex_j = json.loads(ex_txt)
+    ok(ex.is_file() and ex_j.get("meta", {}).get("skill") == "read-search-context", "assets/report.example.json 이 이 스킬의 견본이다")
+    ok("실측 예시" in ex_j.get("meta", {}).get("subtitle", ""), "견본(report.example.json)의 부제에 «실측 예시» 표시가 있다", ex_j.get("meta", {}).get("subtitle", ""))
+    banned = [w for w in EXAMPLE_BANNED if w in ex_txt] + (["dev"] if re.search(r"(?<![A-Za-z])dev(?![A-Za-z])", ex_txt) else [])
+    ok(not banned, "견본(report.example.json)에 합성 표시 · 초안 표시 · 계정 값 · 내부 경로가 없다", ", ".join(banned))
+    with tempfile.TemporaryDirectory() as td2:
+        p_ = subprocess.run([sys.executable, str(HERE / "render_report.py"), str(ex), "-o", str(pathlib.Path(td2) / "example.html")], capture_output=True, text=True)
+        page2 = (pathlib.Path(td2) / "example.html").read_text(encoding="utf-8") if (pathlib.Path(td2) / "example.html").is_file() else "{{"
+        ok(p_.returncode == 0 and "{{" not in page2, "견본(report.example.json)이 렌더된다", (p_.stdout + p_.stderr)[-300:])
+    exp = FX / "report.expected.json"
+    exp_j = json.loads(exp.read_text(encoding="utf-8")) if exp.is_file() else {}
+    ok(SYNTH_NOTE in exp_j.get("meta", {}).get("subtitle", "") and exp_j.get("meta", {}).get("skill") == "read-search-context",
+       "assets/fixtures/report.expected.json 은 합성 자료로 조립한 리포트이고 부제에 합성 표시가 있다", exp_j.get("meta", {}).get("subtitle", ""))
 
     if fails:
         print(f"실패 {len(fails)}건\n")

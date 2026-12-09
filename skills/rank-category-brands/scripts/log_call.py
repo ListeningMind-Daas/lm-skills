@@ -2,7 +2,7 @@
 """호출 원장 — 원본 응답을 저장할 때마다 한 줄씩 남긴다 (rank-category-brands STEP 2 · 3, 이 스킬 고유).
 
   python3 scripts/log_call.py --ledger ledger.jsonl --step "1차 선별" --raw stage1_ads_metrics.json \
-      --purpose "브랜드×분야어 · 논브랜드 12개월 볼륨"
+      --purpose "브랜드 이름에 품목 이름을 붙인 검색과 브랜드 없는 검색의 12개월 검색량"
 
 비용은 응답의 `cost_detail.total_cost`(나눠 받아 합친 응답이면 parts 합)에서 읽는다 — 손으로 적지 않는다.
 계정 누적 사용량(`used_credits`)은 이번 분석 소진이 아니다(계약 §1). 반환 수 · 데이터 마지막 달 · 호출 조건도

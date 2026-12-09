@@ -213,7 +213,7 @@ def main():
         except (AttributeError, ValueError):
             pass
     if not RENDER.is_file() or not EXAMPLE.is_file():
-        print("건너뜀 — render_report.py 또는 assets/report.example.json 이 없다")
+        print("건너뜀 — render_report.py 또는 assets/report.sample.json 이 없다")
         return 0
     base = json.loads(EXAMPLE.read_text(encoding="utf-8"))
     fails = []
@@ -289,12 +289,12 @@ def main():
                 if name == "컨설팅 한 장":
                     order = [page.find(x) for x in ('class="box ans"', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'class="bk"')]
                     if -1 in order or order != sorted(order):
-                        fails.append(f"{name}: 답 → 메시지 → 의미 → 권고 → 위험 · 다음 → 받침 자료 순서가 아니다 {order}")
-                    for frag in ("사내 지표 입력", "비용 미검토", "앞당겨지면", "(해석)", "근거 강도"):
+                        fails.append(f"{name}: 답 → 메시지 → 의미 → 권고 → 위험 · 다음 → 근거 자료 순서가 아니다 {order}")
+                    for frag in ("사내 지표 입력", "미검토: 비용", "앞당겨지면", "(해석)", "근거 강도"):
                         if frag not in page:
                             fails.append(f"{name}: «{frag}» 없음")
                 if name == "검색 순서 맵":
-                    for frag in ('class="chart flow"', 'class="fn root"', 'class="fl on s0"', 'class="mk s0"', '+15.0%', '절대 증감 +310건', "아주 긴 이름의 보…", "검색량 없음"):
+                    for frag in ('class="chart flow"', 'class="fn root"', 'class="fl on s0"', 'class="mk s0"', '+15.0%', '절대 증감 +310건', 'class="nl two">아주 긴 이름의 보습크림<', 'class="nl two">성분 비교<', "검색량 없음"):
                         if frag not in page:
                             fails.append(f"{name}: «{frag}» 없음")
                 if name == "할 일 목록(문서형)" and ('id="task-A1"' not in page or 'nav class="toc"' not in page):
@@ -316,6 +316,26 @@ def main():
                     for what, css in LAYOUT:
                         if css not in page:
                             fails.append(f"레이아웃 회귀 — {what}: «{css}» 없음")
+    # 회사 양식 자리 — 덧붙인 CSS 가 실리고, 바깥 주소 · 태그가 든 CSS 는 거부한다
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        src = tmp / "s.json"
+        src.write_text(json.dumps(base, ensure_ascii=False), encoding="utf-8")
+        for name, css, want, must in [("회사 양식 덧붙임", "h1{letter-spacing:.01em}", 0, '<style id="company-style">h1{letter-spacing:.01em}'),
+                                      ("회사 양식 바깥 주소 거부", "@font-face{src:url(https://example.com/f.woff)}", 2, None),
+                                      ("회사 양식 태그 거부", "h1{}</style><script>x()</script>", 2, None)]:
+            sf, out = tmp / "s.css", tmp / "s.html"
+            sf.write_text(css, encoding="utf-8")
+            p = subprocess.run([sys.executable, str(RENDER), str(src), "-o", str(out), "--style", str(sf)],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if p.returncode != want:
+                fails.append(f"{name}: exit {p.returncode} (기대 {want})")
+            elif must and must not in out.read_text(encoding="utf-8"):
+                fails.append(f"{name}: 덧붙인 스타일이 HTML 에 없다")
+        p = subprocess.run([sys.executable, str(RENDER), str(src), "-o", str(tmp / "n.html"), "--style", str(tmp / "s.css"), "--no-style"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if p.returncode != 0 or "company-style" in (tmp / "n.html").read_text(encoding="utf-8"):
+            fails.append("--no-style 가 회사 양식을 끄지 않았다")
     if fails:
         print(f"렌더러 회귀 실패 {len(fails)}건")
         for f in fails:

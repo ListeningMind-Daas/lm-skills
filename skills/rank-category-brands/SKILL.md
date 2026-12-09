@@ -22,7 +22,7 @@ description: |
   "시장 점유율"을 요청받아도 검색량 기준 근사로 고쳐 말하고 진행한다.
 license: MIT
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly,share,report; traps=T1,T2,T3,T4,T5,T6,T8 -->
@@ -99,8 +99,8 @@ metadata:
 | `scripts/selftest_rank.py` | 이 문서의 예시 명령 · 컬럼 목록 · 함정 처리 검증 (합성 픽스처) | 스킬 수정 후 |
 | `assets/brands.running-shoes-kr.example.json` | 브랜드 사전 예시 (러닝화 KR · 공개 브랜드 · 순위를 뜻하지 않음) | STEP 1 |
 | `assets/themes.template.json` | 공유 분류 사전 템플릿 — 브랜드 사전은 이 스키마에 스킬 키를 더한 것 | STEP 1 참고 |
-| `assets/fixtures/` | 합성 1단 · 2단 응답 (실측 아님) · 견본 해석 `analysis.json` · 그 검토 기록 `review.json` — selftest 전용 | — |
-| `assets/report.example.json` | 이 스킬의 리포트 견본 (합성 픽스처 + 견본 해석으로 `build_report.py assemble`이 만든 것) | STEP 7 참고 |
+| `assets/fixtures/` | 자가검증용 합성 자료 · 합성 1단 · 2단 응답 (실측 아님) · 그 해석 `analysis.json` · 검토 기록 `review.json` · 조립 기대 파일 `report.expected.json` | — |
+| `assets/report.example.json` | 이 스킬의 리포트 견본 · 실측 예시(조회일 2026-12-08 · 러닝화 · kr · 자사 설정은 예시) | STEP 7 참고 |
 
 ## 사전 확인
 
@@ -177,7 +177,7 @@ keyword_info(keywords=stage1_keywords, gl="kr", data_type="ads_metrics")   # 1 �
 이 원장(`ledger.jsonl`)이 리포트의 호출 순서 · 호출 로그 · 비용 보고서(`provenance.calls`)가 된다.
 
 ```bash
-python3 scripts/log_call.py --ledger ledger.jsonl --step "1차 선별" --raw stage1_ads_metrics.json --purpose "브랜드×분야어 · 논브랜드 12개월 볼륨"
+python3 scripts/log_call.py --ledger ledger.jsonl --step "1차 선별" --raw stage1_ads_metrics.json --purpose "브랜드 이름에 품목 이름을 붙인 검색과 브랜드 없는 검색의 12개월 검색량"
 ```
 
 ### STEP 3 · 2단 대상 선별 (같은 검색의 중복 · 볼륨 게이트)
@@ -205,7 +205,7 @@ keyword_info(keywords=stage2_keywords, gl="kr", data_type="all")   # 10 × K2 �
 ```
 
 ```bash
-python3 scripts/log_call.py --ledger ledger.jsonl --step "월별 · 성연령 조회" --raw stage2_all.json --purpose "게이트 통과분 48개월 시계열 · 성·연령"
+python3 scripts/log_call.py --ledger ledger.jsonl --step "월별 · 성연령 조회" --raw stage2_all.json --purpose "1차 선별을 통과한 검색어의 48개월 월별 검색량 · 성 · 연령"
 ```
 
 ### STEP 4.5 · 데이터 기준월 확인 ⚠️ 생략 금지
@@ -299,6 +299,7 @@ python3 scripts/build_report.py brief out/rank_summary_running-shoes-kr.json --l
 
 **해석** — `brief.md`만 근거로 `analysis.json`을 쓴다(모양은 `analysis.template.json`). 품목을 물었으니 **주인공은 브랜드**다:
 메시지는 «품목과 다르게 움직이는 브랜드» 후보(K 번호)에서 고르고, 숫자는 `{{사실 ID}}`로만 쓴다. 본문 문장은 합쇼체, 할 일 칸은 명사형이다.
+할 일의 `baseline`(선택)은 잴 지표의 지금 값이다 · 비우면 권고 표의 기준값 칸에 «사내 지표 입력»이 찍힌다(검색량은 잴 지표의 기준값이 아니므로 스크립트가 채우지 않는다).
 
 ```bash
 python3 scripts/build_report.py review-task out/rank_summary_running-shoes-kr.json --ledger ledger.jsonl --own 아식스 --analysis analysis.json
@@ -356,7 +357,7 @@ keyword_map_{category}.csv — 2단 응답 행 + 1단에만 있는 행 (귀속 �
   excluded_reason, alias_suspect_brand, api_volume_trend_do_not_use
 ```
 
-- `rank_summary_{category}.json` — 헤더(`data_ref_month` · `queried_at` · `lag_months` · `analysis_end_month` · `last_month_included` ·
+- `rank_summary_{category}.json` — 사전의 세는 범위(`dictionary` · 브랜드 수 · 브랜드 하나에 넣은 모델 이름 수) · 품목 전체의 최근 3개월 전년비(`genre_3m` · 두 기간 모두 값이 있는 묶음끼리) · 헤더(`data_ref_month` · `queried_at` · `lag_months` · `analysis_end_month` · `last_month_included` ·
   `last_month_suspect`) · 창 · 게이트 · 분모 합계 · 순위 뒤집힘 · 게이트 미만 · 3년 계산 불가 · 별칭 누락 의심
   (`alias_suspect` 묶음 버킷 불일치 · `alias_suspect_nonbrand` 사전 브랜드와 닮은 논브랜드 행 · `alias_suspect_n` 합) · 미반환 · 세그먼트 상태.
   `build_report.py`가 읽는다.
@@ -395,13 +396,14 @@ keyword_map_{category}.csv — 2단 응답 행 + 1단에만 있는 행 (귀속 �
 이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고,
 `scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 호출 기록은 렌더러가 검사한다.
-`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처를 STEP 2~7대로 돌리고 견본 해석(`assets/fixtures/analysis.json`)과 그 검토 기록(`review.json`)으로 `build_report.py assemble`이 만든 것이다.
-견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
-견본 해석은 독립 검토에서 세 번 고쳐 쓰기 판정을 받아 멈췄다가, 사람의 승인 뒤 고쳐 다시 검토받아 통과했다(고쳐 쓰기 네 번 뒤 PASS · 기록은 `review.json` · 스스로 PASS를 적지 않는다).
+`assets/report.example.json`은 실측 예시(조회일 2026-12-08)이고, `assets/fixtures/`는 자가검증용 합성 자료다.
+실측 예시는 러닝화 · kr 을 STEP 2~7대로 돌려 독립 검토를 통과한 해석으로 `build_report.py assemble --require-review`가 만든 것이며, 자사(아식스)는 예시로 둔 설정이다.
+실측 예시에 쓴 브랜드 사전은 `assets/brands.running-shoes-kr.example.json`의 브랜드 9개에 모델 이름을 브랜드마다 2개씩 넣은 것이다(키트 예시 사전은 세 브랜드에 1개씩 · 쓴 범위는 견본의 답 문장 · 위험 줄 · 데이터 범위에 적혀 있다).
+`assets/fixtures/report.expected.json`은 합성 픽스처와 그 해석 · 검토 기록으로 조립한 기대 파일이고, 부제 앞의 «합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님»은 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
 렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
 첫 화면 경계 문장(`boundary`): «{분석 월}까지의 {품목} 품목 브랜드 검색 관심 순위입니다. 판매 · 원인 · 기준월 이후 변화는 관측하지 않았습니다.»
-(+ 자사 브랜드가 없으면 «자사 관점은 생략했습니다» · 별칭 누락 의심이 있으면 «브랜드 없는 검색의 비중은 판정을 보류했습니다» · 검토 PASS 전이면 초안 표시)
+(+ 자사가 예시 설정이면 `assemble --own-example`로 «자사 ○○는 예시로 둔 설정입니다» · 자사 브랜드가 없으면 «자사 관점은 생략했습니다» · 별칭 누락 의심이 있으면 «브랜드 없는 검색의 비중은 판정을 보류했습니다» · 검토 PASS 전이면 초안 표시)
 
 레이아웃은 **컨설팅 한 장**(`meta.layout: "consulting"` · 계약 §8-1)이다. 입력 층은 **품목**(`meta.unit`), 한 장의 주인공은 그 한 단계 아래인 **브랜드**(`meta.exhibit_level`)다.
 품목 합계는 숫자 칩(맥락)으로만 두고, 메시지는 품목과 다르게 움직이는 브랜드에서 고른다. 결정 질문은 «이 품목에서 어느 브랜드가 품목과 다르게 움직이고, 자사는 무엇부터 바꿔야 하나»다.
@@ -410,11 +412,11 @@ keyword_map_{category}.csv — 2단 응답 행 + 1단에만 있는 행 (귀속 �
 
 | 칸 | 누가 | 내용 |
 |---|---|---|
-| 사실 목록 `facts` | 스크립트 | 품목 `C_…` · 브랜드 없는 검색 `NB_…` · 브랜드 `B{순위}_…`(검색량 · 순위 · 검색량 기준 비중 · 전년 → 최근 · 증감 · 증감률 · 품목과의 차이 · 비중 변화 · 순위 변화 · 세 해 변화) · 자사 `OWN_…`(순위 · 가장 가까운 경쟁 브랜드와의 차이 · 표기 합산 기준 차이) · 브랜드 수 `N_…` · 후보 기준 `TH_…` |
+| 사실 목록 `facts` | 스크립트 | 품목 `C_…`(최근 석 달 전년비 `C_3M` 포함) · 브랜드 없는 검색 `NB_…` · 브랜드 `B{순위}_…`(검색량 · 순위 · 검색량 기준 비중 · 전년 → 최근 · 증감 · 증감률 · 품목과의 차이 · 최근 석 달 전년비와 품목 석 달 값과의 차이 `_3M` · `_GAP3` · 비중 변화 · 순위 변화 · 세 해 변화) · 자사 `OWN_…`(순위 · 가장 가까운 경쟁 브랜드와의 차이 · 표기 합산 기준 차이) · 브랜드 수 `N_…`(사전의 세는 범위 `N_DICT_BR` · `N_MODEL_MIN` · `N_MODEL_MAX` 포함) · 후보 기준 `TH_…` |
 | 후보 `candidates` | 스크립트 | 아래 여섯 종류 · `id(K…)` · `kind` · `brand` · 근거 사실 · 근거 강도(중간/낮음) · 약한 이유 |
 | 숫자 칩 · 핵심 그림 · 받침 표 | 스크립트 | 칩 = 품목 검색량 · 품목 증감 · 품목 증감률 · 브랜드 없는 검색의 비중. 그림 ① 브랜드별 12개월 검색량(브랜드 없는 검색 함께 · 옆에 절대 증감 · «1위» · «자사» 표시) ② 브랜드별 전년 대비 증감률과 «품목 전체» 막대(같은 축) |
 | 답 · 제목 · support · 메시지 · 의미 · 할 일 | 해석 단계 | `analysis.json` — 숫자는 `{{사실 ID}}`로만. 선택으로 `risks` · `next_questions` |
-| 위험 · 다음 질문 · 부록 | 스크립트(+ 해석이 더한 것) | 검색 ≠ 판매 · 사전 밖 브랜드 · 브랜드명 단독 제외 · 마지막 달 · 원인 미판정 · 표기 합산 순위 · 증감률 없는 브랜드 · 자사 생략 / 판매 방향 대조 · 표기 합산 검색어 대조(결과별 행동) / 집계 규칙 · 후보 기준 · 검토 기록 |
+| 위험 · 다음 질문 · 부록 | 스크립트(+ 해석이 더한 것) | 검색 ≠ 판매 · 사전 밖 브랜드 · 브랜드명 단독 제외 · 마지막 달(이상 의심 검색어 수 포함) · 원인 미판정 · 품목의 최근 석 달 증감률이 열두 달 증감률과 10%p 이상 다름 `[가정]` · 표기 합산 순위 · 증감률 없는 브랜드 · 자사 생략 / 판매 방향 대조 · 표기 합산 검색어 대조(결과별 행동) / 집계 규칙 · 후보 기준 · 검토 기록 |
 
 **후보 — 품목과 다르게 움직이는 브랜드** (기준은 `build_report.py`의 상수 · 모두 `[가정]` · 부록에 적힌다)
 
@@ -428,7 +430,7 @@ keyword_map_{category}.csv — 2단 응답 행 + 1단에만 있는 행 (귀속 �
 | `own_gap` | 자사와 가장 가까운 경쟁 브랜드의 차이가 달라진다(자사를 줬을 때만) | 차이 변화 ≥ 전년 차이의 10% |
 
 전년 검색량이 작아 증감률을 내지 않은 브랜드(T4)는 후보가 되지 않는다. 근거 강도는 다음일 때 «낮음»이다: 세 해 흐름을 계산하지 못했다 ·
-최근 석 달 방향이 열두 달 방향과 다르다 · 별칭 누락 의심이 있다 · (순위 후보) 표기를 모두 더해 세면 순위가 다르다 · (자사 차이 후보) 표기를 모두 더해 세면 가장 가까운 브랜드가 달라진다.
+최근 석 달 방향이 열두 달 방향과 다르다 · 최근 석 달의 품목과의 차이 방향(`_GAP3`)이 열두 달(`_GAP`)과 다르다 · 별칭 누락 의심이 있다 · (순위 후보) 표기를 모두 더해 세면 순위가 다르다 · (자사 차이 후보) 표기를 모두 더해 세면 가장 가까운 브랜드가 달라진다.
 낮은 후보에만 기댄 메시지는 `so_what`을 (가설)로 써야 한다.
 
 **이 스킬 고유 검사** (공통 검사 뒤에 건다 · 어긋나면 조립하지 않는다)
@@ -470,6 +472,6 @@ python3 scripts/selftest.py              # 공유 스크립트 계약 + selftest
 python3 scripts/selftest_rank.py         # 이 문서의 예시 명령 · 컬럼 · 함정 처리
 ```
 
-`selftest_rank.py`는 이 문서의 `python3 scripts/…` 명령을 **적힌 그대로** 합성 픽스처(`assets/fixtures/` · 해석은 견본 `analysis.json`)에서
-실행하고, 리포트 네 단계(brief 산출 · 작성 틀 조립 거부 · 글 규칙과 고유 검사 · 검토 지문 · 견본 = 빌더 출력)를 검증한다. 명령을 고치면 파일명(`brands.json` · `stage1_ads_metrics.json` · `stage2_all.json` · `ledger.jsonl`)을 유지하거나
+`selftest_rank.py`는 이 문서의 `python3 scripts/…` 명령을 **적힌 그대로** 합성 픽스처(`assets/fixtures/` · 해석은 그 폴더의 `analysis.json`)에서
+실행하고, 리포트 네 단계(brief 산출 · 작성 틀 조립 거부 · 글 규칙과 고유 검사 · 검토 지문 · 합성 기대 파일 = 빌더 출력)와 실측 견본(렌더 · 실측 표시 · 실어서는 안 되는 문자열)을 검증한다. 명령을 고치면 파일명(`brands.json` · `stage1_ads_metrics.json` · `stage2_all.json` · `ledger.jsonl`)을 유지하거나
 selftest를 함께 고친다.

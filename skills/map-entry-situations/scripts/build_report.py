@@ -33,8 +33,16 @@ PARTIAL_MAX = 0.3     # 사전 낱말이 더 긴 낱말의 앞부분에 걸린 �
 AXIS = {"계기": "계기", "시점": "때", "장소": "장소", "사람": "대상", "문제": "고민", "목표": "목표"}
 OWNER = "브랜드 · 콘텐츠 · 검색 광고 담당"
 UPPER, LOWER = "품목", "구매 상황"
-KIND_LABEL = {"faster": "품목보다 빠르게 는다", "slower": "품목과 달리 준다", "peak": "검색이 많은 달이 품목과 다르다",
-              "share": "상황 안 비중이 달라진다", "brand": "브랜드로 이어지는 몫이 다르다"}
+KIND_LABEL = {"faster": "품목보다 빠른 증가", "slower": "품목과 다른 감소", "peak": "검색이 많은 달이 품목과 다름",
+              "share": "상황 안 비중 변화", "brand": "브랜드로 이어지는 몫이 다름"}
+# 호출 기록을 화면에 보일 때 쓰는 말 — 원장 파일의 원문은 그대로 둔다
+PARAM_WORDS = {"gl": "국가", "volume_threshold": "검색량 하한", "limit": "받는 수", "keyword": "검색어", "keywords": "검색어"}
+PARAM_VALUES = {("time_point", "curr"): "최근 시점", ("data_type", "ads_metrics"): "검색량 요약", ("data_type", "all"): "검색량 요약과 월별 검색량",
+                ("sort", "volume_total"): "12개월 검색량 순", ("order", "desc"): "많은 것부터", ("order", "asc"): "적은 것부터"}
+PARAM_DROP = {"is_skills", "response_format"}
+PURPOSE_WORDS = [(" — ", " · "), ("—", "·"), ("상황 탐침어", "상황 검색어"), ("탐침어", "상황 검색어"), ("파일럿", "작은 시험 조회"), ("r 실측", "경로마다 검색어 수 확인"),
+                 ("시드", "분석 키워드"), ("후보 풀", "후보 검색어"), ("본 호출", "본 조회"), ("절단", "끊김"), ("게이트", "기준")]
+STEP_WORDS = {"볼륨": "검색량", "시계열": "월별 검색량"}
 JARGON = ("CEP", "논브랜드", "결속", "multi_cep", "미점유", "어절", "순위 창", "앵커", "canonical")
 # 검색 행동을 판매 · 점유 · 인식으로 쓰는 말 — 본문 문장에서 막는다
 NOT_SEARCH = re.compile(r"점유|인지도|연상|선호|고객\s*수|구매자|\}\}\s*명|\d\s*명(?![가-힣])")
@@ -65,6 +73,38 @@ def j(word, pair):
     """조사 — 앞말의 받침으로 고른다. j("«여름»", "이가") → «여름»이 · 쌍: 이가 · 은는 · 을를 · 과와."""
     b = _batchim(word)
     return word + (pair[0] if b else pair[1])
+
+
+def link_label(call):
+    """cep_map 의 브랜드 연결 판정을 화면 말로 바꾼다."""
+    call = str(call or "")
+    if call.startswith("미점유"):
+        return "브랜드 검색 거의 없음"
+    if call.startswith("판정 보류"):
+        return "순위 기준 미만"
+    if call.startswith("경쟁 구도만"):
+        return "경쟁 브랜드만 함께 검색"
+    return {"기준 브랜드 우위": "자사 브랜드가 더 많이 함께 검색", "경쟁 브랜드 우위": "경쟁 브랜드가 더 많이 함께 검색",
+            "기타 브랜드 연결": "다른 브랜드가 함께 검색", "브랜드 지정 없음": "자사 · 경쟁 브랜드 지정 없음"}.get(call, "판정 없음")
+
+
+def screen_call(c):
+    """원장 한 줄을 화면용으로 — 파라미터 원문과 작업 말을 업무 말로 바꾼다(비용 · 반환 수 · 원본 파일은 그대로)."""
+    parts = []
+    for kv in str(c.get("params") or "").split(" · "):
+        k, sep, v = kv.partition("=")
+        if not sep:
+            parts.append(kv)
+        elif k in PARAM_DROP:
+            continue
+        elif (k, v) in PARAM_VALUES:
+            parts.append(PARAM_VALUES[(k, v)])
+        else:
+            parts.append(f"{PARAM_WORDS.get(k, k)} {v}")
+    purpose = str(c.get("purpose") or "")
+    for a, b in PURPOSE_WORDS:
+        purpose = purpose.replace(a, b)
+    return {**c, "params": " · ".join(x for x in parts if x), "purpose": purpose, "step": STEP_WORDS.get(c.get("step"), c.get("step"))}
 
 
 def ref_(fid):
@@ -117,6 +157,20 @@ def prepare(doc, calls):
             return None, None
         return sum(s[x] for x in prev), sum(s[x] for x in cur)
 
+    def sums_nb(c):
+        """브랜드명이 없는 대표 검색어만의 월 합 — (전년 같은 12개월, 최근 12개월). 없거나 빈 달이 있으면 (None, None)."""
+        if not W.get("cur12") or not c.get("series_nonbrand_groups"):
+            return None, None
+        s = {r["month"]: r["v"] for r in c.get("series_nonbrand") or []}
+        cur, prev = window(W["cur12"].split("~")[1], 12), window(W["prev12"].split("~")[1], 12)
+        if any(s.get(x) is None for x in cur + prev):
+            return None, None
+        return sum(s[x] for x in prev), sum(s[x] for x in cur)
+
+    def call_of(y):
+        tp = pct(m["gates"]["trend_pct"])
+        return "상승" if y >= tp else ("하락" if y <= -tp else "보합")
+
     def peak_of(c):
         si = c.get("season_index") or {}
         vals = {k: si.get(str(k), si.get(k)) for k in range(1, 13)}
@@ -143,22 +197,27 @@ def prepare(doc, calls):
     F("T_NB", m["situation_nonbrand_lo"], "건", LBL_EST, "그중 브랜드명이 없는 검색어(하한)", src_vol)
     t_bshare = pct(1 - float(m["situation_nonbrand_share_lo"])) if m.get("situation_nonbrand_share_lo") not in ("", None) else None
     F("T_BSHARE", t_bshare, "%", LBL_EST, "구매 상황 검색량 하한 중 브랜드명이 든 검색어의 몫", src_vol)
-    F("N_RANKED", len(ranked), "개", LBL_EST, "순위 기준을 넘은 구매 상황 수", "cep_map.json")
-    F("N_GATED", len(gated), "개", LBL_EST, "순위 기준에 못 미쳐 표에만 둔 구매 상황 수", "cep_map.json")
+    if focal and m.get("focal_share_lo") is not None:
+        lines = [n for n in (m.get("brand_lines") or {}).get(focal, []) if n]
+        how = f"«{focal}»" + (f" 또는 제품 라인 이름({' · '.join(lines)})" if lines else "")
+        F("B_FOCAL", m["focal_volume_lo"], "건", LBL_EST, f"{j(how, '이가')} 든 검색어 묶음 하한 합(구매 상황 밖 검색 포함 · 기준월 포함 12개월)", src_vol)
+        F("B_FOCAL_SHARE", pct(m["focal_share_lo"]), "%", LBL_EST, f"{j(how, '이가')} 든 검색어 묶음 하한 합 ÷ {KW} 함께 든 검색량 하한", src_vol)
+    F("N_RANKED", len(ranked), "개", LBL_EST, "순위 기준을 넘은 구매 상황 수", "계산 결과")
+    F("N_GATED", len(gated), "개", LBL_EST, "순위 기준에 못 미쳐 표에만 둔 구매 상황 수", "계산 결과")
     F("UNC", pct(m["unclassified_share_lo"] or 0), "%", LBL_EST, f"어느 상황에도 들지 않은 검색 하한 ÷ {KW} 함께 든 검색량 하한", src_vol)
-    F("GATE", m["gates"]["cep_12m"], "건", LBL_ASM, "순위에 넣는 구매 상황의 12개월 검색량 하한 기준", "cep_map.py --gate")
-    F("TPCT", pct(m["gates"]["trend_pct"]), "%", LBL_ASM, "작년 대비 «상승 · 하락» 판정 기준(이보다 작으면 보합)", "cep_map.py --trend-pct")
-    F("TH_FAST", FASTER_PP, "%p", LBL_ASM, "후보 기준 — 상황 증감률과 품목 대표 검색어 증감률의 차이", "build_report.py")
-    F("TH_SHARE", SHARE_PP, "%p", LBL_ASM, "후보 기준 — 순위 상황 안 비중의 변화", "build_report.py")
-    F("TH_BRAND", BRAND_PP, "%p", LBL_ASM, "후보 기준 — 상황의 브랜드 검색 비중과 구매 상황 전체 비중의 차이", "build_report.py")
-    F("TH_PATHPP", PATH_PP, "%p", LBL_ASM, "후보 기준 — 상황 경로 중 브랜드 검색이 함께 나온 몫과 전체 몫의 차이", "build_report.py")
-    F("TH_PATH", PATH_MIN, "건", LBL_ASM, "경로 수가 이보다 작으면 경로 사실을 비율로 쓰지 않고 근거 강도를 낮춘다", "build_report.py")
-    F("TRUNC", len(m["truncated_calls"]), "건", LBL_REAL, "반환 수가 요청 한도와 같은 호출(더 받을 수 있었던 조회)", "pool_calls.csv")
-    F("SUSP", m["last_month_suspect"], "건", LBL_EST, "기준월의 전월 대비가 작년 같은 구간보다 크게 나쁜 검색어 수(덜 찬 달 의심)", src_all)
-    F("SHIFT", len(shifts), "개", LBL_EST, "기준월을 넣은 12개월 순위가 달라지는 구매 상황 수" + (f" — {' · '.join(shifts[:5])}" if shifts else ""), src_all)
+    F("GATE", m["gates"]["cep_12m"], "건", LBL_ASM, "순위에 넣는 구매 상황의 12개월 검색량 하한 기준", "계산 설정(순위 기준)")
+    F("TPCT", pct(m["gates"]["trend_pct"]), "%", LBL_ASM, "작년 대비 «상승 · 하락» 판정 기준(이보다 작으면 보합)", "계산 설정(추세 판정 기준)")
+    F("TH_FAST", FASTER_PP, "%p", LBL_ASM, "후보 기준 · 상황 증감률과 품목 대표 검색어 증감률의 차이", "리포트 후보 기준")
+    F("TH_SHARE", SHARE_PP, "%p", LBL_ASM, "후보 기준 · 순위 상황 안 비중의 변화", "리포트 후보 기준")
+    F("TH_BRAND", BRAND_PP, "%p", LBL_ASM, "후보 기준 · 상황의 브랜드 검색 비중과 구매 상황 전체 비중의 차이", "리포트 후보 기준")
+    F("TH_PATHPP", PATH_PP, "%p", LBL_ASM, "후보 기준 · 상황 경로 중 브랜드 검색이 함께 나온 몫과 전체 몫의 차이", "리포트 후보 기준")
+    F("TH_PATH", PATH_MIN, "건", LBL_ASM, "경로 수가 이보다 작으면 경로 사실을 비율로 쓰지 않고 근거 강도를 낮춤", "리포트 후보 기준")
+    F("TRUNC", len(m["truncated_calls"]), "건", LBL_REAL, "반환 수가 요청 한도와 같은 호출(더 받을 수 있었던 조회)", "호출 기록")
+    F("SUSP", m["last_month_suspect"], "개", LBL_EST, "기준월의 전월 대비가 작년 같은 구간보다 크게 나쁜 검색어 수(덜 찬 달 의심)", src_all)
+    F("SHIFT", len(shifts), "개", LBL_EST, "기준월을 넣은 12개월 순위가 달라지는 구매 상황 수" + (f" · {' · '.join(shifts[:5])}" if shifts else ""), src_all)
     F("PART", pct(m.get("partial_token_share_lo") or 0), "%", LBL_EST,
-      "구매 상황 검색량 하한 중 사전 낱말이 더 긴 낱말의 앞부분에 걸린 비중 — 잘못 분류됐을 위험 신호", src_vol)
-    F("COST", sum(c["cost"] for c in calls), "크레딧", LBL_REAL, "cost_detail.total_cost 합", "ledger.jsonl")
+      "구매 상황 검색량 하한 중 사전 낱말이 더 긴 낱말의 앞부분에 걸린 비중(잘못 분류됐을 위험 신호)", src_vol)
+    F("COST", sum(c["cost"] for c in calls), "크레딧", LBL_REAL, "호출마다 응답에 적힌 비용의 합", "호출 기록")
 
     # ── 구매 상황(주인공) 사실
     paths = {}
@@ -182,11 +241,20 @@ def prepare(doc, calls):
     for i, (c, b, cu) in enumerate(base, 1):
         k, q = f"S{i}", f"«{name(c)}»"
         F(f"{k}_NB", c["window_nonbrand_lo"], "건", LBL_EST, f"{q} 브랜드명이 없는 검색어 묶음 하한 합 · {c['rank_window']}", src_vol)
-        F(f"{k}_ALL", c["volume_12m_lo"], "건", LBL_EST, f"{q} 검색어 묶음 하한 합(기준월 포함 12개월)", src_vol)
+        F(f"{k}_ALL", c["window_volume_lo"], "건", LBL_EST, f"{q} 검색어 묶음 하한 합(브랜드명이 든 검색 포함) · {c['rank_window']}", src_vol)
+        F(f"{k}_KW", c["keywords"], "개", LBL_REAL, f"{q} 상황으로 분류된 받은 검색어 수(표기가 다른 것은 따로 셈)", src_vol)
+        F(f"{k}_GRP", c["canonical_groups"], "개", LBL_EST, f"{q} 상황 검색어를 같은 표기끼리 묶은 묶음 수", src_vol)
         sy = pct(c["yoy_12m"]) if c["yoy_12m"] != "" else None
         F(f"{k}_YOY", sy, "%", LBL_REAL, f"{q} 대표 검색어 월 합 {W.get('cur12')} ÷ {W.get('prev12')} − 1", src_all, signed=True)
         if b is not None and sy is not None:
             F(f"{k}_ABS", cu - b, "건", LBL_REAL, f"{q} 대표 검색어 월 합 {W.get('cur12')} − {W.get('prev12')}", src_all, signed=True)
+        nb_b, nb_c = sums_nb(c)
+        nby = round((nb_c / nb_b - 1) * 100, 1) if nb_b and nb_b >= m["gates"]["trend_12m"] else None
+        if nby is not None:
+            part_nb = "" if c.get("series_nonbrand_groups") == c.get("nonbrand_groups") else " · 월별 검색량을 받은 묶음만"
+            F(f"{k}_NBYOY", nby, "%", LBL_REAL, f"{q} 브랜드명이 없는 대표 검색어 월 합 {W.get('cur12')} ÷ {W.get('prev12')} − 1{part_nb}", src_all, signed=True)
+            F(f"{k}_NBABS", nb_c - nb_b, "건", LBL_REAL, f"{q} 브랜드명이 없는 대표 검색어 월 합 {W.get('cur12')} − {W.get('prev12')}{part_nb}", src_all, signed=True)
+        nb_call = call_of(nby) if nby is not None else ""
         gap = None if sy is None or cy is None else round(sy - cy, 1)
         F(f"{k}_GAP", gap, "%p", LBL_EST, f"{q} 증감률 − 품목 대표 검색어 증감률", src_all, signed=True)
         sh = sh_ly = dsh = None
@@ -198,10 +266,12 @@ def prepare(doc, calls):
             F(f"{k}_DSHARE", dsh, "%p", LBL_REAL, f"{q} 순위 상황 안 비중의 변화", src_all, signed=True)
         bsh = pct(c["brand_volume_lo"] / c["volume_12m_lo"]) if c["volume_12m_lo"] else None
         bgap = None if bsh is None or t_bshare is None else round(bsh - t_bshare, 1)
-        F(f"{k}_BSHARE", bsh, "%", LBL_EST, f"{q} 브랜드명이 든 검색어 하한 ÷ 상황 검색어 하한", src_vol)
+        F(f"{k}_BSHARE", bsh, "%", LBL_EST, f"{q} 브랜드명이 든 검색어 하한 ÷ 상황 검색어 하한(기준월 포함 12개월)", src_vol)
         F(f"{k}_BGAP", bgap, "%p", LBL_EST, f"{q} 브랜드 검색 비중 − 구매 상황 전체의 브랜드 검색 비중", src_vol, signed=True)
         if focal and c.get("focal_share") not in ("", None):
-            F(f"{k}_FOCAL", pct(c["focal_share"]), "%", LBL_EST, f"{q} 검색어 중 {j('«' + focal + '»', '이가')} 든 검색어 하한 ÷ 상황 하한", src_vol)
+            f_lines = [n for n in (m.get("brand_lines") or {}).get(focal, []) if n]
+            f_how = f"«{focal}»" + (f" 또는 제품 라인 이름({' · '.join(f_lines)})" if f_lines else "")
+            F(f"{k}_FOCAL", pct(c["focal_share"]), "%", LBL_EST, f"{q} 검색어 중 {j(f_how, '이가')} 든 검색어 하한 ÷ 상황 하한", src_vol)
         tc = c.get("top_competitor") if c.get("top_competitor_share") not in ("", None) and float(c["top_competitor_share"]) > 0 else ""
         if tc:
             F(f"{k}_COMP", pct(c["top_competitor_share"]), "%", LBL_EST, f"{q} 검색어 중 경쟁 브랜드 {j('«' + tc + '»', '이가')} 든 검색어 하한 ÷ 상황 하한", src_vol)
@@ -215,11 +285,13 @@ def prepare(doc, calls):
                                 if c.get("partial_token_share") not in ("", None) and float(c["partial_token_share"]) >= PARTIAL_MAX else "",
                                 "기준월을 넣으면 순위가 달라짐" if c.get("rank_shift_incl_last") else "") if x]
         weak_trend = weak_all + [x for x in ("증감 폭이 추세 판정 기준 미만(판정 보합)" if c["trend_call"] == "보합" else "",
+                                             f"브랜드 없는 검색만 보면 작년 대비 판정이 다름(«{nb_call}»)"
+                                             if nb_call and nb_call != str(c["trend_call"]).replace("(잠정)", "") else "",
                                              "빈 달이 있는 검색어를 빼고 계산" if c.get("series_excluded_missing") else "",
                                              "월별 검색량을 받은 검색어가 상황 검색량의 절반 미만(잠정)"
                                              if c.get("series_coverage") not in ("", None) and float(c["series_coverage"]) < 0.5 else "") if x]
         S.append({"code": k, "name": name(c), "raw": c, "kind": kind_of(c), "yoy": sy, "gap": gap, "share": sh, "share_ly": sh_ly, "dshare": dsh,
-                  "bshare": bsh, "bgap": bgap, "tc": tc, "path": pp, "prate": prate, "prev": b, "cur": cu,
+                  "bshare": bsh, "bgap": bgap, "tc": tc, "nb_call": nb_call, "nby": nby, "path": pp, "prate": prate, "prev": b, "cur": cu,
                   "weak_all": weak_all, "weak_trend": weak_trend})
 
     # ── 품목과 다르게 움직이는 구매 상황 후보
@@ -233,29 +305,29 @@ def prepare(doc, calls):
     for s in S:
         k, c = s["code"], s["raw"]
         if s["gap"] is not None and s["gap"] >= FASTER_PP and s["yoy"] > 0:
-            cand("faster", s, f"작년 같은 12개월 대비 {ref_(k + '_YOY')}({ref_(k + '_ABS')}) — 품목 대표 검색어 {ref_('C_YOY')}보다 {ref_(k + '_GAP')} 높다 · 추세 판정 «{c['trend_call']}»",
+            cand("faster", s, f"작년 같은 12개월 대비 {ref_(k + '_YOY')}({ref_(k + '_ABS')}) · 품목 대표 검색어 {ref_('C_YOY')}보다 {ref_(k + '_GAP')} 높음 · 추세 판정 «{c['trend_call']}»",
                  [f"{k}_YOY", f"{k}_ABS", "C_YOY", f"{k}_GAP"], s["weak_trend"])
         if s["gap"] is not None and s["gap"] <= -FASTER_PP and s["yoy"] < 0:
-            cand("slower", s, f"작년 같은 12개월 대비 {ref_(k + '_YOY')}({ref_(k + '_ABS')}) — 품목 대표 검색어 {ref_('C_YOY')}보다 {ref_(k + '_GAP')} 낮다 · 추세 판정 «{c['trend_call']}»",
+            cand("slower", s, f"작년 같은 12개월 대비 {ref_(k + '_YOY')}({ref_(k + '_ABS')}) · 품목 대표 검색어 {ref_('C_YOY')}보다 {ref_(k + '_GAP')} 낮음 · 추세 판정 «{c['trend_call']}»",
                  [f"{k}_YOY", f"{k}_ABS", "C_YOY", f"{k}_GAP"], s["weak_trend"])
         ps = peak_set(c)
         if ps and core_peaks and not (ps & core_peaks):
-            cand("peak", s, f"검색이 많은 달 {'·'.join(str(x) for x in sorted(ps))}월(가장 큰 달 {ref_(k + '_PEAK')}) — 품목 {'·'.join(str(x) for x in sorted(core_peaks))}월(가장 큰 달 {ref_('C_PEAK')})과 겹치지 않는다",
+            cand("peak", s, f"검색이 많은 달 {'·'.join(str(x) for x in sorted(ps))}월(가장 큰 달 {ref_(k + '_PEAK')}) · 품목 {'·'.join(str(x) for x in sorted(core_peaks))}월(가장 큰 달 {ref_('C_PEAK')})과 겹치지 않음",
                  [f"{k}_PEAK", "C_PEAK", f"{k}_NB"], s["weak_all"])
         if s["dshare"] is not None and abs(s["dshare"]) >= SHARE_PP:
             cand("share", s, f"순위 상황 안 비중 {ref_(k + '_SHARE_LY')} → {ref_(k + '_SHARE')}({ref_(k + '_DSHARE')})",
                  [f"{k}_SHARE_LY", f"{k}_SHARE", f"{k}_DSHARE"], s["weak_trend"])
         by_vol = s["bgap"] is not None and abs(s["bgap"]) >= BRAND_PP
         by_path = s["prate"] is not None and p_rate is not None and s["path"]["b"] >= 1 and abs(s["prate"] - p_rate) >= PATH_PP
-        path_txt = (f"경로 {ref_(k + '_PATH_N')} 중 {ref_(k + '_PATH_B')}에서 브랜드 검색" + (f"(«{s['path']['brand']}»)" if s["path"]["brand"] else "") + "이 함께 나왔다"
-                    if s["path"]["n"] else "이 상황 검색어가 나온 경로가 없다")
+        path_txt = (f"경로 {ref_(k + '_PATH_N')} 중 {ref_(k + '_PATH_B')}에서 브랜드 검색" + (f"(«{s['path']['brand']}»)" if s["path"]["brand"] else "") + "이 함께 나옴"
+                    if s["path"]["n"] else "이 상황 검색어가 나온 경로 없음")
         small = [f"경로 표본 {s['path']['n']}건 · 비율로 쓰지 않음"] if s["path"]["n"] < PATH_MIN else []
         if by_vol:
             who = (f" · 경쟁 브랜드 «{s['tc']}» {ref_(k + '_COMP')}" if s["tc"] else "") + (f" · 자사 {ref_(k + '_FOCAL')}" if f"{k}_FOCAL" in facts else "")
-            cand("brand", s, f"브랜드 검색 비중 {ref_(k + '_BSHARE')} — 구매 상황 전체 {ref_('T_BSHARE')}와 {ref_(k + '_BGAP')} 차이{who} · {path_txt}",
+            cand("brand", s, f"브랜드 검색 비중 {ref_(k + '_BSHARE')} · 구매 상황 전체 {ref_('T_BSHARE')}와 {ref_(k + '_BGAP')} 차이{who} · {path_txt}",
                  [f"{k}_BSHARE", "T_BSHARE", f"{k}_BGAP", f"{k}_COMP", f"{k}_FOCAL", f"{k}_NB", f"{k}_PATH_N", f"{k}_PATH_B"], s["weak_all"])
         elif by_path:
-            cand("brand", s, f"{path_txt} — 검색량으로 본 브랜드 검색 비중은 {ref_(k + '_BSHARE')}로 구매 상황 전체 {ref_('T_BSHARE')}와 차이가 기준보다 작다",
+            cand("brand", s, f"{path_txt} · 검색량으로 본 브랜드 검색 비중은 {ref_(k + '_BSHARE')}로 구매 상황 전체 {ref_('T_BSHARE')}와 차이가 기준보다 작음",
                  [f"{k}_PATH_N", f"{k}_PATH_B", f"{k}_BSHARE", "T_BSHARE", f"{k}_FOCAL", f"{k}_COMP"], s["weak_all"] + (small or ["검색량에서는 차이가 기준 미만 · 경로에서만 관측"]))
 
     # ── 핵심 그림 ① 순위 상황 전체의 브랜드 없는 검색량(이름 옆 말 = 작년 대비 판정)
@@ -264,8 +336,8 @@ def prepare(doc, calls):
     if S:
         bar = {"type": "chart", "chart": "bar",
                "meta": {"title": "구매 상황별 브랜드 없는 검색량", "takeaway": "막대 하나가 구매 상황 하나 · 이름 옆 말은 작년 대비 판정",
-                        "period": m.get("rank_window") or W.get("cur12") or "—", "unit": "건(12개월 합 · 하한)",
-                        "method": "상황마다 브랜드명이 없는 검색어의 표기 묶음 하한을 기준월을 뺀 12개월로 합산 · "
+                        "period": m.get("rank_window") or W.get("cur12") or "기간 없음", "unit": "건(12개월 합 · 하한)",
+                        "method": "상황마다 브랜드명이 없는 검색어를 같은 검색끼리 묶은 하한을 기준월을 뺀 12개월로 합산 · "
                                   "작년 대비 판정은 대표 검색어 월 합을 작년 같은 12개월과 비교",
                         "source": "intent_finder · path_finder · keyword_info 원본 응답",
                         "limits": "받은 검색어 기준 · 사전에 없는 상황 제외 · 순위 기준(12개월 검색량 하한) 미만 상황 제외 · 검색량은 판매가 아님"},
@@ -282,24 +354,25 @@ def prepare(doc, calls):
     hrows = [(s["name"], s["raw"]) for s in S if s["raw"].get("season_index")] + ([(f"{kw}(품목 대표 검색어)", core)] if core and core.get("season_index") else [])
     heat = None
     if len(hrows) >= 2:
-        first_m = next((r["month"] for _, c in hrows for r in (c.get("series") or [])[:1]), "—")
+        first_m = next((r["month"] for _, c in hrows for r in (c.get("series") or [])[:1]), "")
         heat = {"type": "chart", "chart": "heatmap",
                 "meta": {"title": "구매 상황마다 검색이 많은 달 · 계절 지수", "takeaway": "줄마다 가장 진한 칸이 그 상황의 검색이 많은 달 · 맨 아래 줄은 품목 대표 검색어",
                          "period": f"{first_m}~{m['window_end']}", "unit": "지수(그 상황의 월평균 = 1) · 건(달 평균)",
                          "method": "달력 월 평균 ÷ 전체 월평균 · 빈 달이 있는 검색어 제외",
-                         "source": "keyword_info all 원본 응답", "limits": "지수는 상황 안에서의 높낮이 · 상황끼리의 크기는 작은 숫자(달 평균 건수)로 비교 · 월별 검색량을 받은 대표 검색어만"},
+                         "source": "keyword_info 월별 검색량 응답", "limits": "지수는 상황 안에서의 높낮이 · 상황끼리의 크기는 작은 숫자(달 평균 건수)로 비교 · 월별 검색량을 받은 대표 검색어만"},
                 "data": {"rows": [n for n, _ in hrows], "cols": [f"{x}월" for x in range(1, 13)],
                          "values": [[(c["season_index"].get(str(x), c["season_index"].get(x))) for x in range(1, 13)] for _, c in hrows],
                          "raw": [month_avg(c) for _, c in hrows]}}
 
     # ── 받침 표 · 차트
-    trows = []
+    trows, nby_of = [], {s["raw"]["cep"]: s["nby"] for s in S}
     for c in sit:
         b, cu = sums(c)
         row = {"q": name(c), "k": kind_of(c), "b": b, "c": cu, "d": (cu - b) if b is not None else None,
-               "p": pct(c["yoy_12m"]) if c["yoy_12m"] != "" else None, "s": c["trend_call"]}
+               "p": pct(c["yoy_12m"]) if c["yoy_12m"] != "" else None, "s": c["trend_call"],
+               "nbp": "계산 불가" if nby_of.get(c["cep"]) is None else f"{nby_of[c['cep']]:+.1f}%"}
         if c["gated_out"] == "Y":
-            row["note"] = "순위 기준 미만 · 순위 문장에 쓰지 않음"
+            row["note"] = "순위 기준 미만 · 순위 문장에 쓰지 않음" + (" · 작년 합이 판정 기준 미만이라 증감률 미산출" if (b is not None and row["p"] is None) else "")
         elif b is None:
             row["note"] = "월별 검색량 없음 또는 빈 달 · 비교 제외"
         elif row["p"] is None:
@@ -309,27 +382,26 @@ def prepare(doc, calls):
                    "columns": [{"key": "q", "label": "구매 상황"}, {"key": "k", "label": "종류"},
                                {"key": "b", "label": "작년 같은 12개월", "role": "base"}, {"key": "c", "label": "최근 12개월", "role": "compare"},
                                {"key": "d", "label": "절대 증감", "role": "abs_change"}, {"key": "p", "label": "증감률(%)", "role": "pct_change"},
-                               {"key": "s", "label": "판정"}],
+                               {"key": "s", "label": "판정"}, {"key": "nbp", "label": "브랜드 없는 검색만의 증감률"}],
                    "rows": trows,
                    "meta": {"title": "구매 상황별 작년 같은 12개월과 최근 12개월", "takeaway": "증감률과 절대 증감을 함께 표기",
                             "period": f"{W.get('prev12')} vs {W.get('cur12')}", "unit": "건 · %",
                             "method": "상황마다 비교 기간에 빈 달이 없는 대표 검색어의 월 합 · 기준월 제외",
-                            "source": "keyword_info all 원본 응답", "limits": "월별 검색량을 받은 대표 검색어만 합산 · 응답의 추세 지표 미사용"}}
-    srows = [{"r": c["priority_rank"] or "—", "q": name(c), "k": kind_of(c), "nb": c["window_nonbrand_lo"], "nbh": c["window_nonbrand_hi"],
-              "ri": c["priority_rank_incl_last"] or "—", "bv": c["brand_volume_lo"], "so": c["situation_only_volume_lo"], "pp": c["path_pre_paths"],
-              "pk": c["peak_months"].replace("|", "·") or "—",
-              "bl": {"기준 브랜드 우위": "자사 브랜드가 더 많이 함께 검색", "경쟁 브랜드 우위": "경쟁 브랜드가 더 많이 함께 검색"}.get(
-                  c["brand_link_call"], "브랜드 검색 거의 없음" if str(c["brand_link_call"]).startswith("미점유") else "순위 기준 미만")} for c in sit]
+                            "source": "keyword_info 월별 검색량 응답", "limits": "월별 검색량을 받은 대표 검색어만 합산 · 응답의 추세 지표 미사용 · 증감률과 판정은 브랜드명이 든 검색까지 합친 값이고 브랜드 없는 검색만의 증감률은 옆 열"}}
+    srows = [{"r": c["priority_rank"] or "순위 밖", "q": name(c), "k": kind_of(c), "nb": c["window_nonbrand_lo"], "nbh": c["window_nonbrand_hi"],
+              "ri": c["priority_rank_incl_last"] or "순위 밖", "bv": c["brand_volume_lo"], "so": c["situation_only_volume_lo"], "pp": c["path_pre_paths"],
+              "pk": c["peak_months"].replace("|", "·") or "뚜렷한 달 없음",
+              "rh": c["priority_rank_hi"] or "순위 밖", "bl": link_label(c["brand_link_call"])} for c in sit]
     table_map = {"type": "table", "caption": "구매 상황 지도 · 브랜드 없는 검색량 순",
-                 "columns": [{"key": "r", "label": "순위"}, {"key": "q", "label": "구매 상황"}, {"key": "k", "label": "종류"},
+                 "columns": [{"key": "r", "label": "순위(하한 기준)"}, {"key": "q", "label": "구매 상황"}, {"key": "k", "label": "종류"},
                              {"key": "nb", "label": "브랜드 없는 검색 하한", "num": True}, {"key": "nbh", "label": "브랜드 없는 검색 상한", "num": True},
-                             {"key": "ri", "label": "기준월 포함 순위"}, {"key": "bv", "label": "브랜드 검색", "num": True},
+                             {"key": "rh", "label": "상한으로 매기면(참고)"}, {"key": "ri", "label": "기준월 포함 순위"}, {"key": "bv", "label": "브랜드 검색", "num": True},
                              {"key": "so", "label": f"상황만(«{kw}» 없음)", "num": True}, {"key": "pp", "label": "분석 키워드 앞 경로", "num": True},
                              {"key": "pk", "label": "검색이 많은 달"}, {"key": "bl", "label": "브랜드 연결"}],
                  "rows": srows,
-                 "meta": {"title": "구매 상황 지도", "takeaway": "순위는 브랜드 없는 검색 하한 하나 · 추세 · 계절 · 브랜드는 옆 열",
-                          "period": m.get("rank_window") or W.get("cur12") or "—", "unit": "건(12개월 합)",
-                          "method": "상황 사전 규칙 분류 · 표기 묶음 하한(최댓값) · 상한(합) · 같은 검색 중복 제외",
+                 "meta": {"title": "구매 상황 지도", "takeaway": "순위는 하한 기준 · 상한으로 매긴 순위가 다르면 검색어를 묶는 방식에 따라 순서가 달라지는 상황",
+                          "period": m.get("rank_window") or W.get("cur12") or "기간 없음", "unit": "건(12개월 합)",
+                          "method": "상황 사전 규칙 분류 · 같은 검색끼리 묶어 하한은 묶음 안 최댓값, 상한은 묶음 안 합 · 본문의 순위와 문장은 하한 기준",
                           "source": "intent_finder · path_finder · keyword_info 원본 응답",
                           "limits": "사전에 없는 상황은 미분류 · 상황만 열은 다른 모집단이라 합산하지 않음"}}
     pts = [{"label": s["name"], "x": s["yoy"], "y": s["bshare"], "size": s["raw"]["window_nonbrand_lo"]} for s in S if s["yoy"] is not None and s["bshare"] is not None]
@@ -342,7 +414,8 @@ def prepare(doc, calls):
                             "source": "keyword_info 원본 응답", "limits": "순위 상황만 · 브랜드 사전에 없는 브랜드가 있으면 y 가 낮게 나옴"},
                    "data": {"x_label": "작년 같은 12개월 대비(%)", "y_label": "브랜드 검색 비중(%)", "size_label": "브랜드 없는 검색량(건)", "points": pts}}
     byname = {c["cep"]: name(c) for c in ceps}
-    br = [{**b, "cep": byname.get(b["cep"], b["cep"]), "role": {"기준": "자사", "경쟁": "경쟁"}.get(b["role"], b["role"])}
+    br = [{**b, "cep": byname.get(b["cep"], b["cep"]), "brand": {"기타 브랜드": "자사 · 경쟁 밖의 브랜드"}.get(b["brand"], b["brand"]),
+           "role": {"기준": "자사", "경쟁": "경쟁", "기타": "그 밖"}.get(b["role"], b["role"])}
           for b in doc.get("brands") or [] if b["cooccur_volume_lo"] or b["path_cooccur_paths"]]
     table_brand = None
     if br:
@@ -353,10 +426,10 @@ def prepare(doc, calls):
                                    {"key": "cep_paths", "label": "상황 경로 수", "num": True}],
                        "rows": br,
                        "meta": {"title": "브랜드 × 구매 상황", "takeaway": "자사 · 경쟁 브랜드가 그 상황 검색에 함께 나오는 정도",
-                                "period": W.get("cur12") or "—", "unit": "건 · 경로 수",
+                                "period": W.get("cur12") or "기간 없음", "unit": "건 · 경로 수",
                                 "method": "상황 검색어에 브랜드명이 든 묶음의 하한 합 · 같은 경로에 브랜드 검색어가 있는 경로 수",
                                 "source": "keyword_info · path_finder 원본 응답", "limits": "함께 검색됨은 브랜드를 떠올림이 아님 · 경로는 한 번의 검색 흐름에서 이웃한 검색"}}
-    table_cand = {"type": "table", "caption": "품목과 다르게 움직이는 구매 상황 후보(스크립트 계산)",
+    table_cand = {"type": "table", "caption": "품목과 다르게 움직이는 구매 상황 후보(계산으로 뽑음)",
                   "columns": [{"key": "id", "label": "번호"}, {"key": "sit", "label": "구매 상황"}, {"key": "kind", "label": "무엇이 다른가"},
                               {"key": "st", "label": "근거 강도"}],
                   "rows": [{"id": k["id"], "sit": k["situation"], "kind": KIND_LABEL[k["kind"]], "st": k["strength"], "note": k["why_weak"] or None} for k in cands]}
@@ -366,7 +439,7 @@ def prepare(doc, calls):
         table_unc = {"type": "table", "caption": "어느 상황에도 들지 않은 상위 검색어 · 사전 보강 후보",
                      "columns": [{"key": "q", "label": "검색어"}, {"key": "v", "label": "12개월 하한", "num": True}], "rows": unc_rows,
                      "meta": {"title": "미분류 상위 검색어", "takeaway": "상황이면 사전에 넣고 재집계(추가 비용 없음)",
-                              "period": W.get("cur12") or "—", "unit": "건", "method": "미분류 묶음 하한 상위",
+                              "period": W.get("cur12") or "기간 없음", "unit": "건", "method": "미분류 묶음 하한 상위",
                               "source": "keyword_info 원본 응답", "limits": "구매 탐색어는 미분류가 아니라 상황 아님으로 분류"}}
 
     # ── 위험 · 다음 질문(스크립트가 붙이는 공통분 — 해석이 더할 수 있다)
@@ -375,6 +448,11 @@ def prepare(doc, calls):
     if m["truncated_calls"]:
         risks.append(f"연관 검색어 조회 {ref_('TRUNC')}이 받을 수 있는 최대치에서 끊겼습니다. 받은 검색어 기준의 지도이며 전체 상황이 아닙니다.")
     risks.append(f"어느 상황에도 들지 않은 검색이 {kw} 검색량의 {ref_('UNC')}입니다. 사전에 없는 상황은 지도에 없습니다.")
+    if unc_rows and S:
+        low = min(S, key=lambda s: s["raw"]["window_nonbrand_lo"])
+        F("UNC_TOP", unc_rows[0]["v"], "건", LBL_EST, f"어느 상황에도 들지 않은 검색어 묶음 가운데 가장 큰 «{unc_rows[0]['q']}»의 12개월 하한", src_vol)
+        if unc_rows[0]["v"] > low["raw"]["window_nonbrand_lo"]:
+            risks.append(f"어느 상황에도 들지 않은 검색어 {j('«' + unc_rows[0]['q'] + '»', '은는')} {ref_('UNC_TOP')}으로 순위 상황 가운데 가장 작은 {low['name']}의 브랜드 없는 검색 {ref_(low['code'] + '_NB')}보다 큽니다. 이 말이 구매 상황이면 지도 순서가 달라집니다.")
     if m["last_month_suspect"] or shifts:
         risks.append(f"기준월 {m['data_ref_month']}에는 덜 찬 것으로 보이는 검색어가 {ref_('SUSP')} 있어 순위와 추세를 그 달을 뺀 열두 달로 계산했습니다."
                      + (f" 그 달을 넣으면 순서가 달라지는 상황은 {ref_('SHIFT')}입니다." if shifts else ""))
@@ -386,17 +464,17 @@ def prepare(doc, calls):
     questions = []
     if m["truncated_calls"]:
         questions.append({"q": "끊긴 연관 검색어를 더 받으면 새 구매 상황이 상위에 들어옵니까",
-                          "how": "끊긴 조회만 받는 수를 올려 다시 부르고 저장본으로 다시 집계합니다", "cost": "연관 검색 조회 한 번(반환 검색어 수에 비례)",
-                          "branches": [{"if": "새 상황이 지금 1위 상황보다 작음", "then": "할 일 순서 유지"},
-                                       {"if": "새 상황이 상위에 들어옴", "then": "그 상황을 넣어 메시지 순서 재배정"}]})
+                          "how": "끊긴 조회만 받는 수를 올려 다시 부르고 이미 받은 응답과 합쳐 다시 집계합니다", "cost": "연관 검색 조회 한 번(반환 검색어 수에 비례)",
+                          "branches": [{"if": "새 상황이 순위 상황 가운데 가장 작은 것보다 작음", "then": "할 일 순서 유지"},
+                                       {"if": "새 상황이 순위 상황 사이에 들어옴", "then": "그 상황을 넣어 메시지 순서 재배정"}]})
     if unc_rows:
         questions.append({"q": "어느 상황에도 들지 않은 상위 검색어가 구매 상황이면 순서가 바뀝니까",
-                          "how": "받침 자료의 미분류 표에서 상황인 말을 사전에 넣고 저장본으로 다시 집계합니다", "cost": "없음(저장본 재집계)",
+                          "how": "부록의 미분류 검색어 표에서 상황인 말을 사전에 넣고 이미 받은 응답으로 다시 집계합니다", "cost": "없음(추가 조회 없음)",
                           "branches": [{"if": "상황이 아님(구매 탐색 · 사용법)", "then": "할 일 순서 유지"},
                                        {"if": "상황임", "then": "다시 매긴 순위로 먼저 할 일의 대상 교체"}]})
     if m["last_month_suspect"] or shifts:
-        questions.append({"q": "기준월이 다 찬 뒤에도 상위 상황의 순서가 같습니까",
-                          "how": "기준월이 지난 뒤 대표 검색어의 월별 검색량을 다시 받아 순위를 다시 매깁니다", "cost": "대표 검색어 수만큼의 월별 검색량 조회",
+        questions.append({"q": "기준월 값이 다 찬 값으로 바뀌어도 상위 상황의 순서가 같습니까",
+                          "how": "대표 검색어의 월별 검색량을 다시 받아 기준월 값이 달라졌는지 보고 순위를 다시 매깁니다", "cost": "대표 검색어 수만큼의 월별 검색량 조회",
                           "branches": [{"if": "순서가 같음", "then": "할 일 순서 유지"},
                                        {"if": "1위가 바뀜", "then": "먼저 할 일의 대상을 새 1위 상황으로 교체"}]})
     return {"m": m, "kw": kw, "focal": focal, "W": W, "S": S, "sit": sit, "ranked": ranked, "gated": gated, "core": core, "cands": cands, "facts": facts,
@@ -410,18 +488,19 @@ def load_all(a):
 
 
 def cand_lines(D):
-    return [f"- **{k['id']}** {k['situation']} — {KIND_LABEL[k['kind']]}: {k['text']} · 근거 강도 {k['strength']}" + (f" ({k['why_weak']})" if k["why_weak"] else "")
+    return [f"- **{k['id']}** {k['situation']} · {KIND_LABEL[k['kind']]}: {k['text']} · 근거 강도 {k['strength']}" + (f" ({k['why_weak']})" if k["why_weak"] else "")
             for k in D["cands"]]
 
 
 def situation_lines(D):
     f = D["facts"]
     v = lambda k: "—" if k not in f else f"{'+' if f[k].get('signed') and f[k]['value'] > 0 else ''}{f[k]['value']:,}{f[k]['unit']}"
-    L = ["| 코드 | 구매 상황 | 종류 | 브랜드 없는 검색 | 작년 대비(절대) | 품목과의 차이 | 판정 | 비중(작년→최근) | 브랜드 검색 비중 | 자사 · 경쟁 | 검색이 많은 달 | 경로(브랜드 함께) |", "|" + "---|" * 12]
+    L = ["| 코드 | 구매 상황 | 종류 | 받은 검색어(묶음) | 브랜드 없는 검색 | 상황 전체 작년 대비(절대) | 브랜드 없는 검색만 작년 대비(절대) | 품목과의 차이 | 판정(상황 전체) | 비중(작년→최근) | 브랜드 검색 비중 | 자사 · 경쟁 | 검색이 많은 달 | 경로(브랜드 함께) |", "|" + "---|" * 14]
     for s in D["S"]:
         k, c = s["code"], s["raw"]
         who = " · ".join(x for x in (f"자사 {v(k + '_FOCAL')}" if f"{k}_FOCAL" in f else "", f"{s['tc']} {v(k + '_COMP')}" if s["tc"] else "") if x) or "—"
-        L.append(f"| {k} | {s['name']} | {s['kind']} | {v(k + '_NB')} | {v(k + '_YOY')}({v(k + '_ABS')}) | {v(k + '_GAP')} | {c['trend_call']} | "
+        nbt = f"{v(k + '_NBYOY')}({v(k + '_NBABS')}) «{s['nb_call']}»" if f"{k}_NBYOY" in f else "계산 불가"
+        L.append(f"| {k} | {s['name']} | {s['kind']} | {v(k + '_KW')}({v(k + '_GRP')}) | {v(k + '_NB')} | {v(k + '_YOY')}({v(k + '_ABS')}) | {nbt} | {v(k + '_GAP')} | {c['trend_call']} | "
                  f"{v(k + '_SHARE_LY')}→{v(k + '_SHARE')} | {v(k + '_BSHARE')} | {who} | {c['peak_months'].replace('|', '·') or '뚜렷한 달 없음'} | "
                  f"{s['path']['n']}건 중 {s['path']['b']}건 |")
     return L
@@ -438,6 +517,9 @@ def cmd_brief(a):
          f"- **{UPPER}을 물었으니 주인공은 {LOWER}이다.** 품목 값은 숫자 칩으로 따로 나가니, 메시지는 «품목과 다르게 움직이는 구매 상황» 후보(K 번호)에서 고른다. 후보가 둘 이상이면 메시지 둘 이상이 후보를 가리켜야 한다.",
          "- 숫자는 사실 ID(`{{S1_NB}}`)로만 쓴다. 사실 ID 는 단위와 부호까지 붙어 나온다(`{{S1_YOY}}` → «+27.8%») — 뒤에 단위를 다시 쓰지 않는다.",
          "- 증감률은 절대 증감과 함께 쓴다. 방향어(늘고 있다 · 줄고 있다)는 값의 부호와 맞춘다. 판정이 «보합»인 상황을 늘거나 준다고 단정하지 않는다.",
+         "- **주어와 사실의 범위를 맞춘다.** `S1_YOY` · `S1_ABS` · 비중(`S1_SHARE`)은 브랜드명이 든 검색까지 합친 상황 전체 값이고, 브랜드 없는 검색만의 값은 `S1_NB` · `S1_NBYOY` · `S1_NBABS` 다. "
+         "상황 값이 검색어 몇 개에서 나왔는지는 `S1_KW`(검색어 수) · `S1_GRP`(묶음 수)로 적는다.",
+         "- 부호가 붙어 나오는 값 뒤에 같은 방향의 말(늘고 · 줄고 · 증가 · 감소)을 겹쳐 쓰지 않는다 — «작년 대비 {{S1_YOY}}({{S1_ABS}})입니다»처럼 쓴다.",
          "- 순위 말(«가장 큰»)은 값으로 확인한다. 순위 기준 미만 상황은 답 · 헤드라인의 주어로 쓰지 않는다.",
          f"- 경로 사실은 표본이 {PATH_MIN}건 미만이면 «N건 중 M건»(`{{{{S1_PATH_N}}}} 중 {{{{S1_PATH_B}}}}`)으로만 쓴다. 비율 사실(`…_PATH_RATE` · `P_RATE`)은 분모가 작으면 조립이 거부된다.",
          "- 메시지의 `so_what` 은 «그래서 무엇을 뜻하나»를 쓰고 (해석) 또는 (가설)로 끝낸다. 근거 강도가 낮은 후보에만 기댄 메시지는 (가설)이다.",
@@ -452,9 +534,10 @@ def cmd_brief(a):
           + (f" · 순위 상황 합의 작년 대비 T_YOY {f['T_YOY']['value']:+}%" if "T_YOY" in f else ""),
           f"- 순위 상황 N_RANKED {len(D['ranked'])}개 · 순위 기준(GATE {m['gates']['cep_12m']:,}건) 미만 N_GATED {len(D['gated'])}개"
           + (f"({', '.join(D['name'](c) for c in D['gated'])} — 주어로 쓰지 않는다)" if D["gated"] else ""),
-          f"- 자사 브랜드: {D['focal'] or '지정 없음'} · 경쟁 브랜드: {', '.join(m.get('competitors') or []) or '지정 없음'}",
+          f"- 자사 브랜드: {D['focal'] or '지정 없음'} · 경쟁 브랜드: {', '.join(m.get('competitors') or []) or '지정 없음'}"
+          + (f" · 자사 이름(제품 라인 이름 포함)이 든 검색 B_FOCAL {f['B_FOCAL']['value']:,}건 · 품목 검색 중 B_FOCAL_SHARE {f['B_FOCAL_SHARE']['value']}%(구매 상황 밖 검색 포함)" if "B_FOCAL" in f else ""),
           "", f"## {LOWER}(주인공 · 브랜드 없는 검색량 순)"] + situation_lines(D)
-    L += ["", "상황마다 쓸 수 있는 사실 ID: `S1_NB` · `S1_ALL` · `S1_YOY` · `S1_ABS` · `S1_GAP` · `S1_SHARE_LY` · `S1_SHARE` · `S1_DSHARE` · `S1_BSHARE` · `S1_BGAP` · "
+    L += ["", "상황마다 쓸 수 있는 사실 ID: `S1_NB` · `S1_ALL` · `S1_KW` · `S1_GRP` · `S1_YOY` · `S1_ABS` · `S1_NBYOY` · `S1_NBABS` · `S1_GAP` · `S1_SHARE_LY` · `S1_SHARE` · `S1_DSHARE` · `S1_BSHARE` · `S1_BGAP` · "
           "`S1_FOCAL` · `S1_COMP` · `S1_PEAK` · `S1_PATH_N` · `S1_PATH_B` (있는 것만 — `facts.json`)",
           "", f"## 품목과 다르게 움직이는 구매 상황 후보 [가정: 증감률 차이 {FASTER_PP:g}%p 이상 · 검색이 많은 달이 겹치지 않음 · 상황 안 비중 {SHARE_PP:g}%p 이상 변화 · "
           f"브랜드 검색 비중 차이 {BRAND_PP:g}%p 이상 또는 경로의 브랜드 동반 몫 차이 {PATH_PP:g}%p 이상(경로 {PATH_MIN}건 미만이면 낮음)]"]
@@ -543,7 +626,7 @@ def cmd_review_task(a):
     out = pathlib.Path(a.result).resolve().parent
     f = gate.write_review_task(out, a.analysis, title=f"{D['kw']} 구매 상황 지도 한 장의 해석(결정 질문: 어느 구매 상황에 먼저 메시지를 걸까)", crit=CRITERIA, facts=D["facts"], sections=[
         (f"{LOWER} 표(브랜드 없는 검색량 순)", situation_lines(D)),
-        ("품목과 다르게 움직이는 구매 상황 후보(스크립트 계산)", cand_lines(D)),
+        ("품목과 다르게 움직이는 구매 상황 후보(계산으로 뽑음)", cand_lines(D)),
         ("순위 기준 미만이라 주어로 쓰지 않는 상황", [f"- {D['name'](c)}" for c in D["gated"]] or ["- 없음"]),
         ("스크립트가 붙이는 위험(해석과 함께 한 장에 나간다)", [f"- {x}" for x in D["risks"]])])
     print(f"검토 과제 → {f} · 쓰지 않은 검토자에게 넘긴다. 판정은 `build_report.py review … --verdict PASS|REVISE --by <검토자>` 로 기록")
@@ -579,7 +662,8 @@ def cmd_assemble(a):
         tasks.append({"id": x["id"], "title": x["title"], "owner": f"{i}순위 · {x.get('owner') or OWNER}", "why": x["why"],
                       "kpi": {"metric": x["metric"], "baseline": f"브랜드 없는 검색 {ref_(s['code'] + '_NB') if s else ref_('T_NB')}",
                               "rule": f"늘리기: {x['expand']} · 줄이기: {x['stop']}"},
-                      "keywords": [k for k in (s["raw"].get("top_keywords") or "").split("|") if k and not any(b and b in k for b in rivals)][:3] if s else []})
+                      "keywords": [k for k in (s["raw"].get("chip_keywords") or (s["raw"].get("top_keywords") or "").split("|"))
+                                   if k and not any(b and b in k for b in rivals)][:3] if s else []})
     first = an["actions"][0]
     summary = [b for b in (D["bar"], D["heat"]) if b] + messages + [
         {"type": "implication", "html": an["implication"]["html"], "unreviewed": an["implication"].get("unreviewed") or []},
@@ -589,18 +673,18 @@ def cmd_assemble(a):
          "questions": (D["questions"] + list(an.get("next_questions") or []))[:4]}]
     appendix = [
         {"type": "paragraph", "html":
-         f"순위는 12개월 검색량 하한이 {ref_('GATE')} 이상인 구매 상황을 브랜드 없는 검색 하한이 큰 순서로 매겼습니다(가중 합성 점수 없음). "
+         f"순위는 12개월 검색량 하한이 {ref_('GATE')} 이상인 구매 상황을 브랜드 없는 검색 하한이 큰 순서로 매겼습니다(여러 지표를 가중해 더한 점수 없음). "
          f"추세는 대표 검색어 월 합을 작년 같은 12개월과 비교했고(기준월 제외) 작년 대비 ±{ref_('TPCT')} 미만은 보합으로 판정했습니다. "
          f"계절 지수는 달력 월 평균을 전체 월평균으로 나눈 값입니다. 응답에 들어 있는 검색량 추세 지표는 쓰지 않았습니다. 이번 산출물에 쓴 비용은 {ref_('COST')}입니다."},
         {"type": "paragraph", "html":
          f"품목과 다르게 움직이는 구매 상황 후보의 기준 [가정]입니다. 증감률이 품목 대표 검색어와 {ref_('TH_FAST')} 이상 다릅니다 · 검색이 많은 달이 품목과 겹치지 않습니다 · "
          f"순위 상황 안 비중이 {ref_('TH_SHARE')} 이상 달라집니다 · 브랜드 검색 비중이 구매 상황 전체와 {ref_('TH_BRAND')} 이상 다르거나 경로에서 브랜드 검색이 함께 나온 몫이 {ref_('TH_PATHPP')} 이상 다릅니다. "
-         f"경로 수가 {ref_('TH_PATH')} 미만이면 경로 사실을 비율로 쓰지 않고 근거 강도를 낮췄습니다. 후보는 스크립트가 계산했고 메시지와 할 일의 문장은 해석 단계가 썼습니다."},
+         f"경로 수가 {ref_('TH_PATH')} 미만이면 경로 사실을 비율로 쓰지 않고 근거 강도를 낮췄습니다. 후보는 계산으로 뽑았고 메시지와 할 일의 문장은 해석 단계가 썼습니다."},
         {"type": "paragraph", "html":
          f"{j(f'«{kw}»', '이가')} 함께 든 구매 상황 검색량은 {ref_('T_SIT')}이고 그중 브랜드 없는 검색은 {ref_('T_NB')}입니다. "
          "경로는 한 번의 검색 흐름에서 이웃한 검색의 집계이며 개인의 여정이 아닙니다."},
         gate.review_table(rv)] + ([D["table_unc"]] if D["table_unc"] else [])
-    sub = f"{m['gl']} · {m.get('domain') or '분야 미지정'}" + (f" — {a.subtitle_note}" if a.subtitle_note else "")
+    sub = f"{m['gl']} · {m.get('domain') or '분야 미지정'}" + (f" · {a.subtitle_note}" if a.subtitle_note else "")
     kpi_label = {"C_VOL": f"{kw} 대표 검색어 검색량(12개월)", "C_YOY": "품목 대표 검색어의 작년 같은 12개월 대비",
                  "T_NB": "구매 상황 검색 중 브랜드 없는 검색(12개월)", "T_BSHARE": "구매 상황 검색의 브랜드 검색 비중"}
     rep = {
@@ -612,7 +696,7 @@ def cmd_assemble(a):
                      "다음 성수기 · 구매 · 브랜드를 떠올리는 정도는 관측하지 않았습니다." + gate.draft_note(rv)),
         "lede_html": f"{an['lede']}<br><b>먼저 할 일</b> {first['id']} · {first['title']}",
         "scope": {"collected_at": m["queried_at"], "latest_month": m["data_ref_month"], "gl": m["gl"],
-                  "selection": "분석 키워드 · 상황 탐침어의 연관 검색어(intent_finder) + 분석 키워드 앞에 이웃한 검색(path_finder) → 상황 사전 규칙 분류",
+                  "selection": "분석 키워드와 상황 검색어의 연관 검색어(intent_finder) + 분석 키워드 앞에 이웃한 검색(path_finder) → 상황 사전 규칙 분류",
                   "missing": f"미반환 {len(m['not_returned'])}개 · 비교 기간에 빈 달이 있는 검색어는 추세 계산에서 제외 · 지연 {m['lag_months']}개월",
                   "excluded": f"뜻 고정 제외(범위 밖) {len(m['excluded_boundary'])}개 · 같은 검색 중복 {m['dup_rows']}행 · 순위 기준 미만 상황 {len(D['gated'])}개",
                   "windows": {"기준": W["prev12"], "비교": W["cur12"], "기준월": m["last_month"]}},
@@ -622,7 +706,7 @@ def cmd_assemble(a):
                      {"kind": "structure", "title": "구매 상황 지도 · 브랜드 연결 · 품목과 다르게 움직이는 상황 후보", "fold": True,
                       "blocks": [b for b in (D["table_map"], D["scatter"], D["table_brand"], D["table_cand"] if D["cands"] else None) if b]},
                      {"kind": "appendix", "title": "계산 규칙 · 검토 기록 · 미분류 · 호출 기록", "blocks": appendix}],
-        "provenance": {"calls": D["calls"], "currency": "크레딧", **({"estimate": a.estimate} if a.estimate else {})},
+        "provenance": {"calls": [screen_call(c) for c in D["calls"]], "currency": "크레딧", **({"estimate": a.estimate} if a.estimate else {})},
     }
     pathlib.Path(a.out).write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"report.json — 사실 {len(facts)}개 · 메시지 {len(messages)}개 · 할 일 {len(tasks)}개 · 호출 {len(D['calls'])}건 · "
@@ -647,7 +731,7 @@ def main():
     p = common(sub.add_parser("assemble", help="해석 검사 + report.json"), True)
     p.add_argument("-o", "--out", required=True)
     p.add_argument("--estimate", type=int, help="호출 전에 제시한 예산")
-    p.add_argument("--subtitle-note", default="", help="부제 뒤에 붙일 말(견본이면 «합성 픽스처 … 실제 시장 값이 아니다»)")
+    p.add_argument("--subtitle-note", default="", help="부제 뒤에 붙일 말(예: «실측 예시 · 조회일 …»)")
     p.add_argument("--require-review", action="store_true", help="쓰지 않은 검토자의 PASS 기록이 없으면 조립하지 않는다")
     a = ap.parse_args()
     return {"brief": cmd_brief, "review-task": cmd_review_task, "review": gate.cmd_review, "assemble": cmd_assemble}[a.cmd](a)

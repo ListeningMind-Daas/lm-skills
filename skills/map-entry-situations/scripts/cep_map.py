@@ -182,6 +182,9 @@ def main():
             vals = [gst[c][1].get(m) for c in inc]
             ser.append(sum(vals) if inc and all(v is not None for v in vals) else None)
         sm = dict(zip(span, ser))
+        inc_nb = [c for c in inc if not rep_of[c]["brand"]]
+        ser_nb = [(sum(gst[c][1].get(m) for c in inc_nb) if inc_nb and all(gst[c][1].get(m) is not None for c in inc_nb) else None)
+                  for m in span]
         y12 = y3 = p12 = None
         tstat = "시계열 없음"
         if inc:
@@ -277,8 +280,13 @@ def main():
             "focal_share": blank(rnd(fs, 3)), "top_competitor": top_c, "top_competitor_share": blank(rnd(tcs, 3)),
             "brand_link_call": link, "top_keywords": "|".join(r["keyword"] for r in top), "data_ref_month": ref or "",
         })
+        # 할 일 옆에 보일 검색어 — 브랜드명이 없고 이 상황에만 걸린 대표 검색어(없으면 상위 검색어 그대로)
+        chips = [r["keyword"] for r in sorted((rep_of[c] for c in nb), key=lambda r: -r["group_volume_lo"])
+                 if r.get("multi_cep") != "Y"][:3]
         cep_json.append({"cep": name, "series": [{"month": m, "v": v} for m, v in sm.items()],
-                         "season_index": idx})
+                         "series_nonbrand": [{"month": m, "v": v} for m, v in zip(span, ser_nb)],
+                         "series_nonbrand_groups": len(inc_nb), "nonbrand_groups": len(nb),
+                         "chip_keywords": chips, "season_index": idx})
 
     # ── 우선순위 — 게이트 통과 상황 CEP, 순위 창 논브랜드 하한 순 (상한 순위와 다르면 적는다)
     ranked = [r for r in cep_rows if r["kind"] == "상황" and r["gated_out"] != "Y"]
@@ -329,7 +337,11 @@ def main():
     part_lo = sum(rep_of[c]["group_volume_lo"] for c in sit_anc if rep_of[c].get("match_scope") == "어절 일부")
     w_sit = sum(wlo(c) for c in sit_anc)
     w_sit_ser = sum(wlo(c) for c in sit_anc if wv[c][1])
+    focal_lo = sum(rep_of[c]["group_volume_lo"] for c in groups
+                   if focal and rep_of[c]["anchor_hit"] == "Y" and focal in rep_of[c]["brand"].split("|"))
     meta = {
+        "focal_volume_lo": focal_lo, "focal_share_lo": rnd(focal_lo / total_lo) if (focal and total_lo) else None,
+        "brand_lines": sense.get("brand_lines") or {},
         "keyword": sense["keyword"], "gl": sense["gl"], "domain": sense.get("domain", ""),
         "focal_brand": focal, "competitors": comps,
         "data_ref_month": ref, "queried_at": a.queried_at, "lag_months": lag,

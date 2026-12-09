@@ -74,6 +74,11 @@ def lexicon_boundary_tests(check):
     for w in COLLISION_WORDS:
         m = lex.match(w)
         check(not m["facets"], f"배포 사전 충돌: «{w}»가 다른 낱말 앞머리 패턴에 걸린다", str(m))
+    lex3 = Lexicon({"themes": [{"name": "사람:아기·아이", "pattern": "아기"}], "brands": []},
+                   {**WP_SENSE, "focal_brand": "가나", "brand_lines": {"가나": ["맑은샘"]}})
+    check(lex3.brands_in(lex3.canon("맑은샘 정수기")) == ["가나"] and lex3.match("맑은샘 정수기")["kind"] == "브랜드·제품명"
+          and lex3.match("아기 맑은샘 정수기")["bucket"] == "사람:아기·아이" and not lex3.brands_in(lex3.canon("직수 정수기")),
+          "brand_lines: 제품 라인 이름만 든 검색어가 그 브랜드의 검색으로 세지지 않는다")
     lex2 = Lexicon({"themes": [{"name": "장소:캠핑·야외", "pattern": "간이정수기|휴대용"}]}, WP_SENSE)
     check(lex2.match("간이 정수기")["bucket"] == "장소:캠핑·야외",
           "P0-1: 패턴에 적힌 카테고리어가 마스킹과 같이 바뀌지 않아 «간이정수기» 패턴이 죽는다")
@@ -250,14 +255,17 @@ def analysis_flow_tests(check, t, S):
     src = (FX / "analysis.json").read_bytes()
     (o / "analysis.json").write_bytes(src)
     (o / "review.json").write_bytes((FX / "review.json").read_bytes())
-    note = json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8"))["meta"]["subtitle"].split(" — ", 1)[1]
+    note = "합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님"
     rc, out = run(B + ["assemble"] + base + ["--analysis", "out/analysis.json", "-o", "report.json", "--require-review", "--subtitle-note", note], t)
     check(rc == 0, "견본 해석(assets/fixtures/analysis.json)이 검토 통과본으로 조립되지 않는다", out)
     if rc != 0:
         return None
     rep = json.loads((t / "report.json").read_text(encoding="utf-8"))
-    check(rep == json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8")),
-          "assets/report.example.json 이 빌더 출력과 다르다 — 견본을 다시 만든다")
+    expected = FX / "report.expected.json"
+    if os.environ.get("REWRITE_EXPECTED") == "1":
+        expected.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    check(rep == json.loads(expected.read_text(encoding="utf-8")),
+          "assets/fixtures/report.expected.json 이 빌더 출력과 다르다 — REWRITE_EXPECTED=1 로 다시 만든다")
     an = json.loads(src.decode("utf-8"))
 
     def variant(name, fn):
@@ -460,6 +468,15 @@ def main():
                 check(rc == 1, "사실 목록을 거치지 않은 숫자를 렌더러가 막지 않는다", out)
         rc, out = run([S / "render_report.py", SKILL / "assets" / "report.example.json", "-o", "ex.html"], t)
         check(rc == 0, "assets/report.example.json 이 렌더되지 않는다", out)
+        ex_txt = (SKILL / "assets" / "report.example.json").read_text(encoding="utf-8")
+        ex = json.loads(ex_txt)
+        ex_html = (t / "ex.html").read_text(encoding="utf-8") if rc == 0 else ""
+        check(ex["meta"].get("skill") == "map-entry-situations" and "실측 예시" in ex["meta"].get("subtitle", ""),
+              "실측 견본의 meta.skill 또는 부제(«실측 예시»)가 맞지 않는다", str(ex["meta"]))
+        check(ex["meta"].get("review") == "PASS" and "초안" not in ex_txt and "판정 전 초안" not in ex_html, "실측 견본에 초안 표시가 남았다")
+        banned = ("합성", "used_credits", "monthly_used", "user_type", "/Users/", "99_Scratch", "운영 서버", "개발 서버", "Bearer ", "api_key")
+        hit = [b for b in banned if b in ex_txt]
+        check(not hit and "{{" not in re.sub(r"<(script|style)[\s\S]*?</\1>", "", ex_html), "실측 견본에 실리면 안 되는 문자열 또는 미치환 자리표시자가 있다", str(hit))
 
     lexicon_boundary_tests(check)
     rank_window_tests(check)

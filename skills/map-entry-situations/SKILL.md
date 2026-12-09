@@ -21,7 +21,7 @@ description: |
   검색결과 화면은 비용 때문에 이 스킬에서 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,path_finder,keyword_info; flags=monthly,expand,share,report; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -111,8 +111,8 @@ metadata:
 | `scripts/coverage_curve.py` · `check_refmonth.py` · `trend_yoy.py` · `series_dedup.py` · `build_universe.py` · `render_report.py` · `selftest.py` · `selftest_render.py` | 공유 정본 사본 — 고치지 않는다 | STEP 4 · 5.5 · 7 · 8 · 전 구간 |
 | `assets/themes.json` | 한국어 상황 사전 기본판(6축 · 비상황 · 미분류 · 브랜드) — **카테고리마다 복사해 보강** | STEP 0 · 3 · 6 |
 | `assets/sense.template.json` · `sense.sunscreen-kr.example.json` | 뜻 고정 파일 견본 · 선크림 KR 예시 | STEP 0 |
-| `assets/report.example.json` | 이 스킬의 리포트 견본(합성 픽스처 + `fixtures/analysis.json` 해석 + `fixtures/review.json` 검토 기록으로 생성) | STEP 8 · selftest |
-| `assets/fixtures/` | 합성 응답 — selftest 전용, 실제 시장 값이 아니다 | selftest |
+| `assets/report.example.json` | 이 스킬의 리포트 견본 · 실측 예시(조회일 2026-12-08 · 선크림 · kr · 자사 · 경쟁 설정은 예시) | STEP 8 · selftest |
+| `assets/fixtures/` | 자가검증용 합성 자료(응답 · 해석 · 검토 기록 · 기대 출력 `report.expected.json`) · 실제 시장 값 아님 | selftest |
 | `references/lm-data-contract.md` · `report-contract.md` · `themes-schema.md` | 계약 · 렌더링 계약 · 사전 스키마 사본 | 전 구간 |
 
 `build_universe.py`는 공유 selftest가 쓰는 사본이라 남겨 두었다 — 이 스킬의 유니버스 조립은 `cep_lib.build_universe`가 한다.
@@ -140,7 +140,8 @@ metadata:
 
 1. `assets/sense.template.json`을 `sense.json`으로 복사해 **에이전트가 초안**을 쓴다:
    `keyword` · `gl` · `domain`(분야) · `anchor_terms`(카테고리어 — 키워드 자신 + 동의어 · 하위 형태) · `seeds`(상황 탐침어 2~4개) ·
-   `exclude`(다른 뜻 · 인접 카테고리 canonical 정규식) · `focal_brand` · `competitors`(5개 이내).
+   `exclude`(다른 뜻 · 인접 카테고리 canonical 정규식) · `focal_brand` · `competitors`(5개 이내) ·
+   `brand_lines`(선택 — `{브랜드: [제품 라인 이름]}`. 브랜드명 없이 라인 이름만 든 검색어를 그 브랜드의 검색으로 센다).
 2. 초안을 표로 **사용자에게 보여 주고 확인**받는다. «맞아»를 받은 뒤에만 `confirmed_by_user: true`로 바꾼다.
    스크립트는 `true`가 아니면 멈춘다 — 뜻 고정을 LLM 판정으로 대신하지 않는다. 같은 입력에 다른 뜻이 고정되면 지도가 재현되지 않는다.
    - 뜻이 여럿인 키워드 예: `마스크`(분야 «뷰티 · 시트 마스크») → `exclude`: `kf94|kf80|덴탈|비말|방역`
@@ -156,6 +157,8 @@ metadata:
      `스키(?!니…)` · `젤(?!리)`. 새 짧은 패턴은 `selftest_cep.py`의 `COLLISION_WORDS`에 반례를 넣어 검사한다
    - 배포 사전은 예시 카테고리(선크림 · 캠핑 의자)의 테마를 담고 있다. 카테고리와 무관한 테마(화장품 문제 · 캠핑 장소 등)는
      복사본에서 지우거나 바꾼다 — 남겨 두면 그 말이 우연히 든 검색어가 엉뚱한 CEP가 된다
+   - 제품 라인 이름만으로 검색되는 브랜드(«브랜드 + 라인 + 카테고리어»와 «라인 + 카테고리어»가 함께 나오는 경우)는 `sense.json` `brand_lines`에
+     라인 이름을 적는다. 적지 않으면 그 검색이 미분류로 남아 그 브랜드의 연결이 실제보다 낮게 나온다. 받은 검색어에서 브랜드명과 함께 나온 라인 이름만 넣는다
    - `brands`에 기준 · 경쟁 브랜드는 자동으로 더해진다. 그 밖의 브랜드는 STEP 4 뒤 상위 볼륨 검색어에서 보강한다 —
      빠진 브랜드는 논브랜드로 집계돼 «미점유»를 부풀린다(T8)
 
@@ -184,7 +187,7 @@ path_finder(keyword="선크림", gl="kr", time_point="curr", limit=20)   # 파�
 
 ```bash
 python3 scripts/ledger.py add --ledger ledger.jsonl --tool path_finder --step 경로 \
-    --raw raw/path_pilot.json --limit 20 --purpose "파일럿 — r 실측"
+    --raw raw/path_pilot.json --limit 20 --purpose "경로 시험 조회 · 경로마다 검색어 수 확인"
 python3 scripts/path_gate.py --budget 6000 --ledger ledger.jsonl --reserve 1500 \
     --limit 60 --pilot raw/path_pilot.json
 ```
@@ -338,11 +341,14 @@ python3 scripts/render_report.py report.json -o report.html     # 계약 위반�
 
    | 후보 | 기준 [가정] | 근거 강도가 «낮음»이 되는 때 |
    |---|---|---|
-   | 품목보다 빠르게 는다 · 품목과 달리 준다 | 상황 증감률 − 품목 대표 검색어 증감률이 ±10%p 이상 | 추세 판정이 보합 · 빈 달이 있는 검색어를 뺌 · 월별 검색량을 받은 몫이 절반 미만 |
-   | 검색이 많은 달이 품목과 다르다 | 상황의 검색이 많은 달이 품목의 달과 하나도 겹치지 않음 | 사전 낱말이 긴 낱말의 앞부분에 걸린 비중 30% 이상 · 기준월을 넣으면 순위가 달라짐 |
-   | 상황 안 비중이 달라진다 | 순위 상황 대표 검색어 월 합 안 비중이 2%p 이상 변화 | 추세 후보와 같음 |
-   | 브랜드로 이어지는 몫이 다르다 | 브랜드 검색 비중이 구매 상황 전체와 15%p 이상 다름, 또는 경로에서 브랜드 검색이 함께 나온 몫이 전체와 30%p 이상 다름 | 경로에서만 보이고 경로가 10건 미만 |
+   | 품목보다 빠른 증가 · 품목과 다른 감소 | 상황 증감률 − 품목 대표 검색어 증감률이 ±10%p 이상 | 추세 판정이 보합 · 브랜드 없는 검색만의 판정이 상황 전체와 다름 · 빈 달이 있는 검색어를 뺌 · 월별 검색량을 받은 몫이 절반 미만 |
+   | 검색이 많은 달이 품목과 다름 | 상황의 검색이 많은 달이 품목의 달과 하나도 겹치지 않음 | 사전 낱말이 긴 낱말의 앞부분에 걸린 비중 30% 이상 · 기준월을 넣으면 순위가 달라짐 |
+   | 상황 안 비중 변화 | 순위 상황 대표 검색어 월 합 안 비중이 2%p 이상 변화 | 추세 후보와 같음 |
+   | 브랜드로 이어지는 몫이 다름 | 브랜드 검색 비중이 구매 상황 전체와 15%p 이상 다름, 또는 경로에서 브랜드 검색이 함께 나온 몫이 전체와 30%p 이상 다름 | 경로에서만 보이고 경로가 10건 미만 |
 
+   - 증감 사실은 범위가 둘이다: `S1_YOY` · `S1_ABS` · 비중은 브랜드명이 든 검색까지 합친 상황 전체, `S1_NBYOY` · `S1_NBABS`는 브랜드 없는 검색만.
+     둘의 판정이 다르면 그 상황의 추세 후보는 근거 강도가 «낮음»이 된다. `S1_KW` · `S1_GRP`는 그 상황 값이 나온 검색어 수 · 묶음 수다.
+     `S1_NB` · `S1_ALL`은 같은 기간(순위 기간)의 값이다. `B_FOCAL` · `B_FOCAL_SHARE`는 자사 이름(제품 라인 이름 포함)이 든 검색 전체로, 구매 상황 밖 검색까지 센다
    - 분모가 10 미만인 비율 사실(경로 몫)에는 `small_base` 가 붙고 문장에 쓰면 조립이 거부된다. 대신 «N건 중 M건» 사실(`S1_PATH_N` · `S1_PATH_B`)을 쓴다
    - 순위 기준 미만 상황은 후보에 넣지 않고 표에만 둔다
 2. **해석** — 에이전트가 `analysis.json` 에 답(`lede`) · 한 장 제목(`headings.summary`) · 받치는 사실(`support`) · 메시지 2~4(`about` 은 후보 번호) ·
@@ -353,7 +359,7 @@ python3 scripts/render_report.py report.json -o report.html     # 계약 위반�
    - 이 스킬의 검사: 방향어와 증감 값의 부호 · 검색 행동을 점유 · 연상 · 선호 · 사람 수로 쓰지 않기 · 원인 단정 금지 · 순위 기준 미만 상황을 답 · 헤드라인에 쓰지 않기 ·
      «가장 큰» 상황 = 브랜드 없는 검색 1위 · 보합 판정 상황의 증감에만 기댄 메시지는 (가설)
    - 검토 PASS 가 없으면 경계 문장에 초안 표시가 붙는다. `--require-review` 를 주면 PASS 없이는 조립하지 않는다(밖으로 내보낼 때 쓴다)
-- `provenance.calls`는 `ledger.jsonl` 그대로다. 렌더하면 `report.calls.csv` · `report.cost.json`이 옆에 나온다.
+- `provenance.calls`는 `ledger.jsonl`의 호출 · 비용 · 반환 수 · 원본 파일 그대로이고, 조건과 목적 칸만 화면 말로 바꿔 싣는다(파라미터 원문은 원장에 남는다). 렌더하면 `report.calls.csv` · `report.cost.json`이 옆에 나온다.
 
 ## 산출물
 
@@ -391,7 +397,7 @@ cep_brand.csv
 - `ledger.jsonl` — 호출마다 `id` · `step` · `at` · `tool` · `params` · `purpose` · `returned` · `cost` · `raw` · `data_through` · `status`
   (+ `limit` · `truncated` · `reused_from`)
 - `out/cep_map.json` — `meta`(기준월 · 조회일 · 지연 · 창 · 게이트 · 수집 범위 · 절단 호출 · 분류율 · 제외 · 미반환) ·
-  `ceps`(위 행 + 월별 `series` + `season_index`) · `brands` · `unclassified_top`
+  `ceps`(위 행 + 월별 `series` + 브랜드명이 없는 대표 검색어만의 월 합 `series_nonbrand` · `chip_keywords` + `season_index`) · `brands` · `unclassified_top`
 - `out/cep_summary.md` — 머리 정보 · 상황 CEP 표(순위 · 논브랜드 하한~상한 · 추세 · 성수기 · 브랜드 연결) · 미분류 상위 · 라벨 규약
 - `out/brief.md` · `out/facts.json` · `out/candidates.json` · `out/analysis.template.json` · `out/review_task.md` · `out/review.json` — STEP 8 의 해석 입력과 검토 기록
 - `report.json` · `report.html` · `report.calls.csv` · `report.cost.json`
@@ -440,8 +446,11 @@ cep_brand.csv
 이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고,
 `scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 호출 기록은 렌더러가 검사한다.
-`assets/report.example.json`은 이 스킬의 견본이다 — 합성 픽스처에 `assets/fixtures/analysis.json`(해석)과 `review.json`(독립 검토 기록)을 넣어
-`build_report.py assemble --require-review`가 만든 모양 그대로다(부제의 합성 표시는 `--subtitle-note`).
+`assets/report.example.json`은 실측 예시(조회일 2026-12-08)이고, `assets/fixtures/`는 자가검증용 합성 자료다.
+견본은 `build_report.py assemble --require-review`가 만든 모양 그대로다(부제의 «실측 예시» 표시는 `--subtitle-note`).
+견본에 쓴 상황 사전은 `assets/themes.json`에서 선크림에 맞지 않는 상황을 덜고 낱말을 보탠 것이고, 뜻 고정 파일은
+`assets/sense.sunscreen-kr.example.json`에 자사 제품 라인 이름(`brand_lines`)을 더한 것이다. 쓴 설정의 범위는 견본의 데이터 범위와 부록에 적혀 있다.
+`assets/fixtures/report.expected.json`은 합성 자료를 다시 조립한 기대 출력이며 `selftest_cep.py`가 대조한다(`REWRITE_EXPECTED=1`로 다시 쓴다).
 렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
 첫 화면 경계 문장(`boundary`): «(기준월)까지의 검색에서 본 구매 상황(CEP · 사람들이 (키워드)를 떠올리는 때 · 장소 · 대상 · 고민) 지도입니다.
@@ -463,8 +472,8 @@ cep_brand.csv
 
 | 받침 섹션(`kind` · 접힘) | 넣는 것 | 지표 · 차트 |
 |---|---|---|
-| `trend` | 상황별 작년 같은 12개월 vs 최근 12개월(기준 · 비교 · 절대 증감 · 증감률 · 판정, 순위 기준 미만 행은 비고) | 표(`base` · `compare` · `abs_change` · `pct_change`) |
-| `structure` | 구매 상황 지도 표 · 작년 대비 × 브랜드 검색 비중 · 브랜드 × 구매 상황 표 · 품목과 다르게 움직이는 상황 후보 표(번호 · 무엇이 다른가 · 근거 강도) | 표 · scatter |
+| `trend` | 상황별 작년 같은 12개월 vs 최근 12개월(기준 · 비교 · 절대 증감 · 증감률 · 판정 · 브랜드 없는 검색만의 증감률, 순위 기준 미만 행은 비고) | 표(`base` · `compare` · `abs_change` · `pct_change`) |
+| `structure` | 구매 상황 지도 표(순위는 하한 기준 · 상한 · 상한으로 매긴 순위(참고) · 기준월 포함 순위 · 브랜드 연결) · 작년 대비 × 브랜드 검색 비중 · 브랜드 × 구매 상황 표 · 품목과 다르게 움직이는 상황 후보 표(번호 · 무엇이 다른가 · 근거 강도) | 표 · scatter |
 | `appendix` | 계산 규칙 · 후보 기준 [가정] · 독립 검토 기록 · 미분류 상위 검색어 + 렌더러의 사실 목록 · 호출 순서 · 로그 · 비용 | 표 · 사실 목록 |
 
 화면 말: 사전 테마의 «축:» 접두사(`사람:` · `시점:` …)는 이름에서 빼고 «종류» 열(대상 · 때 · 장소 · 고민 · 계기 · 목표)로 보인다.

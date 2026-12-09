@@ -38,7 +38,7 @@ MAP_COLS = ["keyword", "canonical", "bucket", "kind", "stage", "group_id", "grou
             "volume_total_stage1", "volume_y0", "complete_y0", "complete_3y", "has_demography",
             "excluded_reason", "alias_suspect_brand", "api_volume_trend_do_not_use"]
 # 응답 키 기준 표시 이름 — 구간 경계는 API 사양 확인 전 [가정]
-AGE_LABEL = {"a13": "10대", "a20": "20대 초반", "a25": "20대 후반", "a30": "30대", "a40": "40대", "a50": "50대 이상"}
+AGE_LABEL = {"a0": "12세 이하", "a13": "10대", "a20": "20대 초반", "a25": "20대 후반", "a30": "30대", "a40": "40대", "a50": "50대 이상"}
 REASON = {"alone": "브랜드명 단독(다른 품목 수요 포함 — 순위·점유 밖, brand_alone_12m 로 따로)",
           "off_genre": "분야어 없는 검색(분야 밖 수요 섞임 — 순위·점유 밖)", "excluded": "exclude 정규식"}
 
@@ -200,6 +200,7 @@ def main():
                 "comp12": comp12 if yo else None, "yoy": pct(comp12, base12) if yo and base12 >= gate12 else None,
                 "yoy_gated": 1 if (not yo or base12 < gate12) else 0,
                 "yoy3": pct(comp3, base3) if q3 and base3 >= gate3 else None,
+                "base3": base3 if q3 else None, "comp3": comp3 if q3 else None,
                 "f3": f3, "y2": sum(g["y2"] for g in f3) if f3 else None, "y1": sum(g["y1"] for g in f3) if f3 else None,
                 "y0": sum(g["y0"] for g in f3) if f3 else None}
     brands_present = [b for b in cfg["brands"] if B[b]["lo"] > 0]
@@ -357,6 +358,13 @@ def main():
                   "min_demo_coverage": a.min_demo_coverage, "top": a.top},
         "totals": {"brands_lo": tot_brand, "genre_lo": tot_genre, "genre_hi": tot_genre_hi,
                    "nonbrand_lo": B[NONBRAND]["lo"], "compare_lo": B[COMPARE]["lo"]},
+        # 사전의 세는 범위 — 브랜드 수와 브랜드 하나에 넣은 모델 이름 수(가장 적은 · 가장 많은)
+        "dictionary": {"brands": len(cfg["brands"]), "genre_terms": len(cfg.get("genre_terms") or []),
+                       "variants_min": min(len(cfg["variants"][b]) for b in cfg["brands"]),
+                       "variants_max": max(len(cfg["variants"][b]) for b in cfg["brands"])},
+        # 품목 전체의 최근 3개월 전년비 — 두 기간 모두 값이 있는 묶음끼리(브랜드의 yoy_3m 과 같은 규칙 · 견줄 기준)
+        "genre_3m": (lambda b3, c3: {"base": b3, "compare": c3, "yoy": pct(c3, b3) if b3 >= gate3 else None})(
+            sum(B[b]["base3"] or 0 for b in buckets), sum(B[b]["comp3"] or 0 for b in buckets)),
         "rows_in": n_raw, "rows_merged": merged, "groups": len(G),
         "dup_rows": sum(1 for k in counted if dm[k]["rep"] != k),
         "rank_flips": [b for b in order_lo if rank_lo[b] != rank_hi[b]],

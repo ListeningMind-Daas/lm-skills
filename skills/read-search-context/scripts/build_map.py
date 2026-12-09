@@ -72,31 +72,31 @@ function draw(){var L=shown('pre',1),R=shown('post',1),a={v:0},b={v:0};place(L,a
   nodes.push('<g class="nd seed"><circle cx="0" cy="'+cy+'" r="7"/><text x="0" y="'+(cy-12)+'" text-anchor="middle">'+esc(D.seed)+'</text></g>');
   vp.innerHTML=links.join('')+nodes.join('');svg.classList.toggle('dim',!!sel);
   try{var bb=vp.getBBox(),m=16;svg.setAttribute('viewBox',(bb.x-m)+' '+(bb.y-m)+' '+(bb.width+2*m)+' '+(bb.height+2*m))}catch(_){}}
-function vol(k){var m=D.kw[k];return m&&m.v!==null&&m.v!==undefined?Number(m.v).toLocaleString():'–'}
-function info(){if(!sel){panel.innerHTML='<span class="mute">맵에서 검색어를 누르면 시드부터 그 검색어까지의 경로가 여기에 나온다.</span>';return}
+function vol(k){var m=D.kw[k];return m&&m.v!==null&&m.v!==undefined?Number(m.v).toLocaleString():'없음'}
+function info(){if(!sel){panel.innerHTML='<span class="mute">맵에서 검색어를 누르면 분석 키워드부터 그 검색어까지의 경로가 여기에 나옵니다.</span>';return}
   var n=kids(sel),p=pathOf(sel),ks=chain(sel).map(function(c){return kids(c)});
   var h='<div class="crumb">'+p.map(function(x){return '<span'+(x===n.label?' class="cur"':'')+'>'+esc(x)+'</span>'}).join('<i>›</i>')+'</div>';
-  h+='<p class="mute">이 지점을 지나는 경로 '+n.n+' / '+D.total+' · 서로 다른 흐름 '+n.s+(n.s===1&&n.n>1?' — 흐름이 하나라 «가장 흔한»으로 읽지 않는다':'')+'</p>';
-  h+='<table><tr><th>검색어</th><th>경로 수</th><th>흐름 수</th><th>월 검색량(건 · «–» 값 없음)</th><th>묶인 표기</th></tr>'+ks.map(function(x){var m=D.kw[x.k]||{};
+  h+='<p class="mute">이 지점을 지나는 경로 '+n.n+' / '+D.total+' · 서로 다른 흐름 '+n.s+(n.s===1&&n.n>1?' · 흐름이 하나라 «가장 흔한»으로 읽지 않습니다':'')+'</p>';
+  h+='<table><tr><th>검색어</th><th>경로 수</th><th>흐름 수</th><th>월 검색량(건)</th><th>묶인 표기</th></tr>'+ks.map(function(x){var m=D.kw[x.k]||{};
     return '<tr><td>'+esc(x.label)+(m.b==='ours'?'<span class="tag ours">우리</span>':m.b==='competitor'?'<span class="tag comp">경쟁</span>':'')+'</td><td class="n">'+x.n+'</td><td class="n">'+x.s+'</td><td class="n">'+vol(x.k)+'</td><td>'+esc(m.var||'')+'</td></tr>'}).join('')+'</table>';
   var keys={};ks.forEach(function(x){keys[x.k]=1});var td=(D.todo||[]).filter(function(a){return a.keys.some(function(k){return keys[k]})});
-  h+=td.length?'<div class="mute" style="margin-top:8px">이 경로에 걸린 할 일</div><ul class="todo">'+td.map(function(a){return '<li><b>'+esc(a.id)+'</b> '+esc(a.title)+' <span class="mute">· '+esc(a.owner_role)+' · '+esc(a.keywords.join(' · '))+'</span></li>'}).join('')+'</ul>'
-    :'<p class="mute">이 경로에 걸린 할 일은 없다.</p>';
+  h+=td.length?'<div class="mute" style="margin-top:8px">이 경로에 해당하는 할 일</div><ul class="todo">'+td.map(function(a){return '<li><b>'+esc(a.id)+'</b> '+esc(a.title)+' <span class="mute">· '+esc(a.owner_role)+' · '+esc(a.keywords.join(' · '))+'</span></li>'}).join('')+'</ul>'
+    :'<p class="mute">이 경로에 해당하는 할 일은 없습니다.</p>';
   h+='<div class="ask"><input id="ask" type="text" placeholder="이 경로에 대해 물을 것 (예: 이 다음 검색에 무엇을 내야 하나?)" aria-label="질문"><button id="mk" type="button">질문 만들기</button></div><div id="out"></div>';
   panel.innerHTML=h+'<p><button id="clr">선택 해제</button></p>'}
-function prompt_of(){var n=kids(sel),p=pathOf(sel),ks=chain(sel).map(function(c){return kids(c)}),q=(document.getElementById('ask').value||'').trim()||'이 경로의 검색 목적과 할 일을 정리해 줘.';
-  var L=['아래 «검색 맥락» 경로 데이터만 근거로 답해 줘. 데이터에 없는 수치 · 원인은 지어내지 말고 «데이터로 알 수 없다»고 해 줘.',
-    '경로는 집계된 세션 인접 검색이며 한 사람의 여정이 아니다. 구매 · 전환은 이 데이터로 답할 수 없다.','',
-    '시드: '+D.seed+' · 국가 '+D.gl+' · 조회일 '+D.day+' · 받은 경로 '+D.total+'개'+(D.trunc?' (요청 수와 같아 전체 경로가 아니다)':''),
+function prompt_of(){var n=kids(sel),p=pathOf(sel),ks=chain(sel).map(function(c){return kids(c)}),q=(document.getElementById('ask').value||'').trim()||'이 경로의 검색 목적과 할 일을 정리해 주세요.';
+  var L=['아래 «검색 맥락» 경로 데이터만 근거로 답해 주세요. 데이터에 없는 수치 · 원인은 지어내지 말고 «데이터로 알 수 없다»고 답해 주세요.',
+    '경로는 집계된 검색 순서이며 한 사람의 여정이 아닙니다. 구매 · 전환은 이 데이터로 답할 수 없습니다.','',
+    '분석 키워드: '+D.seed+' · 국가 '+D.gl+' · 조회일 '+D.day+' · 받은 경로 '+D.total+'개'+(D.trunc?' (요청한 수와 같아 전체 경로가 아님)':''),
     '고른 경로: '+p.join(' › '),'이 지점을 지나는 경로 '+n.n+'개 · 서로 다른 흐름 '+n.s+'개','',
     '검색어별 (경로 수 · 흐름 수 · 월 검색량):'];
-  ks.forEach(function(x){L.push('- '+x.label+' — 경로 '+x.n+' · 흐름 '+x.s+' · 검색량 '+(vol(x.k)==='–'?'값 없음':vol(x.k)+'건'))});
-  var nx=(n.c||[]).slice(0,5);if(nx.length){L.push('','이 검색어 다음에 오는 검색:');nx.forEach(function(c){L.push('- '+c.label+' — 경로 '+c.n+' · 흐름 '+c.s)})}
+  ks.forEach(function(x){L.push('- '+x.label+': 경로 '+x.n+' · 흐름 '+x.s+' · 검색량 '+(vol(x.k)==='없음'?'값 없음':vol(x.k)+'건'))});
+  var nx=(n.c||[]).slice(0,5);if(nx.length){L.push('','이 검색어 다음에 오는 검색:');nx.forEach(function(c){L.push('- '+c.label+': 경로 '+c.n+' · 흐름 '+c.s)})}
   var td=(D.todo||[]).filter(function(a){return a.keys.some(function(k){return ks.some(function(x){return x.k===k})})});
-  if(td.length){L.push('','리포트의 할 일 중 이 경로에 걸린 것:');td.forEach(function(a){L.push('- '+a.id+' '+a.title+' ('+a.owner_role+')')})}
+  if(td.length){L.push('','리포트의 할 일 중 이 경로에 해당하는 것:');td.forEach(function(a){L.push('- '+a.id+' '+a.title+' ('+a.owner_role+')')})}
   L.push('','질문: '+q);return L.join('\n')}
 function copy(t){var o=document.getElementById('out');o.innerHTML='<textarea readonly aria-label="복사할 질문"></textarea><p class="mute" id="cs"></p>';var ta=o.querySelector('textarea');ta.value=t;ta.focus();ta.select();
-  var cs=document.getElementById('cs'),done=function(){cs.textContent='복사했다 — 지금 쓰는 AI 대화창(ChatGPT · Claude · Gemini 등)에 붙여 넣는다.'},fail=function(){cs.textContent='자동 복사가 막혔다 — 위 글을 선택해 직접 복사한다(Ctrl/⌘+C).'};
+  var cs=document.getElementById('cs'),done=function(){cs.textContent='복사했습니다. 지금 쓰는 AI 대화창(ChatGPT · Claude · Gemini 등)에 붙여 넣습니다.'},fail=function(){cs.textContent='자동 복사가 막혔습니다. 위 글을 선택해 직접 복사합니다(Ctrl/⌘+C).'};
   try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){try{document.execCommand('copy')?done():fail()}catch(_){fail()}});else document.execCommand('copy')?done():fail()}catch(_){fail()}}
 function pick(id){sel=id;draw();info()}
 function apply(){vp.setAttribute('transform','translate('+view.x+','+view.y+') scale('+view.k+')')}
@@ -150,28 +150,28 @@ def main():
             "todo": todo, "gl": req.get("gl"), "day": req.get("queried_at"), "trunc": bool(s.get("truncated"))}
     e = html.escape
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    bound =(f"시드를 지나는 경로 중 받은 {s['returned_paths']}개(요청 {s.get('requested_limit') or '?'}개 · 현재 시점)를 그렸다. "
-             + ("받은 경로 수가 요청 수와 같아 전체 경로가 아니다. " if s.get("truncated") else "")
-             + "경로는 집계된 세션 인접 관계이며 한 사람의 여정이 아니다. 선 굵기는 경로 수이고 사람 수가 아니다.")
+    bound =(f"분석 키워드를 지나는 경로 중 받은 {s['returned_paths']}개(요청 {s.get('requested_limit') or '?'}개 · 현재 시점)를 그렸습니다. "
+             + ("받은 경로 수가 요청한 수와 같아 전체 경로가 아닙니다. " if s.get("truncated") else "")
+             + "경로는 집계된 검색 순서이며 한 사람의 여정이 아닙니다. 선 굵기는 경로 수이고 사람 수가 아닙니다.")
     def page_of(embed):
       return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            f'<title>경로 맵 — {e(tree["seed"])}</title><style>{CSS}</style></head><body{" class=embed" if embed else ""}><div class="wrap">'
-            + ("" if embed else f'<div><div class="mute">read-search-context · {e(str(req.get("gl")))} · 조회일 {e(str(req.get("queried_at")))}</div><h1>경로 맵 — {e(tree["seed"])}</h1></div>')
+            f'<title>경로 맵: {e(tree["seed"])}</title><style>{CSS}</style></head><body{" class=embed" if embed else ""}><div class="wrap">'
+            + ("" if embed else f'<div><div class="mute">read-search-context · {e(str(req.get("gl")))} · 조회일 {e(str(req.get("queried_at")))}</div><h1>경로 맵: {e(tree["seed"])}</h1></div>')
             + f'<div class="box bound">{e(bound)}</div>'
             f'<div class="box"><div class="bar"><input id="q" type="search" placeholder="검색어 찾기" aria-label="검색어 찾기" autocomplete="off">'
             f'<button id="all" type="button">목록</button><button id="fit" type="button">맞춤</button>'
-            f'<span class="mute hint">왼쪽 = 앞 검색 · 오른쪽 = 뒤 검색 · 네 걸음까지 · 단계마다 상위 세 개 먼저 [가정] · 휠로 확대, 끌어서 이동</span></div>'
+            f'<span class="mute hint">왼쪽은 앞 검색 · 오른쪽은 뒤 검색 · 네 걸음까지 · 단계마다 경로 수가 많은 세 개 먼저 [가정] · 휠로 확대, 끌어서 이동</span></div>'
             f'<div class="list" id="list" hidden></div></div>'
             f'<div class="box stage"><svg id="map" role="img" aria-label="경로 맵" preserveAspectRatio="xMidYMid meet"><g id="vp"></g></svg></div>'
             f'<div class="box" id="sel"></div>'
-            f'<p class="mute foot">검색량 «–» 은 값이 돌아오지 않은 검색어다(0 이 아니다) [데이터 공백].{"" if embed else " 해석은 리포트(report.html)에 있다."}</p></div>'
+            f'<p class="mute foot">검색량 «없음»은 값이 돌아오지 않은 검색어입니다(0 이 아닙니다) [데이터 공백].{"" if embed else " 해석은 리포트(report.html)에 있습니다."}</p></div>'
             f'<script type="application/json" id="d">{blob}</script><script>{JS}</script></body></html>')
     pathlib.Path(a.out).write_text(page_of(False), encoding="utf-8")
     print(f"경로 맵 → {a.out} · 검색어 묶음 {len(kw)}개 · 할 일 {len(todo)}개" + ("" if todo else " (out/todo.json 없음 — assemble 뒤에 돌리면 할 일이 붙는다)"))
     if a.embed:
         rp = pathlib.Path(a.embed)
         doc = rp.read_text(encoding="utf-8")
-        frame = (f'<div class="rsc-map" data-map="context-map" id="context-map" data-kw-target><iframe title="경로 맵 — {e(tree["seed"])}" srcdoc="{html.escape(page_of(True), quote=True)}" '
+        frame = (f'<div class="rsc-map" data-map="context-map" id="context-map" data-kw-target><iframe title="경로 맵: {e(tree["seed"])}" srcdoc="{html.escape(page_of(True), quote=True)}" '
                  f'allow="clipboard-write" loading="lazy" style="width:100%;height:960px;border:0;display:block"></iframe></div>')
         doc, k = re.subn(r'<div class="rsc-map" data-map="context-map"[^>]*>.*?</iframe></div>', lambda m: frame, doc, count=1, flags=re.S)
         if not k:

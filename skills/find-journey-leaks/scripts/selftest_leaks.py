@@ -111,7 +111,7 @@ def alias_cases():
     return bad
 
 
-NOTE = "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다"
+NOTE = "합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님"       # 합성 기대 파일(assets/fixtures/report.expected.json) 부제용
 
 
 def mini_analysis(cands):
@@ -411,11 +411,11 @@ def main():
         msgs = [b for b in rep["sections"][0]["blocks"] if b.get("type") == "message"]
         ok(len(msgs) == len(an["messages"]) and all(m.get("strength") == "낮음" and m.get("note") for m in msgs), "메시지의 근거 강도 · 메모가 후보에서 오지 않았다", [m.get("strength") for m in msgs])
         tasks = next((b for b in rep["sections"][0]["blocks"] if b.get("type") == "tasks"), {}).get("items") or []
-        ok(tasks and "_COMP}}" in tasks[0]["kpi"]["baseline"] and tasks[0].get("keywords") == ["런닝화 순위"], "권고의 기준값(대상 자리의 경로 수) · 검색어 칩이 틀렸다", tasks[:1])
+        ok(tasks and "baseline" not in tasks[0]["kpi"] and tasks[0].get("keywords") == ["런닝화 순위"], "권고의 기준값 칸은 비워 둔다(사내 지표의 시험 전 값은 이 자료에 없다) · 검색어 칩이 틀렸다", tasks[:1])
         # 검토 기록 — 해석 파일 지문에 묶인다 · PASS 뒤에 고치면 무효 · 세 번째 REVISE 에서 멈춘다
         rc, out = run([BLD, "review-task", RES, "--analysis", str(AN)], t)
         task = (o / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
-        ok(rc == 0 and "쓰지 않은 검토자" in task and "T_COMP" in task and "판정: PASS | REVISE" in task and "두 분모" in task and "분모 3" in task
+        ok(rc == 0 and "쓰지 않은 검토자" in task and "T_COMP" in task and '"verdict"' in task and "두 분모" in task and "분모 3" in task
            and "런닝화 순위 → 나이키 페가수스" in task, "review-task 가 과제(기준 · 사실 · 자리 표 · 이음 · 해석)를 내지 않는다", out)
         run([BLD, "review", RES, "--analysis", str(AN), "--verdict", "PASS", "--by", "시험 검토자", "--date", "2026-11-28"], t)
         rc, out = run([BLD, "assemble", RES, "--analysis", str(AN), "-o", "report_ok.json", "--require-review"], t)
@@ -430,7 +430,7 @@ def main():
             rc, out = run([BLD, "review", RES, "--analysis", "edited.json", "--verdict", "REVISE", "--by", "시험 검토자"], t)
         ok(rc == 3 and "세 번째 REVISE" in out, "세 번째 REVISE 에서 멈추지 않는다", out)
         # 견본 — 픽스처의 검토 기록(실제 쓰지 않은 검토자의 판정)이 해석 지문과 맞아야 통과로 조립되고, 견본은 지금 빌더 출력과 같아야 한다
-        saved = json.loads((ROOT / "assets" / "report.example.json").read_text(encoding="utf-8"))
+        saved = json.loads((FIX / "report.expected.json").read_text(encoding="utf-8"))
         strip = lambda r: {k: v for k, v in r.items() if k != "provenance"}
         ex_args = [BLD, "assemble", RES, "--label", "러닝화", "--analysis", str(AN), "-o", "ex.json", "--estimate", "1789", "--subtitle-note", NOTE]
         fixrev = json.loads((FIX / "review.json").read_text(encoding="utf-8")) if (FIX / "review.json").is_file() else []
@@ -451,8 +451,8 @@ def main():
         fresh = json.loads((t / "ex.json").read_text(encoding="utf-8")) if rc == 0 else {}
         ok(saved["meta"]["title"].startswith("러닝화 ") and CAT not in saved["meta"]["title"] and CAT in rep["meta"]["title"],
            "제목의 품목 이름: --label 을 주면 사람이 읽는 이름이, 없으면 파일 식별자가 나와야 한다(견본은 «러닝화»)", saved["meta"]["title"])
-        ok(saved["meta"]["subtitle"].startswith(NOTE), "assets/report.example.json 부제에 합성 픽스처 표시가 없다", saved["meta"]["subtitle"])
-        ok(rc == 0 and strip(fresh) == strip(saved), "assets/report.example.json 이 지금 빌더 · 픽스처 해석과 다르다 — 견본을 다시 만든다", out)
+        ok(saved["meta"]["subtitle"].startswith(NOTE), "assets/fixtures/report.expected.json 부제에 합성 픽스처 표시가 없다", saved["meta"]["subtitle"])
+        ok(rc == 0 and strip(fresh) == strip(saved), "assets/fixtures/report.expected.json 이 지금 빌더 · 픽스처 해석과 다르다 — 합성 기대 파일을 다시 만든다", out)
 
         # 경쟁 지형 모드(내 브랜드 없음)도 리포트까지 간다
         run([f"{S}/make_leak_dict.py", "--gl", "kr", "--seeds", "런닝화,러닝화 추천", "--competitor", "나이키;nike",
@@ -508,6 +508,17 @@ def main():
     # 견본 리포트
     rc, out = run([f"{S}/render_report.py", str(ROOT / "assets" / "report.example.json"), "--check"], ROOT)
     ok(rc == 0 and "⚠" not in out, "assets/report.example.json 이 렌더링 계약을 어기거나 경고를 낸다", out)
+    rc, out = run([f"{S}/render_report.py", str(FIX / "report.expected.json"), "--check"], ROOT)
+    ok(rc == 0 and "⚠" not in out, "assets/fixtures/report.expected.json 이 렌더링 계약을 어기거나 경고를 낸다", out)
+    # 실측 견본 — 이 스킬의 것 · 실측 예시 표시 · 검토 통과본 · 싣지 않는 문자열 없음
+    ex_txt = (ROOT / "assets" / "report.example.json").read_text(encoding="utf-8")
+    ex = json.loads(ex_txt)
+    ok(ex["meta"].get("skill") == "find-journey-leaks" and "실측 예시" in ex["meta"].get("subtitle", ""),
+       "assets/report.example.json 이 이 스킬의 실측 예시가 아니다(meta.skill · 부제)", ex["meta"])
+    ok(ex["meta"].get("review") == "PASS" and "판정 전 초안" not in ex_txt and "고쳐 쓰기 판정" not in ex.get("boundary", ""),
+       "assets/report.example.json 에 초안 표시가 남아 있다", ex.get("boundary"))
+    banned = [w for w in ("합성", "used_credits", "monthly_used", "user_type", "LM-API-KEY", "/Users/", "99_Scratch", "운영 서버", "dev") if w in ex_txt]
+    ok(not banned, "assets/report.example.json 에 싣지 않는 문자열이 있다", banned)
 
     if fails:
         print(f"selftest_leaks 실패 {len(fails)}건")

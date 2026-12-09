@@ -31,6 +31,7 @@ SHARE_MIN = 30.0         # 낱말별 검색량 합에서 한 낱말이 이 비�
 SCREEN_MIN = 2           # 검색어에는 없고 화면 문장이 이만큼 이상이면 «화면에만 나오는 말»
 QUERY_ONLY_MIN = 1200    # 화면 문장에는 없고 검색량이 이만큼(건) 이상이면 «검색어에만 있는 말»
 STRONG_UNITS = 10        # 낱말이 든 검색어 · 화면 문장이 이보다 적으면 근거 강도 «낮음»
+SUSPECT_WORD_SHARE = 0.2  # 낱말 하나에서 더 긴 낱말 속 일치 의심이 이 비중 이상이면 위험 칸에 낱말별로 적는다
 UPPER, LOWER = "품목", "취향 표현"
 OWNER = "마케터 · 상품기획자"
 KIND_LABEL = {"pair": "다른 낱말은 따로 쓰이는데 함께 쓰인다", "avoid": "원하는 말이 아니라 피하는 말로 쓰인다",
@@ -77,6 +78,24 @@ def q(w):
     return f"«{w}»"
 
 
+def josa(word, with_final, without_final):
+    """이름 뒤 조사를 받침에 맞춘다(한글이 아니면 받침 없는 쪽)."""
+    ch = (word or " ").rstrip("»)] ")[-1:]
+    if "가" <= ch <= "힣":
+        return with_final if (ord(ch) - 0xAC00) % 28 else without_final
+    return without_final
+
+
+def shown_variants(name, variants, n=2):
+    """대표 낱말 옆에 적을 실제 표기 — 많이 나온 순서로, 앞 두 글자가 같은 활용형은 하나만. 대표 낱말과 같은 표기 하나뿐이면 비운다."""
+    kept = []
+    for v in [x for x in (variants or "").split("|") if x]:
+        if not any(v[:2] == k[:2] for k in kept):
+            kept.append(v)
+    kept = kept[:n]
+    return "" if kept in ([], [name]) else " · ".join(kept)
+
+
 def prepare(summary_path, ledger_path):
     """저장 결과에서 사실 · 후보 · 그림 · 표를 만든다. brief · review-task · assemble 이 같은 함수를 쓰므로 사실 ID 가 같다."""
     sp = pathlib.Path(summary_path)
@@ -88,7 +107,7 @@ def prepare(summary_path, ledger_path):
     led = load(ledger_path)
     calls = led.get("calls") or []
     ids_of = lambda tool: [c["id"] for c in calls if c["tool"] == tool]                     # noqa: E731
-    span = lambda ids: (ids[0] + (f"–{ids[-1]}" if len(ids) > 1 else "")) if ids else "원장"   # noqa: E731
+    span = lambda ids: (ids[0] + (f"~{ids[-1]}" if len(ids) > 1 else "")) if ids else "원장"   # noqa: E731
     cids, if_ids, ki_ids, serp_ids = [c["id"] for c in calls], ids_of("intent_finder"), ids_of("keyword_info"), ids_of("serp")
     kw, sumf = s["keyword"], sp.name
     sparse = s["verdict"].startswith("감각어 희소")
@@ -107,7 +126,7 @@ def prepare(summary_path, ledger_path):
     # ── 품목 합계(맥락)
     n_units = s["n_units"]
     F("C_UNITS", n_units, "개", LBL_REAL, "읽은 검색어 그룹 + 검색결과 화면 문장(같은 검색 · 같은 문장은 한 번)", sumf)
-    F("C_Q", s["n_query_groups"], "개", LBL_REAL, "검색어 그룹 수 — 같은 검색의 표기 중복 · 경계 밖 제외", f"{span(ki_ids)} · {sumf}")
+    F("C_Q", s["n_query_groups"], "개", LBL_REAL, "검색어 그룹 수(같은 검색의 표기 중복 · 분석 범위 밖 검색어 제외)", f"{span(ki_ids)} · {sumf}")
     F("C_S", s["n_serp_units"], "개", LBL_REAL, "검색결과 화면 문구를 문장으로 자르고 같은 문장을 한 번만 센 수", f"{span(serp_ids)} · {sumf}")
     F("C_TASTE", s.get("n_taste_units"), "개", LBL_EST, "맛 · 감정 낱말이 하나 이상 든 검색어 그룹 · 화면 문장 수(사전 매칭)", sumf)
     F("C_DENS", round(s["taste_density"] * 100, 1), "%", LBL_EST, "맛 · 감정 낱말이 든 검색어 그룹 · 화면 문장 ÷ 전체", sumf, small_base=n_units)
@@ -115,17 +134,17 @@ def prepare(summary_path, ledger_path):
     F("C_PAIRS", s["n_tribes"], "개", LBL_EST, "구성 낱말 2개 이상인 함께 쓰인 묶음 수", sumf)
     F("C_SERP_KW", len(s["serp_keywords"]), "개", LBL_REAL, "검색결과 화면을 조회한 검색어 수", span(serp_ids))
     F("C_TRUNC", s["n_truncated_calls"], "건", LBL_REAL, "연관 검색어 호출 중 받은 수가 요청 수에 닿은 호출(더 있을 수 있다)", f"{span(if_ids)} · {o['collection']}")
-    F("C_COST", sum(c.get("cost") or 0 for c in calls), "크레딧", LBL_REAL, "호출 원장 cost_detail.total_cost 합", span(cids))
+    F("C_COST", sum(c.get("cost") or 0 for c in calls), "크레딧", LBL_REAL, "호출 기록에 적힌 호출별 비용의 합", span(cids))
     F("C_HITS", s.get("n_word_hits"), "개", LBL_EST, "사전 낱말 적중 수", sumf)
     F("C_SUSPECT_N", s.get("n_boundary_suspect"), "개", LBL_EST, "적중 중 더 긴 낱말 속 앞부분 일치가 의심되는 수", sumf)
     F("C_SUSPECT", round(s.get("boundary_suspect_share", 0) * 100, 1), "%", LBL_EST, "경계 의심 적중 ÷ 낱말 적중", sumf, small_base=s.get("n_word_hits") or 0)
     vsum = sum(vol(w) for w in words)
-    F("C_WVOL", vsum or None, "건", LBL_EST, "낱말별 검색량(하한)의 합 — 한 검색어에 낱말이 둘이면 두 번 센다(비중의 분모로만 쓴다)", o["words"])
-    F("TH_AVOID", AVOID_MIN, "개", LBL_ASM, "후보 기준 — 피하는 쓰임이 이 수 이상이고 원하는 쓰임보다 적지 않으면 «피하는 말»", "build_report.py")
-    F("TH_SHARE", SHARE_MIN, "%", LBL_ASM, "후보 기준 — 낱말별 검색량 합에서 한 낱말이 이 비중 이상이면 «검색량이 치우친 말»", "build_report.py")
-    F("TH_SCREEN", SCREEN_MIN, "개", LBL_ASM, "후보 기준 — 검색어에는 없고 화면 문장이 이 수 이상이면 «화면에만 나오는 말»", "build_report.py")
-    F("TH_QONLY", QUERY_ONLY_MIN, "건", LBL_ASM, "후보 기준 — 화면 문장에는 없고 검색량이 이 값 이상이면 «검색어에만 있는 말»", "build_report.py")
-    F("TH_UNITS", STRONG_UNITS, "개", LBL_ASM, "근거 강도 기준 — 낱말이 든 검색어 · 화면 문장이 이 수 미만이면 «낮음»", "build_report.py")
+    F("C_WVOL", vsum or None, "건", LBL_EST, "낱말별 검색량(하한)의 합 · 한 검색어에 낱말이 둘이면 두 번 셈(비중의 분모로만 씀)", o["words"])
+    F("TH_AVOID", AVOID_MIN, "개", LBL_ASM, "후보 기준: 피하는 쓰임이 이 수 이상이고 원하는 쓰임보다 적지 않으면 «피하는 말»", "build_report.py")
+    F("TH_SHARE", SHARE_MIN, "%", LBL_ASM, "후보 기준: 낱말별 검색량 합에서 한 낱말이 이 비중 이상이면 «검색량이 치우친 말»", "build_report.py")
+    F("TH_SCREEN", SCREEN_MIN, "개", LBL_ASM, "후보 기준: 검색어에는 없고 화면 문장이 이 수 이상이면 «화면에만 나오는 말»", "build_report.py")
+    F("TH_QONLY", QUERY_ONLY_MIN, "건", LBL_ASM, "후보 기준: 화면 문장에는 없고 검색량이 이 값 이상이면 «검색어에만 있는 말»", "build_report.py")
+    F("TH_UNITS", STRONG_UNITS, "개", LBL_ASM, "근거 강도 기준: 낱말이 든 검색어 · 화면 문장이 이 수 미만이면 «낮음»", "build_report.py")
 
     # ── 낱말(주인공)
     W = []
@@ -140,15 +159,19 @@ def prepare(summary_path, ledger_path):
         F(f"{k}_UNITS", units, "개", LBL_EST, f"{q(name)} 나온 검색어 그룹 · 화면 문장 수", src)
         F(f"{k}_Q", n_(w, "query_hits"), "개", LBL_EST, f"{q(name)} 든 검색어 그룹 수", src)
         F(f"{k}_S", n_(w, "serp_units"), "개", LBL_EST, f"{q(name)} 나온 검색결과 화면 문장 수", src)
-        F(f"{k}_WANT", n_(w, "want_units"), "개", LBL_EST, f"{q(name)} 원하는 말로 쓰인 검색어 그룹 · 화면 문장 수(부정 표지 없음)", src)
-        F(f"{k}_AVOID", n_(w, "avoid_units"), "개", LBL_EST, f"{q(name)} 앞뒤에 «없는 · 덜한 · 안» 같은 부정 표지가 붙은 검색어 그룹 · 화면 문장 수", src)
+        F(f"{k}_WANT", n_(w, "want_units"), "개", LBL_EST, f"{q(name)} 부정 표지 없이 나온 검색어 그룹 · 화면 문장 수(한 문장에 부정 표지가 붙은 출현도 함께 있으면 피하는 쓰임에도 셈 · 글쓴이의 선호가 아니라 문장 표지 기준)", src)
+        F(f"{k}_AVOID", n_(w, "avoid_units"), "개", LBL_EST, f"{q(name)} 앞뒤에 «없는 · 덜한 · 안» 같은 부정 표지가 붙은 검색어 그룹 · 화면 문장 수(한 문장에 표지 없는 출현도 함께 있으면 원하는 쓰임에도 셈)", src)
         if n_(w, "avoid_units"):
             F(f"{k}_AVOID_SHARE", round((num(w["avoid_share"]) or 0) * 100, 1), "%", LBL_EST, f"{q(name)} 피하는 쓰임 ÷ 나온 수", src, small_base=units)
         if n_(w, "serp_exposure_lo"):
             F(f"{k}_EXPO", n_(w, "serp_exposure_lo"), "건", LBL_EST, f"{q(name)} 뜬 화면의 검색어 검색량 하한 합(읽은 수가 아니다)", src)
+        suspect = n_(w, "boundary_suspect") if "boundary_suspect" in w else 0
+        if suspect:
+            F(f"{k}_SUSPECT", suspect, "개", LBL_EST, f"{q(name)} 나온 검색어 그룹 · 화면 문장 가운데 더 긴 낱말 속 앞부분 일치로만 나온 수", src)
         avoid = n_(w, "avoid_units") > 0 and n_(w, "avoid_units") >= n_(w, "want_units")
         weak = units < STRONG_UNITS
-        W.append({"code": k, "name": name, "raw": w, "vol": vol(w), "units": units, "avoid": avoid,
+        W.append({"code": k, "name": name, "raw": w, "vol": vol(w), "units": units, "avoid": avoid, "suspect": suspect,
+                  "shown": shown_variants(name, w.get("variants")),
                   "share": facts.get(f"{k}_VSHARE", {}).get("value"),
                   "strength": "낮음" if weak else "중간",
                   "why_weak": f"낱말이 든 검색어 · 화면 문장 {units}개(기준 {STRONG_UNITS}개 미만)" if weak else ""})
@@ -201,17 +224,21 @@ def prepare(summary_path, ledger_path):
                 cand("query_only", w, f"검색량 {ref_(k + '_VOL')} · 화면 문장 {ref_(k + '_S')}", [f"{k}_VOL", f"{k}_S", f"{k}_Q"])
 
     # ── 핵심 그림 ① 낱말별 검색량(원함 · 피함) ② 낱말별 화면 문장 수 — 낱말 전체를 같은 순서로
-    mark = lambda w: f"{w['name']} · {w['raw']['axis']} · {'피함' if w['avoid'] else '원함'}"   # noqa: E731
+    mark = lambda w: f"{w['name']}{'(' + w['shown'] + ')' if w['shown'] else ''} · {w['raw']['axis']} · {'피함' if w['avoid'] else '원함'}"   # noqa: E731
     fig1 = {"type": "chart", "chart": "bar",
             "meta": {"title": "낱말별 검색량 · 원하는 말과 피하는 말",
-                     "takeaway": "막대 하나 = 낱말 하나 · «피함» = 피하는 쓰임이 원하는 쓰임보다 적지 않은 낱말 · 막대 없음 = 화면 문장에만 나온 낱말 [추정]",
+                     "takeaway": "막대 하나 = 사전의 대표 낱말 하나(괄호 안은 실제로 많이 나온 표기) · «피함» = 피하는 쓰임이 원하는 쓰임보다 적지 않은 낱말 · 막대 없음 = 화면 문장에만 나온 낱말 [추정]",
                      "period": "최신 12개월 합", "unit": "건",
                      "method": "낱말이 든 검색어 그룹의 그룹 최댓값 합(하한) · «피함»은 «없는 · 덜한» 같은 부정 표지 규칙",
-                     "source": o["words"], "limits": "표기 변형이 다른 검색이면 상한까지 클 수 있음 · 검색량은 맛 평가나 구매가 아님"},
+                     "source": o["words"], "limits": "표기 변형이 다른 검색이면 상한까지 클 수 있음 · 검색량은 맛 평가나 구매가 아님 · «원함» · «피함»은 부정 표지가 있는지로 가른 것이며 소비자의 선호가 아님"},
             "data": {"labels": [mark(w) for w in W], "values": [w["vol"] for w in W], "value_unit": "건"}}
+    q_only = any(w["vol"] and not n_(w["raw"], "serp_units") for w in W)
+    s_only = any(not w["vol"] and n_(w["raw"], "serp_units") for w in W)
+    fig2_take = "위 그림과 같은 순서 · 낱말이 나온 화면 문장 수" + (" · 검색량은 있는데 화면 문장이 없는 낱말 있음" if q_only else "") \
+        + (" · 위 그림에 막대가 없는 낱말은 화면 문장에만 나온 낱말" if s_only else "") + " [추정]"
     fig2 = {"type": "chart", "chart": "bar",
             "meta": {"title": "낱말별 검색결과 화면 문장 수",
-                     "takeaway": "위 그림과 같은 순서 · 검색량은 큰데 화면 문장이 없는 낱말과 그 반대인 낱말 보기 [추정]",
+                     "takeaway": fig2_take,
                      "period": "검색결과 화면 저장 스냅샷", "unit": "개",
                      "method": "낱말이 나온 화면 문장 수(같은 문장은 한 번)", "source": o["words"],
                      "limits": "화면 문장은 판매자 · 매체 · AI 개요가 쓴 글 · 조회한 화면에 한정"},
@@ -219,12 +246,12 @@ def prepare(summary_path, ledger_path):
 
     # ── 받침 표
     tname = {t["tribe"]: (t["words"] if t["status"] == "묶음" else "단독") for t in tribes}
-    tribe_label = lambda tid: tname.get(tid, tid if not str(tid).startswith("T") else "단독")   # noqa: E731
-    w_lab = {"word": "낱말", "axis": "축", "variants": "표기 변형", "query_volume_lo": "검색량 하한", "query_volume_hi": "검색량 상한",
+    tribe_label = lambda tid: tname.get(tid, "묶음 계산 제외(나온 곳 1개)" if str(tid).startswith("희소") else tid if not str(tid).startswith("T") else "단독")   # noqa: E731
+    w_lab = {"word": "낱말", "axis": "축", "variants": "실제 표기(많이 나온 순)", "query_volume_lo": "검색량 하한", "query_volume_hi": "검색량 상한",
              "serp_units": "화면 문장", "serp_exposure_lo": "화면 노출 검색량", "want_units": "원하는 쓰임", "avoid_units": "피하는 쓰임", "tribe": "묶음",
              "units": "검색어 · 화면 문장", "avoid_share": "피하는 비중"}
     wnum = ("query_volume_lo", "query_volume_hi", "serp_units", "serp_exposure_lo", "want_units", "avoid_units", "units", "avoid_share")
-    wrow = lambda w, keys: {k: (num(w[k]) if k in wnum else tribe_label(w[k]) if k == "tribe" else w[k]) for k in keys}   # noqa: E731
+    wrow = lambda w, keys: {k: (num(w[k]) if k in wnum else tribe_label(w[k]) if k == "tribe" else w[k].replace("|", " · ") if k == "variants" else w[k]) for k in keys}   # noqa: E731
     w_keys = ("word", "axis", "variants", "units", "query_volume_lo", "query_volume_hi", "serp_units", "serp_exposure_lo", "want_units", "avoid_units", "tribe")
     table_words = {"type": "table", "caption": "낱말별 크기 · 피하는 쓰임 · 화면 노출", "columns": [{"key": k, "label": w_lab[k]} for k in w_keys],
                    "rows": [wrow(w["raw"], w_keys) for w in W],
@@ -242,7 +269,7 @@ def prepare(summary_path, ledger_path):
                                          else t[c["key"]]) for c in t_cols} for t in tribes],
                     "meta": {"title": "함께 쓰인 낱말 묶음", "takeaway": "묶음 = 같은 검색어 · 같은 문장에 함께 나온 낱말 · 단독 = 짝이 기준에 못 미친 낱말",
                              "period": "검색량은 최신 12개월 합 · 화면은 저장 스냅샷", "unit": "검색어 그룹 검색량 건 · 문장 개",
-                             "method": "함께 쓰인 정도의 평균이 기준 이상인 묶음에 넣는 결정적 단일 통과 · 하한은 그룹 최댓값 · 상한은 그룹 합",
+                             "method": "낱말을 많이 나온 순서로 한 번씩 보며 함께 쓰인 정도의 평균이 기준 이상인 묶음에 넣음(같은 입력이면 같은 결과) · 하한은 그룹 최댓값 · 상한은 그룹 합",
                              "source": f"{o['tribes']} · {span(cids)}", "limits": "함께 쓰임은 연관이며 인과나 같은 사람이 아님 · 사전 밖 표현은 빠짐"}}
     table_cand = {"type": "table", "caption": "품목 전체와 다르게 쓰이는 취향 표현 후보(스크립트 계산)",
                   "columns": [{"key": "id", "label": "번호"}, {"key": "target", "label": "취향 표현"}, {"key": "kind", "label": "무엇이 다른가"},
@@ -252,20 +279,22 @@ def prepare(summary_path, ledger_path):
     # ── 위험 · 다음 질문(스크립트가 붙이는 공통 문장)
     cov_word = s["coverage_status"]
     cov_risk = {"보류": f"수집 범위 판정은 보류입니다. 연관 검색어 호출 가운데 받을 수 있는 최대치까지 돌아온 것이 {ref_('C_TRUNC')}이라 검색어가 더 있을 수 있습니다.",
-                "수렴": "수집 범위는 라운드마다 새로 더해지는 검색어 기준으로 수렴했습니다.",
-                "미판정": "수집 범위는 판정하지 않았습니다. 라운드마다 새로 더해지는 검색어 곡선을 돌리지 않았습니다 [데이터 공백]."}[cov_word]
+                "수렴": "수집 범위는 수집 회차마다 새로 더해지는 검색어의 비중이 기준 아래로 내려와 수렴으로 판정했습니다.",
+                "미판정": "수집 범위는 판정하지 않았습니다. 수집 회차마다 새로 더해지는 검색어의 비중을 계산하지 않았습니다 [데이터 공백]."}[cov_word]
     risks = ["검색은 구매나 실제 맛 · 사용 평가가 아닙니다. 검색량을 판매 · 선호 비율 · 사람 수로 읽지 않습니다.",
              "함께 쓰임은 연관이며 같은 사람의 취향이라는 뜻이 아닙니다. 화면 문장은 판매자 · 매체 · AI 개요가 쓴 문구일 수 있습니다.",
              cov_risk,
              f"낱말은 사전 규칙으로 분류했습니다. 사전 밖 표현은 빠지고, 더 긴 낱말 속 일치가 의심되는 적중은 {ref_('C_HITS')} 가운데 {ref_('C_SUSPECT_N')}입니다.",
              "이 분석은 월별 추이를 읽지 않습니다. 어떤 낱말이 늘고 있는지는 이 결과로 말할 수 없습니다 [데이터 공백]."]
+    for w in [w for w in W if w["suspect"] >= 2 and w["units"] and w["suspect"] / w["units"] >= SUSPECT_WORD_SHARE][:3]:
+        risks.append(f"{q(w['name'])}{josa(w['name'], '은', '는')} 나온 {ref_(w['code'] + '_UNITS')} 가운데 {ref_(w['code'] + '_SUSPECT')}가 더 긴 낱말 속 일치로 의심됩니다 [추정].")
     weak_names = sorted({k["target"] for k in cands if k["strength"] == "낮음"})
     if weak_names:
         risks.append(f"낱말이 든 검색어 · 화면 문장이 {ref_('TH_UNITS')} 미만이라 근거가 약한 표현: {', '.join(weak_names)}")
     questions = [{"q": "자사 리뷰 · 상담 원문에서도 같은 낱말이 같은 쓰임으로 나옵니까",
                   "how": "자사 리뷰 원문에 같은 사전 적용(추가 호출 없음)", "cost": "0크레딧",
                   "branches": [{"if": "같은 낱말이 같은 쓰임으로 반복", "then": "문구 시안 적용 범위 확대"},
-                               {"if": "거의 없음", "then": "검색 광고 문구로 범위 축소"}]}]
+                               {"if": "거의 없음", "then": "문구 시안을 시험 범위 안에 유지"}]}]
     if cov_word == "보류":
         questions.append({"q": "연관 검색어를 더 받으면 낱말 순서와 묶음이 바뀝니까",
                           "how": "최대치까지 돌아온 연관 검색어 호출을 더 큰 요청 수로 다시 받아 같은 사전으로 재집계",
@@ -277,6 +306,27 @@ def prepare(summary_path, ledger_path):
             "calls": calls, "led": led, "coll": coll, "evid": evid, "sparse": sparse, "alone": alone, "sumf": sumf, "cov_risk": cov_risk,
             "span": span, "cids": cids, "if_ids": if_ids, "serp_ids": serp_ids, "w_lab": w_lab, "wrow": wrow,
             "kpi_ids": tuple(f for f in (("C_DENS" if n_units >= gate.SMALL_BASE else "C_TASTE"), "C_WORDS", "C_PAIRS", "C_UNITS") if f in facts)}
+
+
+PARAM_LABEL = {"keywords": "키워드", "keyword": "키워드", "gl": "국가", "data_type": "조회 항목", "limit": "요청 수",
+               "volume_threshold": "검색량 하한", "num": "화면 결과 수", "device": "기기", "features": "화면 블록", "sort": "정렬", "order": "순서"}
+PARAM_VALUE = {"ads_metrics": "검색량 · 광고 지표", "ads_info": "검색량 · 월별 검색량", "all": "전체 항목", "volume_total": "최신 12개월 검색량",
+               "volume_avg": "최신 3개월 평균 검색량", "desc": "큰 순", "asc": "작은 순", "mobile": "모바일", "desktop": "데스크톱"}
+
+
+STEP_LABEL = {"시드": "키워드 확인", "지표": "검색량"}   # 원장의 단계 이름 가운데 화면에서 풀어 쓸 것
+
+
+def screen_params(text):
+    """호출 기록의 조건 칸 — 원장에 적힌 `이름=값` 을 화면에서는 업무 말로 보인다(원장 파일은 그대로 둔다)."""
+    out = []
+    for part in str(text or "").split(" · "):
+        k, eq, val = part.partition("=")
+        if not eq or k not in PARAM_LABEL:
+            out.append(part if not eq else part.replace("=", " "))
+            continue
+        out.append(f"{PARAM_LABEL[k]} {PARAM_VALUE.get(val, val)}")
+    return " · ".join(out)
 
 
 def targets_of(D):
@@ -293,52 +343,55 @@ def out_dir(result):
 def cmd_brief(a):
     D = prepare(a.result, a.ledger)
     out, s, kw, facts = out_dir(a.result), D["s"], D["kw"], D["facts"]
-    v = lambda fid: facts.get(fid, {}).get("value", "—")   # noqa: E731
-    L = [f"# 해석 입력 — {kw} 취향 언어 · 판정 «{s['verdict']}» · 수집 범위 «{s['coverage_status']}» · {s['gl']}", "",
+    v = lambda fid: facts.get(fid, {}).get("value", "없음")   # noqa: E731
+    L = [f"# 해석 입력: {kw} 취향 언어 · 판정 «{s['verdict']}» · 수집 범위 «{s['coverage_status']}» · {s['gl']}", "",
          "아래 데이터만 근거로 `analysis.json` 을 쓴다(모양은 `analysis.template.json`). 결정 질문: «제품 문구에 어떤 맛 · 감각 낱말을 쓰고 어떤 낱말을 피할까».",
          f"- **{UPPER}을 물었으니 주인공은 그 아래 {LOWER}(낱말 · 함께 쓰인 묶음)이다.** 품목 합계는 숫자 칩으로 따로 나가니, 메시지는 «품목 전체와 다르게 쓰이는 표현» 후보(K 번호)에서 고른다. 후보가 둘 이상이면 메시지 둘 이상이 후보를 가리켜야 한다.",
-         "- 숫자는 사실 ID(`{{W1_VOL}}`)로만 쓴다. 사실 ID 는 단위까지 붙어 나온다 — 뒤에 단위를 다시 쓰지 않는다.",
-         f"- 분모가 {gate.SMALL_BASE} 미만인 비율(`small_base`)은 문장에 쓰지 못한다 — «{{{{W2_UNITS}}}} 가운데 {{{{W2_AVOID}}}}»처럼 수로 쓴다.",
+         "- 숫자는 사실 ID(`{{W1_VOL}}`)로만 쓴다. 사실 ID 는 단위까지 붙어 나오므로 뒤에 단위를 다시 쓰지 않는다.",
+         f"- 분모가 {gate.SMALL_BASE} 미만인 비율(`small_base`)은 문장에 쓰지 못한다. «{{{{W2_UNITS}}}} 가운데 {{{{W2_AVOID}}}}»처럼 수로 쓴다.",
          "- 본문 문장(답 · support · head · points · so_what · implication · risks · 다음 질문)은 합쇼체(~습니다)로, 할 일의 칸(title · why · metric · expand · stop)은 명사형으로 짧게 쓴다.",
          "- `so_what` 은 «그래서 문구를 어떻게 하나»를 쓰고 (해석) 또는 (가설)로 끝낸다. 근거 강도가 낮은 후보에만 기댄 메시지는 (가설)이다.",
          "- **피하는 말을 장점으로 쓰지 않는다.** 화면에만 나오는 낱말에 검색량을 붙이지 않는다. 순위 말(«가장 큰»)은 값으로 확인한다.",
          "- 검색량을 판매 · 선호 비율 · 사람 수로, 함께 쓰임을 같은 사람의 취향으로, 화면 문장을 소비자가 한 말로 쓰지 않는다. 낱말로 제품의 효능 · 품질을 단정하지 않는다(광고 표현 검토 전 초안).",
-         "- 이 스킬은 월별 추이를 읽지 않는다 — «늘고 있다 · 뜨고 있다»를 쓰지 않는다.",
-         "- **확인은 할 일이 아니다.** 답이 없는 것은 `next_questions`(결과마다 무엇을 할지)로 쓴다. 실행 시기 · 날짜를 쓰지 않는다 — 할 일은 순서로만.",
-         f"- 줄표(—) · 꾸미는 말 · 내부 말(묶음 번호 · 도구 이름)을 쓰지 않는다. 사전으로 묶은 것을 «세그먼트»라 부르지 않는다. 해석 글자 수 합은 {gate.TEXT_BUDGET}자까지다.", "",
-         "## 품목 합계(맥락 — 숫자 칩으로 나간다)",
+         "- 이 스킬은 월별 추이를 읽지 않는다. «늘고 있다 · 뜨고 있다»를 쓰지 않는다.",
+         "- **낱말 이름은 사전의 대표 낱말이다.** 실제로 나온 글자는 아래 표의 «실제 표기»다. 대표 낱말이 실제 표기와 다르면(«묵직» ← «바디감») 문장과 할 일에 실제 표기를 함께 적는다. 표에 없는 표기를 쓰지 않는다.",
+         "- 할 일의 `baseline`(기준값)은 잴 지표의 지금 값이다. 검색 자료에는 없으므로 비워 두면 «사내 지표 입력» 칸으로 나간다. 검색량이나 화면 문장 수를 기준값으로 적지 않는다.",
+         "- **확인은 할 일이 아니다.** 답이 없는 것은 `next_questions`(결과마다 무엇을 할지)로 쓴다. 실행 시기 · 날짜를 쓰지 않는다. 할 일은 순서로만 쓴다.",
+         f"- 줄표 · 꾸미는 말 · 내부 말(묶음 번호 · 도구 이름)을 쓰지 않는다. 사전으로 묶은 것을 «세그먼트»라 부르지 않는다. 해석 글자 수 합은 {gate.TEXT_BUDGET}자까지다.", "",
+         "## 품목 합계(맥락 · 숫자 칩으로 나간다)",
          f"- 읽은 검색어 그룹 C_Q {v('C_Q')} + 화면 문장 C_S {v('C_S')} = C_UNITS {v('C_UNITS')} · 그중 맛 · 감정 낱말이 든 것 C_TASTE {v('C_TASTE')}(C_DENS {v('C_DENS')}%)",
-         f"- 사전에 걸린 낱말 C_WORDS {v('C_WORDS')} · 함께 쓰인 묶음 C_PAIRS {v('C_PAIRS')} · 낱말별 검색량 합 C_WVOL {v('C_WVOL')}(겹침 포함 — 비중의 분모로만)",
-         "", f"## {LOWER} — 낱말(주인공)",
-         "| 코드 | 낱말 | 축 | 검색량(하한) | 비중 | 검색어 그룹 | 화면 문장 | 원하는 쓰임 | 피하는 쓰임 | 묶음 | 근거 강도 |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+         f"- 사전에 걸린 낱말 C_WORDS {v('C_WORDS')} · 함께 쓰인 묶음 C_PAIRS {v('C_PAIRS')} · 낱말별 검색량 합 C_WVOL {v('C_WVOL')}(겹침 포함 · 비중의 분모로만)",
+         "", f"## {LOWER}: 낱말(주인공)",
+         "| 코드 | 낱말 | 축 | 실제 표기(많이 나온 순) | 낱말이 든 검색어 | 검색량(하한) | 비중 | 검색어 그룹 | 화면 문장 | 원하는 쓰임 | 피하는 쓰임 | 더 긴 낱말 속 일치 의심 | 묶음 | 근거 강도 |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for w in D["W"]:
         r = w["raw"]
-        L.append(f"| {w['code']} | {w['name']} | {r['axis']} | {w['vol']:,} | {'' if w['share'] is None else str(w['share']) + '%'} | {r['query_hits']} | {r['serp_units']} | "
-                 f"{r['want_units']} | {r['avoid_units']} | {next((g['name'] for g in D['G'] if w['name'] in g['names']), '—')} | "
+        L.append(f"| {w['code']} | {w['name']} | {r['axis']} | {(r.get('variants') or '').replace('|', ' · ') or '없음'} | {(r.get('top_queries') or '').replace(' | ', ' · ') or '없음'} | {w['vol']:,} | {'' if w['share'] is None else str(w['share']) + '%'} | {r['query_hits']} | {r['serp_units']} | "
+                 f"{r['want_units']} | {r['avoid_units']} | {w['suspect']} | {next((g['name'] for g in D['G'] if w['name'] in g['names']), '없음')} | "
                  f"{w['strength']}{' (' + w['why_weak'] + ')' if w['why_weak'] else ''} |")
-    L += ["", "낱말마다 쓸 수 있는 사실 ID: `W1_VOL` · `W1_VOL_HI` · `W1_VSHARE` · `W1_UNITS` · `W1_Q` · `W1_S` · `W1_WANT` · `W1_AVOID` · `W1_AVOID_SHARE` · `W1_EXPO` (있는 것만 — `facts.json`)",
+    L += ["", "낱말마다 쓸 수 있는 사실 ID: `W1_VOL` · `W1_VOL_HI` · `W1_VSHARE` · `W1_UNITS` · `W1_Q` · `W1_S` · `W1_WANT` · `W1_AVOID` · `W1_AVOID_SHARE` · `W1_EXPO` · `W1_SUSPECT` (있는 것만 · `facts.json`)",
           "", "## 함께 쓰인 묶음"]
-    L += [f"- {g['code']} {q(g['name'])} — 함께 나온 수 {g['code']}_CO {v(g['code'] + '_CO')} · 검색량 {g['code']}_VOL {v(g['code'] + '_VOL')} · 검색어 · 화면 문장 {g['code']}_UNITS {v(g['code'] + '_UNITS')} · 함께 쓰인 정도 {g['code']}_COH {v(g['code'] + '_COH')}"
-          for g in D["G"]] or ["- 없음 — 함께 쓰인 짝이 기준을 넘은 낱말이 없다."]
+    L += [f"- {g['code']} {q(g['name'])}: 함께 나온 수 {g['code']}_CO {v(g['code'] + '_CO')} · 검색량 {g['code']}_VOL {v(g['code'] + '_VOL')} · 검색어 · 화면 문장 {g['code']}_UNITS {v(g['code'] + '_UNITS')} · 함께 쓰인 정도 {g['code']}_COH {v(g['code'] + '_COH')}"
+          for g in D["G"]] or ["- 없음. 함께 쓰인 짝이 기준을 넘은 낱말이 없다."]
     L += ["", f"## 품목 전체와 다르게 쓰이는 {LOWER} 후보 [가정: 함께 쓰인 묶음 · 피하는 쓰임 {AVOID_MIN}개 이상이고 원하는 쓰임보다 적지 않음 · 검색량 비중 {SHARE_MIN:g}% 이상 · "
           f"검색어에는 없고 화면 문장 {SCREEN_MIN}개 이상 · 화면 문장에는 없고 검색량 {QUERY_ONLY_MIN:,}건 이상 · 근거 강도는 검색어 · 화면 문장 {STRONG_UNITS}개 미만이면 낮음]"]
-    L += [f"- **{k['id']}** {k['target']} — {KIND_LABEL[k['kind']]}: {k['text']} · 근거 강도 {k['strength']}" + (f" ({k['why_weak']})" if k["why_weak"] else "") for k in D["cands"]] \
-        or ["- 후보 없음 — 이 결과로는 한 장을 조립하지 않는다(품목 합계만 다루는 메시지는 하나까지다). 사전을 보강해 다시 돌리거나 `find-customer-needs` · `decode-search-intent` 로 넘긴다."]
+    L += [f"- **{k['id']}** {k['target']} · {KIND_LABEL[k['kind']]}: {k['text']} · 근거 강도 {k['strength']}" + (f" ({k['why_weak']})" if k["why_weak"] else "") for k in D["cands"]] \
+        or ["- 후보 없음. 이 결과로는 한 장을 조립하지 않는다(품목 합계만 다루는 메시지는 하나까지다). 사전을 보강해 다시 돌리거나 `find-customer-needs` · `decode-search-intent` 로 넘긴다."]
     if D["sparse"]:
-        L.append("- 판정이 «감각어 희소»다 — 낱말 · 묶음을 결론으로 쓰지 않는다. 메시지 하나는 품목 기준(`about: [\"total\"]`), 하나는 걸린 낱말이 왜 약한지로 쓰고, 답은 가설로 낮추며, 할 일의 대상은 «품목»으로 둔다.")
+        L.append("- 판정이 «감각어 희소»다. 낱말 · 묶음을 결론으로 쓰지 않는다. 메시지 하나는 품목 기준(`about: [\"total\"]`), 하나는 걸린 낱말이 왜 약한지로 쓰고, 답은 가설로 낮추며, 할 일의 대상은 «품목»으로 둔다.")
     L += ["", "## 스크립트가 붙이는 위험 · 다음 질문(되풀이하지 않는다)"] + [f"- {x}" for x in D["risks"]] + [f"- 질문: {x['q']}" for x in D["questions"]]
     (out / "brief.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     (out / "facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "candidates.json").write_text(json.dumps(D["cands"], ensure_ascii=False, indent=1), encoding="utf-8")
-    tpl = {"lede": "결론 한 문장 — 제품 문구에 어떤 낱말을 쓰고 어떤 낱말을 피합니까(합쇼체 · 숫자는 사실 ID 로)",
+    tpl = {"lede": "결론 한 문장: 제품 문구에 어떤 낱말을 쓰고 어떤 낱말을 피합니까(합쇼체 · 숫자는 사실 ID 로)",
            "headings": {"summary": "핵심 그림이 말하는 결론 한 줄(답 문장과 다르게 · 줄표 없이 · 합쇼체)"},
-           "support": ["답을 받치는 사실 2~3줄 — 숫자 칩(" + " · ".join(D["kpi_ids"]) + ")과 겹치지 않게 낱말 사실로"],
-           "messages": [{"about": ["K1"], "head": "결론 한 줄(합쇼체)", "points": ["사실 2~4줄 — «고소»가 든 검색어 검색량은 {{W1_VOL}}입니다 처럼"], "so_what": "그래서 문구를 어떻게 합니까 (해석)"},
+           "support": ["답을 받치는 사실 2~3줄 · 숫자 칩(" + " · ".join(D["kpi_ids"]) + ")과 겹치지 않게 낱말 사실로"],
+           "messages": [{"about": ["K1"], "head": "결론 한 줄(합쇼체)", "points": ["사실 2~4줄 · «고소»가 든 검색어 검색량은 {{W1_VOL}}입니다 처럼"], "so_what": "그래서 문구를 어떻게 합니까 (해석)"},
                         {"about": ["total"], "head": "(후보가 없을 때만) 품목 기준 메시지", "points": ["…", "…"], "so_what": "… (가설)"}],
-           "implication": {"html": "먼저 검토할 방향 — …을 권합니다", "unreviewed": ["제품의 실제 맛 · 특성", "광고 표현 검토", "자사 리뷰 원문"]},
+           "implication": {"html": "먼저 검토할 방향: …을 권합니다", "unreviewed": ["제품의 실제 맛 · 특성", "광고 표현 기준 적합 여부", "자사 리뷰 원문"]},
            "actions": [{"id": "A1", "title": "할 일 한 줄(명사형 · 날짜 없이 · 먼저 할 일부터)", "target": "낱말 이름 · 묶음 이름 또는 품목", "why": "근거 한 줄(명사형)",
-                        "metric": "무엇으로 잴까", "expand": "늘리는 조건", "stop": "멈추는 조건"}],
-           "risks": ["(선택) 이 분석만의 위험 — 공통 위험은 스크립트가 붙인다(합쇼체)"],
+                        "metric": "무엇으로 잴까", "baseline": "(선택) 잴 지표의 지금 값 · 모르면 이 칸을 지운다", "expand": "늘리는 조건", "stop": "멈추는 조건"}],
+           "risks": ["(선택) 이 분석만의 위험 · 공통 위험은 스크립트가 붙인다(합쇼체)"],
            "next_questions": [{"q": "(선택) 결론을 바꿀 수 있는 질문(~습니까)", "how": "확인 방법", "cost": "추가 비용",
                                "branches": [{"if": "결과 1", "then": "이어질 행동"}, {"if": "결과 2", "then": "이어질 행동"}]}]}
     (out / "analysis.template.json").write_text(json.dumps(tpl, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -399,6 +452,10 @@ def check_analysis(an, D):
             if top and re.search(r"검색량이? 가장 (?:큰|크|많)", part):
                 named = re.findall(r"«([^»]+)»", part)
                 need(not named or top in named[0].split(" · "), f"{w}: 검색량이 가장 큰 낱말은 «{top}» 이다 — 순위 말을 값에 맞춘다")
+    # 기준값은 잴 지표의 지금 값이다 — 검색량 · 화면 문장 수를 기준값으로 쓰지 않는다
+    for x in acts:
+        need(not re.search(r"검색량|화면 문장|검색어 그룹|\{\{", str(x.get("baseline") or "")),
+             f"{x.get('id')}.baseline: 기준값은 잴 지표의 지금 값이다 — 검색량 · 화면 문장 수 · 사실 ID 를 적지 않는다(모르면 비운다)")
     # 스킬이 더한 칸의 글 규칙
     for i, x in enumerate(an.get("risks") or [], 1):
         need(gate.POLITE.search(plain(x)), f"risks[{i}]: 본문 문장은 합쇼체(~습니다)로 끝낸다")
@@ -420,8 +477,11 @@ def cmd_review_task(a):
     D = prepare(a.result, a.ledger)
     f = gate.write_review_task(out_dir(a.result), a.analysis, title=f"{D['kw']} 취향 언어 한 장의 해석", crit=CRITERIA, facts=D["facts"], sections=[
         (f"품목 전체와 다르게 쓰이는 {LOWER} 후보(스크립트 계산)",
-         [f"- {k['id']} {k['target']} — {KIND_LABEL[k['kind']]} · 근거 강도 {k['strength']}" + (f" ({k['why_weak']})" if k["why_weak"] else "") for k in D["cands"]]
+         [f"- {k['id']} {k['target']} · {KIND_LABEL[k['kind']]} · 근거 강도 {k['strength']}" + (f" ({k['why_weak']})" if k["why_weak"] else "") for k in D["cands"]]
          or ["- 후보 없음"]),
+        ("낱말 이름과 실제 표기(낱말 이름은 사전의 대표 낱말 · 표기는 많이 나온 순)",
+         [f"- {w['name']}({w['raw']['axis']}): {(w['raw'].get('variants') or '').replace('|', ' · ') or '없음'}"
+          + (f" · 낱말이 든 검색어: {w['raw']['top_queries'].replace(' | ', ' · ')}" if w["raw"].get("top_queries") else " · 낱말이 든 검색어 없음") for w in D["W"]]),
         ("판정과 수집 범위", [f"- 판정: «{D['s']['verdict']}» · 수집 범위: «{D['s']['coverage']}»",
                        "- 이 분석은 월별 추이를 읽지 않았다. 검색량은 최신 12개월 합이다."]),
         ("스크립트가 한 장에 붙이는 위험 문장(판정 대상 아님 · 참고)", [f"- {x}" for x in D["risks"]])])
@@ -444,7 +504,6 @@ def cmd_assemble(a):
         return 1
     s, kw, o, facts = D["s"], D["kw"], D["o"], D["facts"]
     cmap = {k["id"]: k for k in D["cands"]}
-    code = {**{w["name"]: w["code"] for w in D["W"]}, **{g["name"]: g["code"] for g in D["G"]}}
     messages = []
     for i, m in enumerate(an["messages"], 1):
         ks = [cmap[x] for x in m["about"] if x in cmap]
@@ -454,12 +513,9 @@ def cmd_assemble(a):
                          "strength": strength[i], "note": note})
     tasks = []
     for i, x in enumerate(an["actions"], 1):
-        c = code.get(x["target"])
-        base = (f"{q(x['target'])} 든 검색어 검색량 {ref_(c + '_VOL')}" if c and f"{c}_VOL" in facts else
-                f"{q(x['target'])} 나온 화면 문장 {ref_(c + '_S')}" if c and f"{c}_S" in facts else
-                f"맛 · 감정 낱말이 든 검색어 · 화면 문장 {ref_('C_TASTE')}")
+        base = str(x.get("baseline") or "").strip()   # 잴 지표의 지금 값 — 검색 자료에는 없으므로 해석이 주지 않으면 비운다(렌더러가 «사내 지표 입력»으로 표시)
         tasks.append({"id": x["id"], "title": x["title"], "owner": f"{i}순위 · {x.get('owner') or OWNER}", "why": x["why"],
-                      "kpi": {"metric": x["metric"], "baseline": base, "rule": f"늘리기: {x['expand']} · 멈추기: {x['stop']}"}})
+                      "kpi": {"metric": x["metric"], **({"baseline": base} if base else {}), "rule": f"늘리기: {x['expand']} · 멈추기: {x['stop']}"}})
     first = an["actions"][0]
     summary = [D["fig1"]] + ([D["fig2"]] if D["fig2"] else []) + messages + [
         {"type": "implication", "html": an["implication"]["html"], "unreviewed": an["implication"].get("unreviewed") or []},
@@ -479,7 +535,7 @@ def cmd_assemble(a):
         gate.review_table(rv),
         {"type": "details", "summary": "수집 범위 · 연관 검색어 호출별 요청 수와 받은 수", "blocks": [
             {"type": "table", "caption": "연관 검색어 호출별 요청 수와 받은 수",
-             "columns": [{"key": k, "label": lb} for k, lb in (("round", "라운드"), ("file", "파일"), ("seeds", "분석 키워드"),
+             "columns": [{"key": k, "label": lb} for k, lb in (("round", "회차"), ("file", "파일"), ("seeds", "분석 키워드"),
                                                               ("limit", "요청 수"), ("returned", "받은 수"), ("truncated", "최대치 도달"))],
              "rows": [{**c, "limit": num(c["limit"]), "returned": num(c["returned"])} for c in D["coll"]],
              "meta": {"title": "호출별 요청 수와 받은 수", "takeaway": "받은 수가 요청 수에 닿은 호출이 하나라도 있으면 수집 범위 판정 보류",
@@ -489,19 +545,19 @@ def cmd_assemble(a):
             {"type": "table", "caption": "전체 낱말", "columns": [{"key": k, "label": D["w_lab"].get(k, k)} for k in w_all],
              "rows": [D["wrow"](w["raw"], w_all) for w in D["W"]],
              "meta": {"title": "전체 낱말", "takeaway": "사전에 걸린 모든 낱말", "period": "최신 12개월 합 · 검색결과 화면 저장 스냅샷",
-                      "unit": "건 · 개", "method": "taste_words.py 최장일치 · 부정 표지 · 검색어 그룹 하한/상한",
+                      "unit": "건 · 개", "method": "겹치는 일치는 긴 쪽 우선 · 부정 표지 규칙 · 검색어 그룹 하한/상한",
                       "source": o["words"], "limits": "사전 밖 표현은 빠짐"}}]},
         {"type": "details", "summary": "근거 문장과 출처 주소 · 제3자 웹 문구(데이터로만 읽음)", "blocks": [
             {"type": "table", "caption": "근거 문장", "columns": [{"key": k, "label": lb} for k, lb in
                                                               (("word", "낱말"), ("polarity", "쓰임"), ("source", "출처 구분"),
                                                                ("serp_keyword", "화면 검색어"), ("text", "문장"), ("url", "주소"))],
-             "rows": [{k: e[k] for k in ("word", "polarity", "source", "serp_keyword", "text", "url")} for e in D["evid"]],
+             "rows": [{k: ("화면 문장" if k == "source" and e[k].startswith("SERP") else e[k]) for k in ("word", "polarity", "source", "serp_keyword", "text", "url")} for e in D["evid"]],
              "meta": {"title": "근거 문장", "takeaway": "낱말마다 앞의 몇 문장만 표시", "period": "검색결과 화면 저장 스냅샷",
                       "unit": "문장", "method": "낱말별 처음 나온 문장", "source": o["evidence"],
                       "limits": "화면 문구는 판매자 · 매체 · AI 개요가 쓴 글 · 소비자 발화로 단정하지 않음"}}]},
         {"type": "paragraph", "html": "계산 정의입니다. 검색량 하한은 검색어 그룹 최댓값의 합, 상한은 그룹 합의 합입니다(표기 변형이 같은 검색인지 다른 검색인지 응답이 알려주지 않습니다). "
                                       "낱말은 원문 어절 첫머리에서 시작하는 매칭만 셉니다. "
-                                      f"매칭 뒤 같은 어절에 조사 · 어미가 아닌 글자가 이어지는 적중은 {ref_('C_SUSPECT_N')}이며, 많으면 고유명사 · 합성어 속 일치일 수 있습니다. "
+                                      f"매칭 뒤 같은 어절에 조사 · 어미가 아닌 글자가 이어지는 적중은 {ref_('C_SUSPECT_N')}이며, 많으면 고유명사나 더 긴 낱말 속 일치일 수 있습니다. "
                                       "피하는 쓰임은 같은 어절의 나머지와 다음 어절 · 이전 어절의 부정 표지로 판정합니다. 묶음 · 비중 · 피하는 쓰임은 모두 사전 규칙의 결과입니다 [추정]."},
     ]
     report = {
@@ -518,14 +574,14 @@ def cmd_assemble(a):
                                                          ("C_UNITS", "읽은 검색어 · 화면 문장")) if f in D["kpi_ids"]],
         "scope": {"collected_at": s.get("queried_at") or "미기재", "latest_month": "기준월 미사용 · 최신 12개월 합 검색량(월별 추이를 읽지 않음)",
                   "gl": s["gl"],
-                  "selection": "분석 키워드 + 감각 탐침어 → 연관 검색어 확장 → 검색량 전량 → 검색결과 화면 조회 대상 거르기(규모 상위 + 감각어 포함 상위)",
+                  "selection": "분석 키워드와 맛 · 향 같은 감각 표지어를 붙인 키워드 → 연관 검색어 확장 → 전체 검색량 조회 → 검색결과 화면을 볼 검색어 고르기(검색량 상위 + 감각어가 든 검색어 상위)",
                   "missing": ("검색량 없는 화면 검색어: " + ", ".join(s["serp_keywords_without_volume"]))
                              if s["serp_keywords_without_volume"] else "미반환 · 결측은 0으로 채우지 않음",
-                  "excluded": f"같은 검색 중복 행 · 경계 밖 패턴 · 이미지 · 동영상 등 문구가 짧은 블록 · 카테고리어 자체({', '.join(s['params']['heads'])})",
-                  "windows": {"검색량": "최신 12개월 합(volume_total)",
-                              "검색결과 화면 스냅샷": (sc[0][:10] + (" ~ " + sc[-1][:10] if len(sc) > 1 else "")) if sc else "collected_at 없음"}},
+                  "excluded": f"같은 검색 중복 행 · 분석 범위 밖으로 정한 검색어 · 이미지 · 동영상 등 문구가 짧은 블록 · 카테고리어 자체({', '.join(s['params']['heads'])})",
+                  "windows": {"검색량": "최신 12개월 합",
+                              "검색결과 화면 스냅샷": (sc[0][:10] + (" ~ " + sc[-1][:10] if len(sc) > 1 else "")) if sc else "수집 시각 없음"}},
         "facts": facts,
-        "provenance": {"calls": D["calls"], "currency": D["led"].get("currency", "크레딧"),
+        "provenance": {"calls": [{**c, "params": screen_params(c.get("params")), "step": STEP_LABEL.get(c.get("step"), c.get("step"))} for c in D["calls"]], "currency": D["led"].get("currency", "크레딧"),
                        **({"estimate": D["led"]["estimate"]} if D["led"].get("estimate") is not None else {})},
         "sections": [
             {"kind": "summary", "title": an["headings"]["summary"], "blocks": summary},
@@ -555,7 +611,7 @@ def main():
     gate.add_review_args(sub, common)
     p = common(sub.add_parser("assemble", help="해석 검사 + report.json"), True)
     p.add_argument("-o", "--out", required=True)
-    p.add_argument("--subtitle-note", default="", help="부제 앞에 붙일 표시 — 견본은 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»")
+    p.add_argument("--subtitle-note", default="", help="부제 앞에 붙일 표시 — 예: «실측 예시 · 조회일 2026-12-08»")
     p.add_argument("--require-review", action="store_true", help="쓰지 않은 검토자의 PASS 기록이 없으면 조립하지 않는다")
     a = ap.parse_args()
     return {"brief": cmd_brief, "review-task": cmd_review_task, "review": gate.cmd_review, "assemble": cmd_assemble}[a.cmd](a)

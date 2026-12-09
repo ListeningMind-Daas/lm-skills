@@ -342,7 +342,7 @@ def cmd_seed(a):
     run, req = load_run(a.run)
     guard(run, req, KW_ADS, "시드 확인")
     body, row = do(run, req, "keyword_info", {"keywords": [req["seed"]], "gl": req["gl"], "data_type": "ads_metrics"},
-                   "raw/seed_metrics.json", "시드 확인", "시드가 조회되는지 · 응답 표기 확인", f"seed={req['seed']} · {req['gl']} · ads_metrics")
+                   "raw/seed_metrics.json", "분석 키워드 확인", "분석 키워드가 조회되는지 · 응답 표기 확인", f"검색어 {req['seed']} · {req['gl']} · 최근 석 달 평균 검색량")
     rows = [r for r in body.get("data") or [] if isinstance(r, dict)]
     names = [r.get("keyword") for r in rows]
     print(f"{row['id']} 시드 확인 — 비용 {row['cost']} · 반환 {len(rows)}행 {names} [실제 데이터]")
@@ -361,7 +361,7 @@ def cmd_paths(a):
     run, req = load_run(a.run)
     guard(run, req, plan(req["limit"], 0)["paths"], "경로 수집")
     body, row = do(run, req, "path_finder", {"keyword": req["seed"], "gl": req["gl"], "time_point": "curr", "limit": req["limit"]},
-                   "raw/path.json", "경로 수집", "시드를 지나는 세션 인접 경로", f"seed={req['seed']} · {req['gl']} · curr · limit {req['limit']}")
+                   "raw/path.json", "경로 수집", "분석 키워드를 지나는 검색 경로", f"검색어 {req['seed']} · {req['gl']} · 현재 시점 · 요청 경로 {req['limit']}개")
     n = row["returned"]
     print(f"{row['id']} 경로 수집 — 비용 {row['cost']} · 받은 경로 {n}개 · 누적 실측 {spent(run)} / 상한 {req['budget']} [실제 데이터]")
     if n >= req["limit"]:
@@ -381,7 +381,7 @@ def cmd_volumes(a):
     for i in range(0, len(kws), 1000):                       # keyword_info 는 1회 1,000개까지
         chunk = kws[i:i + 1000]
         body, row = do(run, req, "keyword_info", {"keywords": chunk, "gl": req["gl"], "data_type": "ads_metrics"},
-                       f"raw/metrics_{i // 1000 + 1}.json", "검색량", "경로에 나온 검색어의 검색량", f"{len(chunk)}개 · {req['gl']} · ads_metrics")
+                       f"raw/metrics_{i // 1000 + 1}.json", "검색량", "경로에 나온 검색어의 검색량", f"{len(chunk)}개 · {req['gl']} · 최근 석 달 평균 검색량")
         parts.append(body.get("cost_detail") or {"total_cost": row["cost"]}); data += body.get("data") or []
         print(f"{row['id']} 검색량 — 비용 {row['cost']} · 요청 {len(chunk)}개 · 반환 {row['returned']}행 [실제 데이터]")
     save(run, "raw/metrics.json", {"request_detail": {"keywords": kws, "gl": req["gl"], "data_type": "ads_metrics"},
@@ -399,7 +399,7 @@ def cmd_monthly(a):
         return 0
     guard(run, req, KW_ADS * len(kws), "월별 검색량")
     body, row = do(run, req, "keyword_info_monthly", {"keywords": kws, "gl": req["gl"]}, "raw/monthly.json",
-                   "월별 검색량", "시드와 앞뒤 다음 검색의 전년 동기 비교", f"{len(kws)}개 · {req['gl']} · 기간 전체")
+                   "월별 검색량", "분석 키워드와 앞뒤 검색의 전년 동기 비교", f"{len(kws)}개 · {req['gl']} · 기간 전체")
     got = {r.get("keyword") for r in body.get("data") or [] if isinstance(r, dict)}
     want = set(kws)                      # 요청한 검색어의 행만 집계에 넘긴다(T5) — 원본(raw/monthly.json)은 그대로 둔다
     (run / "out").mkdir(exist_ok=True)
@@ -431,7 +431,7 @@ def cmd_serp(a):
         if (run / "raw" / "serp" / f"{t['code']}.json").is_file():
             skipped.append(t["code"]); continue
         body, row = do(run, req, "serp", {"keyword": t["keyword"], "gl": req["gl"], "num": 10},
-                       f"raw/serp/{t['code']}.json", "검색 결과 화면", f"{t['code']} 검색 목적 근거", f"{t['code']} · {req['gl']} · num 10")
+                       f"raw/serp/{t['code']}.json", "검색 결과 화면", f"{t['code']} 검색 목적 근거", f"{t['code']} · {req['gl']} · 상위 10개")
         note = "저장본 없음 [데이터 공백]" if not row["returned"] else f"수집일 {str(body.get('collected_at') or '')[:10]}"
         print(f"{row['id']} {t['code']} — 비용 {row['cost']} · {note}")
         if row["returned"] and row["cost"] != SERP_IN and not shown_rate:

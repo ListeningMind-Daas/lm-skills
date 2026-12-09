@@ -2,7 +2,7 @@
 
 ListeningMind DaaS 검색 데이터로 시장을 읽는 **에이전트 스킬 모음**입니다. Claude Code·Claude Desktop 등 스킬을 읽는 에이전트 호스트에 그대로 넣어 쓸 수 있습니다.
 
-MIT 라이선스입니다. 분석용 시장 데이터는 포함돼 있지 않습니다. 스킬은 여러분의 ListeningMind DaaS API 키로 동작합니다. 리포트 견본과 픽스처는 합성 값입니다. 다만 연결 시험용 응답 견본(`plug-into-your-ai-agents`의 `assets/dryrun/`)에는 실제 응답 원문이 일부 들어 있습니다(검색어 군집과 검색 경로 응답은 계정 사용량만, 검색량 응답은 지표 수치를 가상값으로 바꿨습니다).
+MIT 라이선스입니다. 분석에 쓸 시장 데이터 묶음은 포함돼 있지 않습니다. 스킬은 여러분의 ListeningMind DaaS API 키로 동작합니다. HTML 리포트를 내는 스킬 7종(`forecast-season-demand` · `find-journey-leaks` · `find-taste-words` · `rank-category-brands` · `map-entry-situations` · `spot-segment-risers` · `read-search-context`)의 리포트 견본(`assets/report.example.json`)은 실측 예시입니다(조회일 2026-12-08). 견본 속 자사 · 경쟁 설정은 예시이고, 검색어와 검색 결과 화면 인용은 받은 응답 그대로입니다. 그 밖의 견본과 자가검증용 픽스처(`assets/fixtures/`)는 합성 값입니다. 또 연결 시험용 응답 견본(`plug-into-your-ai-agents`의 `assets/dryrun/`)에는 실제 응답 원문이 일부 들어 있습니다(검색어 군집과 검색 경로 응답은 계정 사용량만, 검색량 응답은 지표 수치를 가상값으로 바꿨습니다).
 
 ## 들어 있는 것
 

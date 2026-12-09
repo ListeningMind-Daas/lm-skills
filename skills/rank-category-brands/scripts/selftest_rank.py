@@ -23,7 +23,10 @@ import csv, json, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile
 SKILL = pathlib.Path(__file__).resolve().parents[1]
 FX = SKILL / "assets" / "fixtures"
 CAT = "running-shoes-kr"
-NOTE = "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다"   # 견본 부제의 합성 표시
+NOTE = "합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님"   # 합성 기대 파일 부제의 합성 표시
+EXPECTED = FX / "report.expected.json"                         # 합성 픽스처를 조립한 기대 파일
+REAL_NOTE = "실측 예시"                                        # 실측 견본(assets/report.example.json) 부제의 표시
+FORBIDDEN = ("초안", "합성", "실제 시장 값", "used_credits", "monthly_used", "user_type", "/Users/", "99_Scratch", "운영 서버")
 ENV = dict(os.environ, PYTHONIOENCODING="utf-8")
 
 
@@ -251,11 +254,12 @@ def main():
         hr_regression(tmp, fails)
 
     # 견본 리포트가 이 스킬 모양인가 (견본 = 빌더 출력 대조는 four_steps 에서)
-    ex = json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8"))
+    ex = json.loads(EXPECTED.read_text(encoding="utf-8"))
     if ex.get("meta", {}).get("skill") != "rank-category-brands":
-        fails.append(("report.example.json", "견본이 이 스킬의 결과 모양이 아니다", ""))
+        fails.append(("report.expected.json", "합성 기대 파일이 이 스킬의 결과 모양이 아니다", ""))
     if not ex.get("meta", {}).get("subtitle", "").startswith(NOTE):
-        fails.append(("report.example.json", "견본 부제에 합성 픽스처 표시가 없다", ex.get("meta", {}).get("subtitle", "")))
+        fails.append(("report.expected.json", "합성 기대 파일 부제에 합성 픽스처 표시가 없다", ex.get("meta", {}).get("subtitle", "")))
+    real_example(fails)
     return report(fails)
 
 
@@ -593,7 +597,7 @@ def four_steps(tmp, fails):
         check("점유" not in blob and "세그먼트" not in blob, "리포트에 «점유» 또는 판정을 거치지 않은 «세그먼트» 낱말이 있다")
     rc, out = run([BR, "review-task"] + base + ["--analysis", "analysis.json"], tmp)
     task = (tmp / "out" / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
-    check(rc == 0 and "쓰지 않은 검토자" in task and "OWN_GAP_NOW" in task and "판정: PASS | REVISE" in task and "**자사**" in task and "**검색량 기준**" in task,
+    check(rc == 0 and "쓰지 않은 검토자" in task and "OWN_GAP_NOW" in task and '"verdict"' in task and "**자사**" in task and "**검색량 기준**" in task,
           "review-task 가 과제(공통 기준 + 스킬 기준 · 사실 · 해석)를 내지 않는다", out[-200:])
     run([BR, "review", RES, "--analysis", "analysis.json", "--verdict", "PASS", "--by", "시험 검토자", "--date", "2026-11-28"], tmp)
     rc, out = run([BR, "assemble"] + ASM + ["--analysis", "analysis.json", "-o", "ok.json", "--require-review"], tmp)
@@ -616,14 +620,14 @@ def four_steps(tmp, fails):
     if rc:
         check(False, "견본 해석을 조립하지 못한다", out[-300:])
         return
-    if os.environ.get("LM_WRITE_EXAMPLE"):                # 견본 다시 만들기 — 빌더 출력을 그대로 견본으로 쓴다
-        shutil.copyfile(tmp / "ex.json", SKILL / "assets" / "report.example.json")
+    if os.environ.get("LM_WRITE_EXAMPLE"):                # 합성 기대 파일 다시 만들기 — 빌더 출력을 그대로 쓴다(실측 견본은 건드리지 않는다)
+        shutil.copyfile(tmp / "ex.json", EXPECTED)
     strip = lambda r: [c.pop("at", None) for c in r["provenance"]["calls"]] and r
-    got, ex = strip(json.loads((tmp / "ex.json").read_text(encoding="utf-8"))), strip(json.loads((SKILL / "assets" / "report.example.json").read_text(encoding="utf-8")))
+    got, ex = strip(json.loads((tmp / "ex.json").read_text(encoding="utf-8"))), strip(json.loads(EXPECTED.read_text(encoding="utf-8")))
     check(got["meta"]["subtitle"].startswith(NOTE + " · "), "--subtitle-note 표시가 부제 앞에 붙지 않는다", got["meta"]["subtitle"])
-    check(got == ex, "견본(assets/report.example.json)이 빌더 출력과 다르다 — 견본을 다시 만든다",
+    check(got == ex, "합성 기대 파일(assets/fixtures/report.expected.json)이 빌더 출력과 다르다 — 기대 파일을 다시 만든다",
           str([k for k in got if got.get(k) != ex.get(k)]))
-    check(ex["meta"].get("review") == (last or {}).get("verdict"), "견본의 검토 상태가 검토 기록과 다르다", str(ex["meta"].get("review")))
+    check(ex["meta"].get("review") == (last or {}).get("verdict"), "합성 기대 파일의 검토 상태가 검토 기록과 다르다", str(ex["meta"].get("review")))
 
 
 def skill_version():
@@ -702,6 +706,32 @@ def consulting_checks(r, fails, where="리포트"):
     hit = [x for x in SCREEN_JARGON if x in text]
     if hit:
         fails.append((w, f"한 장 문구에 내부 용어 {hit}", ""))
+
+
+def real_example(fails):
+    """실측 견본(assets/report.example.json) — 렌더 통과 · 이 스킬 · 실측 표시 · 초안과 합성 표시 없음 · 실어서는 안 되는 문자열 없음."""
+    path = SKILL / "assets" / "report.example.json"
+    text = path.read_text(encoding="utf-8")
+    ex = json.loads(text)
+    meta = ex.get("meta", {})
+    if meta.get("skill") != "rank-category-brands":
+        fails.append(("report.example.json", "실측 견본이 이 스킬의 결과 모양이 아니다", str(meta.get("skill"))))
+    if REAL_NOTE not in meta.get("subtitle", ""):
+        fails.append(("report.example.json", "실측 견본 부제에 «실측 예시» 표시가 없다", meta.get("subtitle", "")))
+    if meta.get("review") != "PASS":
+        fails.append(("report.example.json", "실측 견본에 독립 검토 통과 기록이 없다", str(meta.get("review"))))
+    with tempfile.TemporaryDirectory() as d:
+        out = pathlib.Path(d) / "example.html"
+        r = subprocess.run([sys.executable, str(SKILL / "scripts" / "render_report.py"), str(path), "-o", str(out)], capture_output=True, text=True)
+        if r.returncode or not out.exists():
+            fails.append(("report.example.json", "실측 견본이 렌더되지 않는다", (r.stdout + r.stderr)[-300:]))
+            return
+        html = out.read_text(encoding="utf-8")
+    for word in FORBIDDEN:
+        if word in text or word in html:
+            fails.append(("report.example.json", f"실측 견본에 실어서는 안 되는 문자열 «{word}»", ""))
+    if "{{" in html:
+        fails.append(("report.example.json", "실측 견본 렌더에 치환되지 않은 사실 ID 가 남았다", ""))
 
 
 def report(fails):

@@ -8,5 +8,6 @@
  "exclude": ["선택 — 다른 뜻 · 인접 카테고리 canonical 정규식 (예: 노래|가사)"],
  "focal_brand": "선택 — 기준 브랜드",
  "competitors": ["선택 — 경쟁 브랜드 (5개 이내)"],
+ "brand_lines": {"선택 — 브랜드 이름": ["그 브랜드의 제품 라인 이름. 브랜드명 없이 라인 이름만 든 검색어를 그 브랜드의 검색으로 센다"]},
  "confirmed_by_user": false
 }

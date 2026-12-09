@@ -8,5 +8,6 @@
  "exclude": ["노래|가사|영어로|뜻$|선크림맨"],
  "focal_brand": "라운드랩",
  "competitors": ["아넷사", "닥터지"],
+ "brand_lines": {"라운드랩": ["자작나무"]},
  "confirmed_by_user": true
 }

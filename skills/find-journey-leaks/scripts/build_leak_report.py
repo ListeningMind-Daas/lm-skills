@@ -31,10 +31,10 @@ SMALL = G.SMALL_BASE                    # 지난 경로가 이보다 작은 자�
 TOTAL_OK = 30                           # 진행 경로가 이보다 작으면 여정 전체 메시지도 근거 강도 낮음 [가정]
 MAX_POINTS = 15
 OWNER = "검색 콘텐츠 담당 · 브랜드 마케터"
-KIND_LABEL = {"leak": "여정 전체보다 경쟁 브랜드로 먼저 가는 몫이 크다", "hold": "여정 전체보다 자사로 먼저 가는 몫이 크다",
-              "after_mine": "자사 검색 뒤에 경쟁 브랜드 검색이 이어진다", "no_brand": "여정 전체보다 브랜드 없이 끝나는 몫이 크다",
-              "direct": "분석 키워드 바로 다음에서 경쟁 브랜드로 넘어간다"}
-GROUP_KO = {"leaking": "경쟁 우세", "contested": "경합", "winning": "자사 우세", "uncaptured": "브랜드 미도달",
+KIND_LABEL = {"leak": "경쟁 브랜드로 먼저 가는 몫이 여정 전체보다 큼", "hold": "자사로 먼저 가는 몫이 여정 전체보다 큼",
+              "after_mine": "자사 검색 뒤에 경쟁 브랜드 검색이 이어짐", "no_brand": "브랜드 없이 끝나는 몫이 여정 전체보다 큼",
+              "direct": "분석 키워드 바로 다음에서 경쟁 브랜드로 넘어감"}
+GROUP_KO = {"leaking": "경쟁 우세", "contested": "경합", "winning": "자사 우세", "uncaptured": "브랜드 없이 끝남 위주",
             "brand_reached": "브랜드 도달(자사 미지정)", "my_node": "자사 검색", "low_evidence": "근거 부족"}
 CLASS_KO = {"seed": "분석 키워드", "my_brand": "자사", "competitor": "경쟁 브랜드", "brand_vs": "브랜드 비교",
             "generic": "일반", "comparison": "순위 · 비교", "community": "커뮤니티", "channel": "판매 채널", "unmatched": "사전 밖"}
@@ -42,9 +42,32 @@ EDGE_KO = {"leak": "일반 검색 → 경쟁", "switch": "자사 → 경쟁"}
 GROUP_COLOR = {"my": "1 자사", "comp": "2 경쟁", "vs": "3 비교"}     # 렌더러는 group 이름 순으로 색을 준다 — 자사 · 경쟁 · 비교 순 고정
 MARK_GROUP = "4 할 일"                                                # 할 일 번호 배지는 브랜드 색과 겹치지 않는 넷째 색 하나로
 OUTCOME_KO = {"my": "자사", "comp": "경쟁", "vs": "비교"}             # 색 있는 상자에 같은 말을 글자로 적는다(색 = 글자)
-STEP_KO = {"시드 확인": "분석 키워드 확인", "노드 볼륨": "검색어 검색량"}
-PURPOSE_KO = {"seed_volume": "분석 키워드가 실제 검색인지 확인", "pilot": "작은 요청으로 비용 가늠(파일럿)",
+STEP_KO = {"시드 확인": "분석 키워드 확인", "노드 볼륨": "검색어 검색량", "노드 검색량": "검색어 검색량", "파일럿": "작은 요청으로 비용 가늠"}
+
+
+def params_ko(c, gl):
+    """호출 기록의 조건 칸 — 요청 항목 이름 대신 업무 말로 적는다."""
+    if c.get("tool") == "path_finder":
+        return f"분석 키워드 {c.get('seed') or '미기재'} · 국가 {gl} · 요청 경로 수 {c.get('limit') if c.get('limit') is not None else '미기재'} · 경로 시점 {TP_KO.get(c.get('time_point'), c.get('time_point') or '미기재')}"
+    if c.get("tool") == "keyword_info":
+        return f"검색어 {c.get('requested') if c.get('requested') is not None else '미기재'}개 · 국가 {gl} · 검색량 지표"
+    return c.get("params") or ""
+
+
+def step_ko(c):
+    """호출 기록의 단계 이름 — 화면에는 업무 말로(시드 → 분석 키워드 · 노드 → 검색어)."""
+    st = c.get("step") or c.get("role") or ""
+    return STEP_KO.get(st) or PURPOSE_KO.get(st) or str(st).replace("시드", "분석 키워드").replace("노드", "검색어").replace("볼륨", "검색량")
+PURPOSE_KO = {"seed_volume": "분석 키워드가 실제 검색인지 확인", "pilot": "작은 요청으로 비용 가늠",
               "main": "분석 키워드 뒤 검색 경로 받기", "node_volume": "자주 지나는 검색어의 검색량"}
+TP_KO = {"curr": "최근 월 기준", "3m": "3개월 전", "6m": "6개월 전", "9m": "9개월 전", "12m": "12개월 전"}
+
+
+def tps_ko(R):
+    """경로 시점 값을 화면 말로(curr → 최근 월 기준)."""
+    return ", ".join(TP_KO.get(t, str(t)) for t in R["time_points"])
+
+
 STAGES = ["분석 키워드", "바로 다음 검색", "두 번째 검색", "세 번째 이후"]
 # 이 스킬 고유 글 규칙
 JARGON = ("노드", "줄기", "엣지", "누수", "canonical", "no_brand", "brand_vs", "off_seed", "switch", "세션 인접")
@@ -72,6 +95,19 @@ def skill_version():
     return m.group(1) if m else "미기재"
 
 
+_DIGIT_FINAL = {"0": 21, "1": 8, "3": 16, "6": 1, "7": 8, "8": 8}     # 숫자를 읽을 때의 받침(영 · 일 · 삼 · 육 · 칠 · 팔)
+
+
+def jo(word, with_final, without_final):
+    """이름 뒤 조사 — 마지막 글자(한글 · 숫자)에 받침이 있으면 앞의 것, 없으면 뒤의 것. 조사만 돌려준다."""
+    for c in reversed(str(word)):
+        if "가" <= c <= "힣":
+            return with_final if (ord(c) - 0xAC00) % 28 else without_final
+        if c.isdigit():
+            return with_final if c in _DIGIT_FINAL else without_final
+    return without_final
+
+
 def has_digit(text):
     return bool(re.search(r"\d", str(text)))
 
@@ -96,7 +132,7 @@ def flow_chart(R, marks_for):
             nd["group"] = GROUP_COLOR[n["outcome"]]
             notes.append(OUTCOME_KO[n["outcome"]])
         elif n.get("outcome") == "none":
-            notes.append("브랜드 없음")
+            notes.append("브랜드 없이 끝남")
         elif parent and n.get("node_class") == "seed":
             notes.append("분석 키워드")
         elif n.get("node_class") == "unmatched":
@@ -125,11 +161,11 @@ def flow_chart(R, marks_for):
             marks.append({"node": at["_id"], "text": text, "group": MARK_GROUP})
     for x in walk(root):
         x.pop("_id", None)
-    tps = ", ".join(R["time_points"])
+    tps = tps_ko(R)
     return {"type": "chart", "chart": "flow",
             "meta": {"title": "분석 키워드 뒤 검색 순서와 처음 닿는 브랜드",
                      "takeaway": "선 굵기는 경로 수이고 색 있는 상자는 처음 닿은 브랜드 검색입니다. 색의 뜻(자사 · 경쟁 · 비교)은 상자 안 글자로도 적었고, 색 없는 상자는 브랜드가 아닌 검색이며 둥근 번호 배지는 할 일 번호입니다.",
-                     "period": f"경로 time_point {tps} 스냅샷 · 조회일 {R['queried_at'] or '미기재'} · 검색량 최근 3개월 평균",
+                     "period": f"경로 시점 {tps}(월 단위 스냅샷) · 조회일 {R['queried_at'] or '미기재'} · 검색량 최근 3개월 평균",
                      "unit": "선 굵기 = 경로 수(개) · 상자 = 월 검색량(건 · 표기 묶음 하한)",
                      "method": "분석 키워드 뒤 경로를 처음 닿은 브랜드에서 끊어 앞부분이 같은 경로끼리 합산 · 브랜드에 닿지 않은 경로는 «브랜드 없이 끝남» · "
                                f"세 걸음이 넘는 경로는 가운데 접기(중간 생략) · 단계마다 상위 {R['flow'].get('keep', 4)}개(나머지 «그 밖 검색»)",
@@ -212,16 +248,16 @@ def prepare(R):
     am = R.get("alias_misses") or []
     if am:
         F("T_ALIAS", len(am), "개", LBL_EST, "선언 브랜드 별칭이 글자로 들어 있는데 그 브랜드로 분류되지 않은 검색(별칭 누락 의심)")
-    F("T_COST", R["cost_total"], "크레딧", LBL_REAL, "원장 cost 합 = cost_detail.total_cost 합", "·".join(c["id"] for c in R["calls"]))
-    F("T_MINP", R["min_paths"], "개", LBL_ASM, "다음 검색 몫을 판정하는 최소 경로 수(--min-paths)", "leak_dict · 실행 인자")
-    F("TH_G1", 10.0, "%", LBL_ASM, "브랜드 미도달 임계 · (자사 + 경쟁) ÷ 그 검색을 지난 경로", "journey_leaks.py 규칙")
+    F("T_COST", R["cost_total"], "크레딧", LBL_REAL, "호출 기록의 비용 합(응답에 적힌 호출별 비용)", "·".join(c["id"] for c in R["calls"]))
+    F("T_MINP", R["min_paths"], "개", LBL_ASM, "다음 검색 몫을 판정하는 최소 경로 수", "분류 사전 · 실행 설정")
+    F("TH_G1", 10.0, "%", LBL_ASM, "«브랜드 없이 끝남 위주» 임계 · (자사 + 경쟁) ÷ 그 검색을 지난 경로", "journey_leaks.py 규칙")
     F("TH_G2", 70.0, "%", LBL_ASM, "우세 임계 · 한쪽 ÷ 브랜드에 닿은 경로", "journey_leaks.py 규칙")
     F("TH_LEAK", LEAK_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 경쟁 먼저 몫이 여정 전체보다 이만큼 이상 크면 «경쟁으로 먼저 간다»", "build_leak_report.py")
     F("TH_HOLD", HOLD_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 자사 먼저 몫이 여정 전체보다 이만큼 이상 크면 «자사로 먼저 간다»", "build_leak_report.py")
     F("TH_NB", NOBRAND_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 브랜드 없이 끝난 몫이 여정 전체보다 이만큼 이상 크면 «브랜드 없이 끝난다»", "build_leak_report.py")
     F("TH_NBMIN", NOBRAND_MIN, "개", LBL_ASM, "후보 기준 · «브랜드 없이 끝난다» 후보의 최소 경로 수", "build_leak_report.py")
     F("TH_DIRECT", round(DIRECT_SHARE * 100, 1), "%", LBL_ASM, "후보 기준 · 경쟁으로 바로 넘어간 이음 가운데 분석 키워드 바로 다음 몫", "build_leak_report.py")
-    F("TH_SMALL", SMALL, "개", LBL_ASM, "지난 경로가 이보다 작은 자리는 비율로 쓰지 않고 근거 강도를 낮음으로 둔다", "analysis_gate.py")
+    F("TH_SMALL", SMALL, "개", LBL_ASM, "지난 경로가 이보다 작은 자리는 비율로 쓰지 않고 근거 강도를 낮음으로 둠", "analysis_gate.py")
 
     # ── 이음(이웃한 두 검색)
     leak_edges = [e for e in R["edges"] if e["edge_type"] in ("leak", "switch")]
@@ -246,19 +282,19 @@ def prepare(R):
             F(f"{k}_NAME", name, "", LBL_REAL, "path_finder 응답의 검색어 표기")
         F(f"{k}_N", n, "개", LBL_REAL, f"«{name}» 검색을 지난 진행 경로")
         F(f"{k}_COMP", h["competitor_paths"], "개", LBL_EST, f"«{name}» {after}다음 처음 닿은 브랜드가 경쟁인 경로")
-        F(f"{k}_COMP_OF", of(n, h["competitor_paths"]), "", LBL_EST, f"«{name}»을 지난 경로 가운데 다음 처음 닿은 브랜드가 경쟁인 경로")
-        F(f"{k}_COMP_PCT", pct(h["competitor_share_all"]), "%", LBL_EST, f"«{name}» 다음 경쟁 먼저 ÷ 지난 경로(브랜드 없음 포함)", small_base=n)
+        F(f"{k}_COMP_OF", of(n, h["competitor_paths"]), "", LBL_EST, f"«{name}»{jo(name, '을', '를')} 지난 경로 가운데 다음 처음 닿은 브랜드가 경쟁인 경로")
+        F(f"{k}_COMP_PCT", pct(h["competitor_share_all"]), "%", LBL_EST, f"«{name}» 다음 경쟁 먼저 ÷ 지난 경로(브랜드 없이 끝난 경로 포함)", small_base=n)
         if my and not mine:
             F(f"{k}_MY", h["my_paths"], "개", LBL_EST, f"«{name}» 다음 처음 닿은 브랜드가 자사인 경로")
-            F(f"{k}_MY_OF", of(n, h["my_paths"]), "", LBL_EST, f"«{name}»을 지난 경로 가운데 다음 처음 닿은 브랜드가 자사인 경로")
+            F(f"{k}_MY_OF", of(n, h["my_paths"]), "", LBL_EST, f"«{name}»{jo(name, '을', '를')} 지난 경로 가운데 다음 처음 닿은 브랜드가 자사인 경로")
         F(f"{k}_VS", h["vs_paths"] or None, "개", LBL_EST, f"«{name}» 다음 처음 닿은 검색이 브랜드 비교 검색인 경로")
         F(f"{k}_NB", h["no_brand_paths"], "개", LBL_EST, f"«{name}» 다음 브랜드 없이 끝난 경로")
-        F(f"{k}_NB_OF", of(n, h["no_brand_paths"]), "", LBL_EST, f"«{name}»을 지난 경로 가운데 브랜드 없이 끝난 경로")
+        F(f"{k}_NB_OF", of(n, h["no_brand_paths"]), "", LBL_EST, f"«{name}»{jo(name, '을', '를')} 지난 경로 가운데 브랜드 없이 끝난 경로")
         if h.get("volume_lo") is not None:
             F(f"{k}_VOL_LO", h["volume_lo"], "건", LBL_EST, f"«{name}» 월 검색량 · 표기 묶음 하한(가장 큰 값)")
             F(f"{k}_VOL_HI", h["volume_hi"], "건", LBL_EST, f"«{name}» 월 검색량 · 표기 묶음 상한(같은 검색 중복을 뺀 합)")
-        why = [x for x in (f"지난 경로가 {n}개로 작다" if n < SMALL else "",
-                           "요청한 수만큼 돌아온 호출이 있어 받은 경로 밖은 보지 못했다" if hold and "기준" in (h.get("verdict_note") or "") else "") if x]
+        why = [x for x in (f"지난 경로 {n}개(기준 미만)" if n < SMALL else "",
+                           "요청한 수만큼 돌아온 호출이 있어 받은 경로 밖 미관측" if hold and "기준" in (h.get("verdict_note") or "") else "") if x]
         P.append({"code": k, "name": name, "raw": h, "mine": mine, "n": n, "strength": "낮음" if why else "중간", "why_weak": " · ".join(why),
                   "label": ref_(f"{k}_NAME") if has_digit(name) else f"«{name}»"})
     F("T_PTS", len(P), "개", LBL_EST, "브랜드가 아닌 다음 검색과 자사 검색 가운데 진행 경로가 지난 자리 수")
@@ -274,32 +310,32 @@ def prepare(R):
         h, k = p["raw"], p["code"]
         if p["mine"]:
             if h["competitor_paths"] >= 1:
-                cand("after_mine", p, f"자사 검색 {p['label']}을 지난 경로 {ref_(k + '_COMP_OF')}가 다음에 경쟁 브랜드 검색으로 이어진다", [f"{k}_N", f"{k}_COMP", f"{k}_COMP_OF", "SW_N"])
+                cand("after_mine", p, f"자사 검색 {p['label']}{jo(p['name'], '을', '를')} 지난 경로 {ref_(k + '_COMP_OF')}가 다음에 경쟁 브랜드 검색으로 이어진다", [f"{k}_N", f"{k}_COMP", f"{k}_COMP_OF", "SW_N"])
             continue
         if h["competitor_paths"] >= 1 and (h["competitor_share_all"] - c_share) * 100 >= LEAK_PP:
-            cand("leak", p, f"{p['label']}을 지난 경로 {ref_(k + '_COMP_OF')}가 경쟁 브랜드에 먼저 닿는다 · 여정 전체는 {ref_('T_BASE')} 가운데 {ref_('T_COMP')}",
+            cand("leak", p, f"{p['label']}{jo(p['name'], '을', '를')} 지난 경로 {ref_(k + '_COMP_OF')}가 경쟁 브랜드에 먼저 닿는다 · 여정 전체는 {ref_('T_BASE')} 가운데 {ref_('T_COMP')}",
                  [f"{k}_N", f"{k}_COMP", f"{k}_COMP_OF", "T_BASE", "T_COMP"])
         if my and h["my_paths"] >= 1 and (h["my_share_all"] - m_share) * 100 >= HOLD_PP:
-            cand("hold", p, f"{p['label']}을 지난 경로 {ref_(k + '_MY_OF')}가 자사에 먼저 닿는다 · 여정 전체는 {ref_('T_BASE')} 가운데 {ref_('T_MY')}",
+            cand("hold", p, f"{p['label']}{jo(p['name'], '을', '를')} 지난 경로 {ref_(k + '_MY_OF')}가 자사에 먼저 닿는다 · 여정 전체는 {ref_('T_BASE')} 가운데 {ref_('T_MY')}",
                  [f"{k}_N", f"{k}_MY", f"{k}_MY_OF", "T_BASE", "T_MY"])
         if h["no_brand_paths"] >= NOBRAND_MIN and (h["no_brand_share"] - n_share) * 100 >= NOBRAND_PP:
             extra = " · 사전에 없는 말이라 브랜드 후보일 수 있다" if h["node_class"] == "unmatched" else ""
-            cand("no_brand", p, f"{p['label']}을 지난 경로 {ref_(k + '_NB_OF')}가 브랜드 없이 끝난다 · 여정 전체는 {ref_('T_BASE')} 가운데 {ref_('T_NB')}{extra}",
+            cand("no_brand", p, f"{p['label']}{jo(p['name'], '을', '를')} 지난 경로 {ref_(k + '_NB_OF')}가 브랜드 없이 끝난다 · 여정 전체는 {ref_('T_BASE')} 가운데 {ref_('T_NB')}{extra}",
                  [f"{k}_N", f"{k}_NB", f"{k}_NB_OF", "T_BASE", "T_NB"])
     if l_all and d_comp >= 1 and d_comp / l_all >= DIRECT_SHARE:
-        why = [x for x in (f"이음이 {l_all}개로 작다" if l_all < SMALL else "", "요청한 수만큼 돌아온 호출이 있어 받은 경로 밖은 보지 못했다" if hold else "") if x]
+        why = [x for x in (f"이음 {l_all}개(기준 미만)" if l_all < SMALL else "", "요청한 수만큼 돌아온 호출이 있어 받은 경로 밖 미관측" if hold else "") if x]
         cand("direct", {"name": DIRECT, "code": "D", "strength": "낮음" if why else "중간", "why_weak": " · ".join(why)},
              f"경쟁 브랜드로 바로 넘어간 이음 {ref_('D_COMP_OF')}가 다른 검색을 거치지 않고 분석 키워드 바로 다음에서 나온다", ["L_ALL", "D_COMP", "D_COMP_OF", "D_MY"])
 
     # ── 핵심 그림 ② 자리 전체를 같은 축으로 — 자리별 경쟁 브랜드로 먼저 간 경로 수(비율이 아니라 개수)
-    tps = ", ".join(R["time_points"])
+    tps = tps_ko(R)
     got = "받은 경로 기준(요청한 수만큼 돌아온 호출이 있어 그 밖 경로는 미관측)" if hold else "받은 경로 기준"
     pbar = {"type": "chart", "chart": "bar",
             "meta": {"title": "다음 검색 자리별 경쟁 브랜드로 먼저 간 경로 수",
                      "takeaway": "막대 하나가 다음 검색 자리 하나이고 이름 옆 숫자는 그 자리를 지난 경로 수입니다. 지난 경로가 작아 비율이 아니라 개수로 그렸습니다.",
-                     "period": f"time_point {tps} 스냅샷 · 조회일 {R['queried_at'] or '미기재'}", "unit": "경로 수(개)",
+                     "period": f"경로 시점 {tps}(월 단위 스냅샷) · 조회일 {R['queried_at'] or '미기재'}", "unit": "경로 수(개)",
                      "method": "자리(브랜드가 아닌 다음 검색 · 자사 검색)마다 그 검색 다음 처음 닿은 브랜드가 경쟁인 경로 수 · 지난 경로가 많은 순",
-                     "source": f"path_finder {src}", "limits": f"{got} · 규칙 분류 · 경로 수는 사람 수가 아님"},
+                     "source": f"path_finder 응답(호출 기록 {src})", "limits": f"{got} · 규칙 분류 · 경로 수는 사람 수가 아님"},
             "data": {"labels": [f"{p['name']}{' (자사 검색)' if p['mine'] else ''} · 지난 {p['n']}" for p in P],
                      "values": [p["raw"]["competitor_paths"] for p in P], "value_unit": "개"}}
 
@@ -308,21 +344,21 @@ def prepare(R):
     labels, values = [], []
     for s in allrows:
         labels.append({"my_brand": f"{s['brand']}(자사)", "competitor": s["brand"], "brand_vs": f"{s['brand']}(비교)",
-                       "no_brand": "브랜드 없음"}[s["outcome"]] + (f" ({s['paths']})" if use_pct else ""))
+                       "no_brand": "브랜드 없이 끝남"}[s["outcome"]] + (f" ({s['paths']})" if use_pct else ""))
         values.append(pct(s["share_all_paths"]) if use_pct else s["paths"])
     bar = {"type": "chart", "chart": "bar",
            "meta": {"title": "분석 키워드 다음 처음 닿은 브랜드",
                     "takeaway": "여정 전체에서 처음 닿은 브랜드의 몫입니다. 브랜드 없이 끝난 경로를 분모에 넣었습니다.",
-                    "period": f"time_point {tps} 스냅샷 · 조회일 {R['queried_at'] or '미기재'}",
+                    "period": f"경로 시점 {tps}(월 단위 스냅샷) · 조회일 {R['queried_at'] or '미기재'}",
                     "unit": "진행 경로 대비 % (막대 이름 괄호 = 경로 수)" if use_pct else "경로 수(개)",
-                    "method": "진행 경로마다 분석 키워드 다음 처음 닿은 브랜드 검색의 주인 · 분모 = 진행 경로(브랜드 없음 포함)",
-                    "source": f"path_finder {src}", "limits": f"{got} · 규칙 분류 · 같은 세션 안 이웃 검색 집계"},
+                    "method": "진행 경로마다 분석 키워드 다음 처음 닿은 브랜드 검색의 주인 · 분모 = 진행 경로(브랜드 없이 끝난 경로 포함)",
+                    "source": f"path_finder 응답(호출 기록 {src})", "limits": f"{got} · 규칙 분류 · 같은 세션 안 이웃 검색 집계"},
            "data": {"labels": labels, "values": values, "value_unit": "" if use_pct else "개"}}
-    tmeta = lambda t, m: {"period": f"time_point {tps}", "unit": "경로 수(개)", "method": m, "source": f"path_finder {src}", "limits": got, "takeaway": t}
+    tmeta = lambda t, m: {"period": f"경로 시점 {tps}", "unit": "경로 수(개)", "method": m, "source": f"path_finder 응답(호출 기록 {src})", "limits": got, "takeaway": t}
     point_tbl = {"type": "table", "caption": "다음 검색 자리별 처음 닿은 브랜드(경로 수)",
                  "columns": [{"key": "k", "label": "검색"}, {"key": "c", "label": "종류"}, {"key": "n", "label": "지난 경로"},
                              {"key": "my", "label": "자사 먼저"}, {"key": "cp", "label": "경쟁 먼저"}, {"key": "vs", "label": "비교 검색"},
-                             {"key": "nb", "label": "브랜드 없음"}, {"key": "tc", "label": "가장 많은 경쟁"}, {"key": "g", "label": "몫 판정"},
+                             {"key": "nb", "label": "브랜드 없이 끝남"}, {"key": "tc", "label": "가장 많은 경쟁"}, {"key": "g", "label": "몫 판정(브랜드에 닿은 경로 기준)"},
                              {"key": "lo", "label": "월 검색량 하한"}, {"key": "hi", "label": "월 검색량 상한"}],
                  "rows": [{"k": p["name"], "c": CLASS_KO.get(p["raw"]["node_class"]), "n": p["n"],
                            "my": None if p["mine"] else p["raw"]["my_paths"], "cp": p["raw"]["competitor_paths"], "vs": p["raw"]["vs_paths"],
@@ -381,7 +417,7 @@ def prepare(R):
                       "how": "사내 유입 · 전환 지표에서 같은 검색어 행을 찾아 대조",
                       "cost": "사내 자료 · 크레딧 없음",
                       "branches": [{"if": "유입은 있는데 전환이 낮으면", "then": "첫 할 일의 콘텐츠를 비교 · 선택 정보 중심으로 구성"},
-                                   {"if": "유입이 거의 없으면", "then": "검색 광고부터 집행"}]})
+                                   {"if": "유입이 거의 없으면", "then": "첫 할 일을 한 편 시험으로 유지 · 대상 자리를 유입이 있는 검색으로 교체 검토"}]})
     return {"R": R, "facts": facts, "P": P, "cands": cands, "brands": brands, "hold": hold, "my": my, "base": base, "src": src, "got": got,
             "comp_paths": comp_paths, "my_paths": my_paths, "pbar": pbar, "bar": bar, "point_tbl": point_tbl, "edge_tbl": edge_tbl, "k_tbl": k_tbl,
             "cand_tbl": cand_tbl, "cls_tbl": cls_tbl, "risks": risks, "questions": questions, "leak_edges": leak_edges, "use_pct": use_pct,
@@ -488,6 +524,7 @@ def cmd_brief(a):
          "- «A 다음 B»는 같은 세션 안 이웃 검색의 집계다. 사람이 A를 거쳐 B를 산다고 쓰지 않는다. 점유율 · 전환율 · 이탈률 · 사람 수로 쓰지 않는다. 경로의 끝은 이탈이 아니다.",
          "- **확인은 할 일이 아니다.** «확인한다 · 다시 받는다»는 `next_questions`(결과마다 무엇을 할지)로 쓴다. 실행 시기 · 날짜도 쓰지 않는다 — 할 일은 순서로만.",
          "- 본문 문장(답 · support · 메시지 · 의미 · 위험)은 합쇼체(~습니다)로, 할 일 항목(title · why · metric · expand · stop)은 명사형으로 짧게 쓴다. 줄표(—)와 꾸미는 말(뺏긴다 · 새는)을 쓰지 않는다.",
+         "- 할 일의 넓히기 · 멈추기 조건은 잴 사내 지표를 시험 전 값과 견준 수준으로 쓴다. 한 건으로 갈리는 «발생 · 미발생»으로 쓰지 않는다. 시험 전 값은 이 자료에 없어 권고 표의 기준값 칸은 «사내 지표 입력»으로 비워 나간다.",
          f"- 해석 글자 수 합은 {G.TEXT_BUDGET}자까지다. 할 일의 `target` 은 자리 이름 그대로 또는 «{UPPER}» · «{DIRECT}».", ""]
     if D["hold"]:
         L.insert(-1, "- **요청한 수만큼 돌아온 호출이 있다.** 모든 값은 받은 경로 기준이다 — «닿지 않는다 · 넘어가지 않는다 · 다 봤다»를 쓰지 않는다.")
@@ -498,7 +535,7 @@ def cmd_brief(a):
           "- 경쟁 브랜드별 처음 닿은 경로: " + (" · ".join(f"{b['name']} {b['code']}_N {b['paths']}" for b in D["brands"]) or "없음"),
           f"- 이음: 경쟁으로 바로 넘어간 이음 L_ALL {v('L_ALL')} · 그중 분석 키워드 바로 다음 D_COMP {v('D_COMP')}"
           + (f" · 분석 키워드 바로 다음 자사 D_MY {v('D_MY')} · 자사 검색 바로 다음 경쟁 SW_N {v('SW_N')}" if D["my"] else ""),
-          "", f"## {LOWER}(주인공)", "| 코드 | 검색 | 종류 | 지난 경로 | 자사 먼저 | 경쟁 먼저 | 비교 | 브랜드 없음 | 가장 많은 경쟁 | 월 검색량 | 근거 강도 |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+          "", f"## {LOWER}(주인공)", "| 코드 | 검색 | 종류 | 지난 경로 | 자사 먼저 | 경쟁 먼저 | 비교 | 브랜드 없이 끝남 | 가장 많은 경쟁 | 월 검색량 | 근거 강도 |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for p in P:
         h = p["raw"]
         by = h.get("competitor_by_brand") or {}
@@ -525,7 +562,7 @@ def cmd_brief(a):
                         {"about": ["total"], "head": "(후보가 없을 때만) 여정 전체 기준 메시지", "points": ["…", "…"], "so_what": "… (해석)"}],
            "implication": {"html": "먼저 검토할 방향 · …을 권합니다", "unreviewed": ["콘텐츠 · 광고 비용", "사내 유입 · 전환"]},
            "actions": [{"id": "A1", "title": "할 일 한 줄(명사형 · 무엇을 바꾸는지 · 날짜 없이 · 먼저 할 일부터)", "target": f"자리 이름 또는 {UPPER} 또는 {DIRECT}", "why": "근거 한 줄(명사형)",
-                        "metric": "무엇으로 잴까(사내 지표 이름)", "expand": "넓히는 조건", "stop": "멈추는 조건"}],
+                        "metric": "무엇으로 잴까(사내 지표 이름)", "expand": "넓히는 조건(사내 지표가 시험 전 값과 견줘 어느 수준이면)", "stop": "멈추는 조건(같은 지표 기준)"}],
            "risks": ["(선택) 이 분석만의 위험 · 공통 위험은 스크립트가 붙인다 · 합쇼체"],
            "next_questions": [{"q": "(선택) 결론을 바꿀 수 있는 질문(합쇼체)", "how": "알아보는 방법", "cost": "추가 비용",
                                "branches": [{"if": "결과 1", "then": "이어질 행동"}, {"if": "결과 2", "then": "이어질 행동"}]}]}
@@ -541,13 +578,13 @@ def cmd_review_task(a):
     out = pathlib.Path(a.result).resolve().parent
     sections = [
         ("여정 전체와 다르게 움직이는 자리 후보(스크립트 계산)",
-         [f"- {k['id']} {k['name']} — {KIND_LABEL[k['kind']]} · 근거 강도 {k['strength']}" + (f" ({k['why_weak']})" if k["why_weak"] else "") for k in D["cands"]] or ["- 없음"]),
+         [f"- {k['id']} {k['name']}: {KIND_LABEL[k['kind']]} · 근거 강도 {k['strength']}" + (f" ({k['why_weak']})" if k["why_weak"] else "") for k in D["cands"]] or ["- 없음"]),
         ("자료의 조건",
-         [f"- 진행 경로 {D['base']}개 · {'요청한 수만큼 돌아온 호출이 있다(받은 경로 밖은 미관측 — 부재 판정 보류)' if D['hold'] else '요청한 수보다 적게 돌아왔다'}",
+         [f"- 진행 경로 {D['base']}개 · {'요청한 수만큼 돌아온 호출이 있다(받은 경로 밖은 미관측 · 부재 판정 보류)' if D['hold'] else '요청한 수보다 적게 돌아왔다'}",
           f"- 지난 경로가 {SMALL}개 미만인 자리는 비율로 쓰지 않는다(«몇 개 중 몇 개»로만)",
-          "- 같은 세션 안 이웃 검색의 집계다 — 한 사람의 여정 · 구매 · 시점 변화는 이 자료에 없다",
+          "- 같은 세션 안 이웃 검색의 집계다. 한 사람의 여정 · 구매 · 시점 변화는 이 자료에 없다",
           f"- 자사: {D['my'] or '없음(경쟁 지형)'} · 경쟁: {', '.join(R['competitors'])} · 사전에 없는 브랜드 후보: {', '.join(c['token'] for c in R['candidates']) or '없음'}"]),
-        (f"{LOWER}별 경로 수(자리 · 종류 · 지난 경로 · 자사 먼저 · 경쟁 먼저 · 비교 검색 · 브랜드 없음 · 경쟁 브랜드별)",
+        (f"{LOWER}별 경로 수(자리 · 종류 · 지난 경로 · 자사 먼저 · 경쟁 먼저 · 비교 검색 · 브랜드 없이 끝남 · 경쟁 브랜드별)",
          [f"- {p['code']} {p['name']} · {CLASS_KO.get(p['raw']['node_class'])} · {p['n']} · {'해당 없음' if p['mine'] else p['raw']['my_paths']} · {p['raw']['competitor_paths']} · "
           f"{p['raw']['vs_paths']} · {p['raw']['no_brand_paths']} · {' · '.join(f'{b} {n}' for b, n in (p['raw'].get('competitor_by_brand') or {}).items()) or '없음'}" for p in D["P"]]),
         ("경쟁 브랜드로 바로 넘어간 이음(앞 검색 → 다음 검색 · 경로 수)",
@@ -587,21 +624,17 @@ def cmd_assemble(a):
     for i, x in enumerate(an["actions"], 1):
         p = pname.get(x["target"])
         if p:
-            base_txt = f"이번 받은 경로 · 지난 경로 {ref_(p['code'] + '_N')} 가운데 경쟁 먼저 {ref_(p['code'] + '_COMP')}"
             marks.append((p["raw"]["canonical"], x["id"]))
-        elif x["target"] == DIRECT:
-            base_txt = f"이번 받은 경로 · 경쟁으로 바로 넘어간 이음 {ref_('L_ALL')} 가운데 분석 키워드 바로 다음 {ref_('D_COMP')}"
-        else:
-            base_txt = f"이번 받은 경로 · 진행 경로 {ref_('T_BASE')} 가운데 경쟁 먼저 {ref_('T_COMP')}"
         tasks.append({"id": x["id"], "title": x["title"], "owner": f"{i}순위 · {x.get('owner') or OWNER}", "why": x["why"],
                       "keywords": [p["name"]] if p and not has_digit(p["name"]) else [],
-                      "kpi": {"metric": x["metric"], "baseline": base_txt, "rule": f"넓히기: {x['expand']} · 멈추기: {x['stop']}"}})
+                      "kpi": {"metric": x["metric"], "rule": f"넓히기: {x['expand']} · 멈추기: {x['stop']}"}})
     first = an["actions"][0]
     flow = flow_chart(R, marks)
-    tps = ", ".join(R["time_points"])
+    tps = tps_ko(R)
     tot = R["totals"]
     seeds_txt = " · ".join(f"«{s}»" for s in R["seeds"])
     boundary = (f"분석 키워드 {seeds_txt} 뒤에 같은 세션 안에서 이어진 검색 경로 {ref_('T_USED')}(받은 경로)에서 처음 닿은 브랜드를 셌습니다. "
+                f"몫의 분모는 그 가운데 분석 키워드 뒤로 한 걸음 이상 이어진 진행 경로 {ref_('T_BASE')}입니다. "
                 "한 사람의 여정, 구매, 며칠 뒤 행동, 받지 못한 경로, 시점 변화는 알 수 없습니다.")
     if R.get("brand_seed"):
         boundary += " 브랜드에서 출발한 표본이며 카테고리 진입 경로가 아닙니다."
@@ -627,14 +660,14 @@ def cmd_assemble(a):
         "support": an["support"],
         "boundary": boundary,
         "lede_html": f"{an['lede']}<br><b>먼저 할 일</b> {first['id']} · {first['title']}",
-        "scope": {"collected_at": R["queried_at"] or "미기재", "latest_month": f"월 미표기 · path_finder time_point {tps} 스냅샷",
+        "scope": {"collected_at": R["queried_at"] or "미기재", "latest_month": f"표기 없음 · path_finder 경로 시점 {tps}(월 단위 스냅샷)",
                   "gl": R["gl"], "selection": f"분석 키워드 {', '.join(R['seeds'])} · path_finder 요청 수 {', '.join(map(str, tot['limits']))} 의 받은 경로 표본",
                   "missing": f"분석 키워드가 없거나 끝인 경로는 분모 제외 · 검색량이 돌아오지 않은 검색어 {missing}개(데이터 공백)",
-                  "excluded": "표기만 다른 같은 검색이 붙은 이음 · 더 큰 요청으로 대체된 파일럿 호출",
+                  "excluded": "표기만 다른 같은 검색이 붙은 이음 · 더 큰 요청으로 대체된 작은 요청 호출",
                   "windows": {"경로 시점": tps, "비교": "없음 · 시점 비교는 이 판 범위 밖"}},
         "facts": facts,
-        "provenance": {"calls": [{"id": c["id"], "step": STEP_KO.get(c.get("step"), c.get("step") or c.get("role")), "at": c.get("at"), "tool": c["tool"],
-                                  "params": c.get("params") or "", "purpose": c.get("purpose") or PURPOSE_KO.get(c.get("role"), c.get("role")),
+        "provenance": {"calls": [{"id": c["id"], "step": step_ko(c), "at": c.get("at"), "tool": c["tool"],
+                                  "params": params_ko(c, R["gl"]), "purpose": c.get("purpose") or PURPOSE_KO.get(c.get("role"), c.get("role")),
                                   "returned": c.get("returned"), "cost": c.get("cost") or 0, "raw": c.get("raw") or "-",
                                   "data_through": None, "status": c.get("status") or "ok",
                                   **({"reused_from": c["reused_from"]} if c.get("reused_from") else {})} for c in R["calls"]],
@@ -647,7 +680,7 @@ def cmd_assemble(a):
              "blocks": [{"type": "paragraph", "html": (
                  "진행 경로는 분석 키워드가 처음 나온 자리부터 뒤쪽입니다(앞쪽은 유입이라 넣지 않았습니다). 몫은 분석 키워드 다음 처음 닿은 브랜드 검색의 주인으로 셌습니다. "
                  f"분석 키워드가 없는 경로 {ref_('T_OFF')}와 분석 키워드로 끝난 경로 {ref_('T_TERM')}는 분모에서 뺐고, 표기만 다른 이음 {ref_('T_LOOP')}은 이음 집계에서 뺐습니다. "
-                 f"다음 검색 몫 판정은 [가정]입니다. 최소 경로는 {ref_('T_MINP')}이고, 브랜드에 닿은 비중이 {ref_('TH_G1')} 미만이면 «브랜드 미도달», "
+                 f"다음 검색 몫 판정은 [가정]입니다. 최소 경로는 {ref_('T_MINP')}이고, 브랜드에 닿은 비중이 {ref_('TH_G1')} 미만이면 «브랜드 없이 끝남 위주», "
                  f"브랜드에 닿은 경로 중 한쪽이 {ref_('TH_G2')} 이상이면 «우세», 그 사이는 «경합»으로 둡니다. 이번 분석에 쓴 크레딧은 {ref_('T_COST')}입니다.")},
                         {"type": "paragraph", "html": (
                             f"여정 전체와 다르게 움직이는 자리 후보의 기준은 [가정]입니다. 자리 뒤 경쟁 먼저 몫이 여정 전체보다 {ref_('TH_LEAK')} 이상 크거나, 자사 먼저 몫이 {ref_('TH_HOLD')} 이상 크거나, "
@@ -680,7 +713,7 @@ def main():
     p = common(sub.add_parser("assemble", help="해석 검사 + report.json"), True)
     p.add_argument("-o", "--out", required=True)
     p.add_argument("--estimate", type=float, default=None, help="호출 전 견적(leak_plan.csv 누적 계획)")
-    p.add_argument("--subtitle-note", default="", help="부제 앞에 붙일 표시 — 견본은 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»")
+    p.add_argument("--subtitle-note", default="", help="부제 앞에 붙일 표시(예: «실측 예시 · 조회일 2026-12-08 · 자사 · 경쟁 설정은 예시»)")
     p.add_argument("--require-review", action="store_true", help="쓰지 않은 검토자의 PASS 기록이 없으면 조립하지 않는다")
     a = ap.parse_args()
     return {"brief": cmd_brief, "review-task": cmd_review_task, "review": G.cmd_review, "assemble": cmd_assemble}[a.cmd](a)

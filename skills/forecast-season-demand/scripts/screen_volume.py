@@ -114,7 +114,7 @@ def main():
     led = L.load(a.ledger)
     L.put(led, {"step": "STEP 4 볼륨 스크린", "step_order": 4, "at": L.saved_at(a.metrics, obj),
                 "tool": "keyword_info", "params": f"data_type=ads_metrics · 검색어 {len(requested)}개",
-                "purpose": "풀 전량 볼륨으로 48개월 조회 대상 고르기", "returned": len(rows), "cost": cost,
+                "purpose": "모은 검색어의 검색량으로 월별 조회 대상 고르기", "returned": len(rows), "cost": cost,
                 "cost_source": src, "formula": f"1 × {len(requested)} = {formula}",
                 "raw": str(a.metrics).replace("\\", "/"), "data_through": None, "status": "ok"})
     counts = {}

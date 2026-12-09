@@ -34,6 +34,12 @@ ALLOWED_INT = re.compile(r"^(?:19|20)\d\d$")
 CALL_FIELDS = ["id", "tool", "params", "cost", "raw", "status"]
 CALL_COLS = [("id", "ID"), ("step", "단계"), ("at", "시각"), ("tool", "도구"), ("params", "호출 조건"),
              ("returned", "반환 수"), ("cost", "비용"), ("data_through", "데이터 마지막 달"), ("raw", "원본 파일"), ("status", "상태")]
+SCREEN_CALL_COLS = [(k, "저장 파일" if k == "raw" else lab) for k, lab in CALL_COLS if k != "raw"]   # 화면 표 · 파일 경로 칸은 CSV 에만 둔다
+TOOL_LABEL = {"keyword_info": "검색량 조회", "keyword_info_monthly": "월별 검색량 조회", "intent_finder": "연관 검색어 조회",
+              "path_finder": "검색 경로 조회", "cluster_finder": "검색어 묶음 조회", "trend_finder": "급상승 이슈 조회",
+              "serp": "검색 결과 화면 조회", "serp_live": "실시간 검색 결과 조회"}
+GL_LABEL = {"kr": "한국", "us": "미국", "jp": "일본"}
+CONTRACT_VERSION = "1.4"                                           # references/report-contract.md 의 version 과 같아야 한다
 LAYOUTS = ("report", "dashboard", "consulting")                    # meta.layout — report(기본 · 목차 문서형) · dashboard(한 열 · 숫자 칩 · 할 일 카드 · 접는 섹션)
 # 화면 말 — 내부 · 연구 용어와 실행 시기. 경고로 알리고, dashboard 레이아웃(새 기준 리포트)에서는 렌더를 막는다(계약 §3-9)
 JARGON = ["갈래", "줄기", "허브", "노드", "canonical", "off_seed", "stem_count", "path_count", "volume_avg"]
@@ -52,7 +58,7 @@ SCHEMA = """report.json
   "scope": {"collected_at": "2026-10-12", "latest_month": "2026-08", "gl": "kr",
             "selection": "…", "missing": "…", "excluded": "…",
             "windows": {"base": "2025-06~08", "compare": "2026-06~08"}},           ← 필수 7필드
-  "facts": {"F1": {"value": 10837, "unit": "건", "label": "[실제 데이터]", "source": "raw/…", "calc": "…", "signed": false}},   ← signed: 증감이면 + 부호를 붙인다
+  "facts": {"F1": {"value": 10837, "unit": "건", "label": "[실제 데이터]", "source": "raw/…", "calc": "…", "signed": false, "digits": 1}},   ← signed: 증감이면 + 부호를 붙인다 · digits(선택): 소수 자리수(%·%p 는 주지 않으면 한 자리)
   "provenance": {"calls": [{"id": "C1", "step": "확장", "at": "2026-10-12 14:03", "tool": "intent_finder",
                   "params": "seed=보습크림 · limit 50", "purpose": "연관 검색어로 후보 넓히기", "returned": 27,
                   "cost": 84, "raw": "raw/intent_보습크림.json", "data_through": null, "status": "ok"}],
@@ -84,9 +90,9 @@ SCHEMA = """report.json
   {"type": "implication", "html": "먼저 검토할 방향 … 을 권합니다", "unreviewed": ["비용", "…"]}      ← 고객사에 주는 의미
   {"type": "risks", "items": ["검색은 판매가 아니다 …", "…"]}                                      ← 위험과 모르는 것
   {"type": "next", "steps": ["A1 → A2 → A3 순서 …"], "questions": [{"q": "다음에 답할 질문", "how": "확인 방법",
-   "cost": "추가 비용", "branches": [{"if": "결과", "then": "이어질 행동"}]}]}                       ← 다음 단계 · 다음 질문
+   "cost": "비용", "branches": [{"if": "결과", "then": "이어질 행동"}]}]}                       ← 다음 단계 · 다음 질문
   layout "consulting" — 한 장은 요약 섹션에서 만든다: 답(lede · support · kpis) → 핵심 그림(요약에서 메시지 앞에 둔 차트 · 둘까지) → 메시지 2~4 → 의미 → 권고 표(tasks) → 위험 · 다음.
-     다른 섹션과 요약의 나머지 블록은 받침 자료(접힘)
+     다른 섹션과 요약의 나머지 블록은 근거 자료(접힘)
   "support": ["답을 받치는 사실 문장 {{F1}}"](선택 · 4개까지)
   {"type": "tasks", "items": [{"id": "A1", "title": "할 일 한 줄", "lines": [{"label": "근거", "html": "인라인 HTML · {{F1}}", "more": false}],
    "owner": "담당", "keywords": ["검색어"]}]}                                      ← 할 일 목록(1~8개) · 같은 id 의 실행 카드가 있으면 링크
@@ -101,18 +107,69 @@ def esc(s) -> str:
     return html.escape("" if s is None else str(s), quote=True)
 
 
-def fmt(v, unit=""):
+def fmt(v, unit="", digits=None):
+    """값을 화면 글자로. 단위가 % · %p 면 소수 한 자리 고정, digits 를 주면 그 자리수. 문자열은 그대로 둔다."""
     if v is None or (isinstance(v, float) and math.isnan(v)):
-        return "—"
+        return "없음"
     if isinstance(v, bool):
         return str(v)
-    if isinstance(v, int) or (isinstance(v, float) and v.is_integer() and abs(v) >= 100):
+    if isinstance(v, (int, float)) and isinstance(digits, int) and not isinstance(digits, bool) and digits >= 0:
+        s = f"{v:,.{digits}f}"
+    elif isinstance(v, (int, float)) and str(unit or "").strip() in ("%", "%p"):
+        s = f"{v:,.1f}"
+    elif isinstance(v, int) or (isinstance(v, float) and v.is_integer() and abs(v) >= 100):
         s = f"{int(v):,}"
     elif isinstance(v, float):
         s = f"{v:,.2f}".rstrip("0").rstrip(".") if abs(v) < 10 else f"{v:,.1f}"
     else:
         return esc(v)
     return s + (unit or "")
+
+
+def tool_label(tool):
+    """화면에 보이는 도구 이름. 아는 이름(또는 그 이름으로 시작하는 변형)은 업무 말로, 모르면 그대로."""
+    t = str(tool or "")
+    for k in sorted(TOOL_LABEL, key=len, reverse=True):
+        if t == k or t.startswith(k + "_"):
+            return TOOL_LABEL[k]
+    return t
+
+
+def gl_label(v):
+    return GL_LABEL.get(str(v or "").strip().lower(), str(v or "").upper())
+
+
+TOOL_WORD = re.compile(r"(?<![\w/.])(" + "|".join(sorted(map(re.escape, list(TOOL_LABEL) + ["keyword_info/monthly_volume"]), key=len, reverse=True)) + r")(?:_\w+)?(?![\w/])")
+
+
+def screen_words(text, gl=None):
+    """출처 · 호출 조건 · 부제 같은 딸린 글의 도구 이름과 국가 코드를 화면 말로 바꾼다. 입력 데이터는 그대로 둔다."""
+    t = "" if text is None else str(text)
+    t = TOOL_WORD.sub(lambda m: tool_label("keyword_info_monthly" if "/" in m.group(1) else m.group(1)), t)
+    g = str(gl or "").strip()
+    if g and g.isascii() and g.isalpha() and len(g) <= 3:
+        t = re.sub(r"(?:(?<=^)|(?<=[ ·]))" + re.escape(g) + r"(?=$|[ ·])", gl_label(g), t)
+    return t
+
+
+def col_digits(vals, unit=""):
+    """한 열 · 한 표의 숫자가 같은 소수 자리수로 찍히게 하는 자리수. 소수가 없으면 None."""
+    if str(unit or "").strip() in ("%", "%p"):
+        return None
+    d = 0
+    for v in vals:
+        if isinstance(v, float) and not isinstance(v, bool) and not math.isnan(v) and not (v.is_integer() and abs(v) >= 100):
+            t = fmt(v)
+            d = max(d, len(t.rsplit(".", 1)[1]) if "." in t else 0)
+    return d or None
+
+
+def fact_text(f):
+    """사실 한 건의 화면 표기. 본문 · 근거 칩 · 사실 목록이 같은 부호 · 같은 자리수로 찍는다."""
+    f = f or {}
+    v = f.get("value")
+    sign = "+" if f.get("signed") and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else ""
+    return sign + fmt(v, f.get("unit", ""), f.get("digits"))
 
 
 # ───────────────────────── 검사
@@ -446,15 +503,14 @@ def sub_facts(text, facts):
     def rep(m):
         f = facts.get(m.group(1)) or {}
         lab = esc(f.get("label", ""))
-        v = f.get("value")
-        sign = "+" if f.get("signed") and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else ""
         return (f'<span class="fact" title="{lab} · {esc(f.get("source", ""))}">'
-                f'{sign}{fmt(v, f.get("unit", ""))}</span>')
+                f'{fact_text(f)}</span>')
     return re.sub(r"\{\{\s*(\w+)\s*\}\}", rep, text or "")
 
 
 def meta_html(m, facts=None):
-    rows = "".join(f"<div><dt>{META_LABEL[k]}</dt><dd>{sub_facts(esc(m.get(k)), facts or {})}</dd></div>" for k in META_LABEL if m.get(k))
+    word = lambda k: screen_words(m.get(k)) if k in ("source", "method") else m.get(k)
+    rows = "".join(f"<div><dt>{META_LABEL[k]}</dt><dd>{sub_facts(esc(word(k)), facts or {})}</dd></div>" for k in META_LABEL if m.get(k))
     return f'<dl class="meta">{rows}</dl>'
 
 
@@ -465,13 +521,15 @@ def table_html(b, facts):
     if has_note:
         th += '<th scope="col">비고</th>'
     body = []
+    unit_of = lambda c: "%" if c.get("role") == "pct_change" else c.get("unit", "")
+    digs = {c["key"]: c["digits"] if isinstance(c.get("digits"), int) else col_digits([r.get(c["key"]) for r in b.get("rows") or []], unit_of(c)) for c in cols}
     for r in b.get("rows") or []:
         tds = []
         for c in cols:
             v = r.get(c["key"])
             num = c.get("num", c.get("role"))
-            unit = "%" if c.get("role") == "pct_change" else c.get("unit", "")
-            txt = fmt(v, unit) if isinstance(v, (int, float)) or v is None else esc(v)
+            unit = unit_of(c)
+            txt = fmt(v, unit, digs[c["key"]]) if isinstance(v, (int, float)) or v is None else esc(v)
             if c.get("role") in ("abs_change", "pct_change") and isinstance(v, (int, float)) and v > 0:
                 txt = "+" + txt
             tds.append(f'<td{" class=num" if num else ""}>{txt}</td>')
@@ -502,7 +560,7 @@ def svg_line(d):
     x, series = d.get("x") or [], d.get("series") or []
     vals = [v for s in series for v in s.get("values") or [] if v is not None]
     if len(x) < 2 or not vals:
-        return '<p class="note">계열이 부족해 차트를 그리지 않는다 — 표로 대체</p>'
+        return '<p class="note">계열 부족 · 차트 생략</p>'
     ends = []
     for k, s_ in enumerate(series):
         last = [(i, v) for i, v in enumerate(s_.get("values") or []) if v is not None]
@@ -562,27 +620,30 @@ def svg_bar(d):
     labs = []
     for i, v in enumerate(vals):
         if v is None:
-            labs.append("— 결측"); continue
+            labs.append("결측"); continue
         a = f" · 절대 {'+' if (absv[i] or 0) > 0 else ''}{fmt(absv[i])}" if i < len(absv) and absv[i] is not None else ""
-        labs.append(f'{"+" if v > 0 and unit in ("%", "%p") else ""}{fmt(v)}{unit}{a}')
+        labs.append(f'{"+" if v > 0 and unit in ("%", "%p") else ""}{fmt(v, unit)}{a}')
     LW = max(150, int(max(text_w(t) for t in labs)) + 14)                        # 값 라벨 칸 — 잘리지 않게
-    W, rowh, L = 710 + LW, 30, 220
+    L = min(340, max(220, int(max((text_w(t) for t in labels), default=0)) + 18))  # 이름 칸 — 긴 이름만큼 넓히되 한도를 둔다
+    W, rowh = 490 + L + LW, 30
     m = max(abs(v) for v in nums) or 1
     span = (W - L - LW - 10) / (2 if min(nums) < 0 < max(nums) else 1)
     zero = L + span if min(nums) < 0 < max(nums) else (L + (W - L - LW - 10) if max(nums) <= 0 else L)
     out = []
     for i, (lab, v) in enumerate(zip(labels, vals)):
         y = 10 + i * rowh
-        short = lab if len(str(lab)) <= 16 else str(lab)[:15] + "…"
+        short = str(lab)
+        while len(short) > 1 and text_w(short) > L - 16:                          # 한도를 넘는 이름만 줄인다
+            short = short[:-2] + "…"
         out.append(f'<text x="{L - 8}" y="{y + 17}" class="tick" text-anchor="end"><title>{esc(lab)}</title>{esc(short)}</text>')
         if v is None:
-            out.append(f'<text x="{W - LW}" y="{y + 17}" class="tick">— 결측</text>'); continue
+            out.append(f'<text x="{W - LW}" y="{y + 17}" class="tick">결측</text>'); continue
         w = abs(v) / m * span
         x0 = zero if v >= 0 else zero - w
         a = f" · 절대 {'+' if (absv[i] or 0) > 0 else ''}{fmt(absv[i])}" if i < len(absv) and absv[i] is not None else ""
         out.append(f'<rect x="{x0:.1f}" y="{y + 4}" width="{max(w, 1):.1f}" height="{rowh - 10}" class="bar{" neg" if v < 0 else ""}"/>'
                    f'<text x="{W - LW}" y="{y + 17}" class="lab">'
-                   f'{"+" if v > 0 and unit in ("%", "%p") else ""}{fmt(v)}{esc(unit)}{a}</text>')
+                   f'{"+" if v > 0 and unit in ("%", "%p") else ""}{esc(fmt(v, unit))}{a}</text>')
     out.append(f'<line x1="{zero:.1f}" x2="{zero:.1f}" y1="6" y2="{10 + len(labels) * rowh}" class="axis"/>')
     return f'<svg viewBox="0 0 {W} {20 + len(labels) * rowh}" class="chart" role="img">{"".join(out)}</svg>'
 
@@ -593,18 +654,19 @@ def heatmap(d):
     lo, hi = (min(flat), max(flat)) if flat else (0, 1)
     head = "".join(f'<th scope="col">{esc(c)}</th>' for c in cols)
     body = []
+    dg, rdg = col_digits(flat), col_digits([v for r in raw for v in r])
     for i, r in enumerate(rows):
         tds = []
         for j, _ in enumerate(cols):
             v = vals[i][j] if i < len(vals) and j < len(vals[i]) else None
             rv = raw[i][j] if i < len(raw) and j < len(raw[i]) else None
             if v is None:
-                tds.append('<td class="hm na">—</td>'); continue
+                tds.append('<td class="hm na">없음</td>'); continue
             a = (v - lo) / ((hi - lo) or 1)
-            tds.append(f'<td class="hm" style="--a:{a:.2f}"><b>{fmt(v)}</b><small>{fmt(rv)}</small></td>')
+            tds.append(f'<td class="hm" style="--a:{a:.2f}"><b>{fmt(v, "", dg)}</b><small>{fmt(rv, "", rdg)}</small></td>')
         body.append(f'<tr><th scope="row">{esc(r)}</th>{"".join(tds)}</tr>')
     return (f'<div class="tbl"><table class="heat"><thead><tr><th></th>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
-            f'<p class="note">칸의 큰 숫자 = 정규화 지수 · 작은 숫자 = 절대 검색량 · 색 = 지수 높낮이 보조</p></div>')
+            f'<p class="note">칸의 큰 숫자는 지수 · 작은 숫자는 검색량 · 색은 지수 높낮이</p></div>')
 
 
 def svg_scatter(d):
@@ -652,7 +714,7 @@ def svg_flow(d):
     nodes = {n["id"]: n for n in d.get("nodes") or []}
     stages = d.get("stages") or []
     if not nodes or len(stages) < 2:
-        return '<p class="note">노드 부족 · 맵 생략</p>'
+        return '<p class="note">항목 부족 · 맵 생략</p>'
     root = next(i for i, n in nodes.items() if not n.get("parent"))
     kids = {}
     for i, n in nodes.items():
@@ -697,29 +759,42 @@ def svg_flow(d):
         mx = (x1 + x2) / 2
         g = n.get("group")
         out.append(f'<path d="M{x1:.1f},{y1:.1f} C{mx:.1f},{y1:.1f} {mx:.1f},{y2:.1f} {x2:.1f},{y2:.1f}" class="fl{" on s%d" % gi[g] if g else ""}"'
-                   f' stroke-width="{1.5 + 7 * (n.get("count") or 0) / maxc:.1f}"><title>{esc(nodes[p]["label"])} · {esc(n["label"])} — {cl} {fmt(n.get("count"))}</title></path>')
+                   f' stroke-width="{1.5 + 7 * (n.get("count") or 0) / maxc:.1f}"><title>{esc(nodes[p]["label"])} · {esc(n["label"])} · {cl} {fmt(n.get("count"))}</title></path>')
     for i, n in nodes.items():
         x, y = X(i), Y(i)
         g = n.get("group")
         cls = "fn root" if i == root else ("fn on s%d" % gi[g] if g else "fn")
         lab = str(n.get("label") or "")
-        short = lab if len(lab) <= 11 else lab[:10] + "…"
+        rows_ = [lab]
+        if text_w(lab) > BW - 16:                     # 긴 이름은 작은 글자 두 줄로 나눈다 · 그래도 넘치면 둘째 줄 끝을 줄인다
+            fit = lambda t: text_w(t, 11) <= BW - 16
+            cut = max((k for k in range(1, len(lab)) if fit(lab[:k].rstrip())), default=1)
+            sp = max((k for k in range(1, cut + 1) if lab[k - 1] == " " or (k < len(lab) and lab[k] == " ")), default=0)
+            cut = sp if sp >= cut // 2 else cut
+            a_, b_ = lab[:cut].strip(), lab[cut:].strip()
+            while len(b_) > 1 and not fit(b_):
+                b_ = b_[:-2] + "…"
+            rows_ = [a_, b_]
         v = n.get("value")
         sub = (f'{esc(d.get("value_label", ""))} {fmt(v)}{vu}' if v is not None else "검색량 없음") + f' · {cl} {fmt(n.get("count"))}'
         if n.get("note"):
             sub += f' · {esc(n["note"])}'
         out.append(f'<g class="{cls}"><title>{esc(lab)}</title><rect x="{x:.1f}" y="{y:.1f}" width="{BW}" height="{BH}" rx="7"/>'
-                   f'<text x="{x + 9:.1f}" y="{y + 18:.1f}" class="nl">{esc(short)}</text><text x="{x + 9:.1f}" y="{y + 35:.1f}" class="ns">{sub}</text></g>')
+                   + (f'<text x="{x + 9:.1f}" y="{y + 18:.1f}" class="nl">{esc(rows_[0])}</text><text x="{x + 9:.1f}" y="{y + 35:.1f}" class="ns">{sub}</text></g>'
+                      if len(rows_) == 1 else
+                      f'<text x="{x + 9:.1f}" y="{y + 13:.1f}" class="nl two">{esc(rows_[0])}</text><text x="{x + 9:.1f}" y="{y + 25.5:.1f}" class="nl two">{esc(rows_[1])}</text>'
+                      f'<text x="{x + 9:.1f}" y="{y + 38.5:.1f}" class="ns">{sub}</text></g>'))
         t = n.get("tag") or {}
         if t:
             if "pct" in t:
                 tone = "up" if t["pct"] > 0 else ("down" if t["pct"] < 0 else "flat")
-                txt = f'{"+" if t["pct"] > 0 else ""}{fmt(t["pct"])}%'
+                txt = f'{"+" if t["pct"] > 0 else ""}{fmt(t["pct"], "%")}'
                 tip = f'절대 증감 {"+" if t["abs"] > 0 else ""}{fmt(t["abs"])}{vu}'
             else:
                 tone, txt, tip = "flat", esc(t.get("text")), esc(t.get("text"))
-            out.append(f'<g class="tg {tone}"><title>{tip}</title><rect x="{x + BW - 62:.1f}" y="{y - 9:.1f}" width="62" height="17" rx="8"/>'
-                       f'<text x="{x + BW - 31:.1f}" y="{y + 3:.1f}" text-anchor="middle">{txt}</text></g>')
+            tw = max(62, int(text_w(html.unescape(txt), 10.5)) + 16)             # 꼬리표 폭 — 글자가 넘치지 않게
+            out.append(f'<g class="tg {tone}"><title>{tip}</title><rect x="{x + BW - tw:.1f}" y="{y - 9:.1f}" width="{tw}" height="17" rx="8"/>'
+                       f'<text x="{x + BW - tw / 2:.1f}" y="{y + 3:.1f}" text-anchor="middle">{txt}</text></g>')
     for m in d.get("marks") or []:
         i = m["node"]
         cx, cy = X(i) - 13, Y(i) + BH / 2
@@ -733,7 +808,7 @@ def svg_flow(d):
 def chart_html(b, facts):
     m, d, kind = b.get("meta") or {}, b.get("data") or {}, b.get("chart")
     body = {"line": svg_line, "bar": svg_bar, "heatmap": heatmap, "scatter": svg_scatter, "flow": svg_flow}.get(kind, lambda _: "")(d)
-    body = body.replace('role="img">', f'role="img" aria-label="{esc(m.get("title"))} — {esc(re.sub(r"<[^>]+>|\{\{\s*\w+\s*\}\}", "", m.get("takeaway") or ""))}">', 1)
+    body = body.replace('role="img">', f'role="img" aria-label="{esc(m.get("title"))} · {esc(re.sub(r"<[^>]+>|\{\{\s*\w+\s*\}\}", "", m.get("takeaway") or ""))}">', 1)
     extra = ""
     if kind == "line" and d.get("raw"):
         extra = f'<details><summary>원수치 표</summary>{table_html(d["raw"], facts)}</details>'
@@ -748,7 +823,7 @@ def ev_chips(ids, facts):
     out = []
     for e in ids or []:
         f = facts.get(e) or {}
-        out.append(f'<a href="#fact-{esc(e)}" class="chip" title="{esc(f.get("calc"))} · {esc(f.get("label"))}">{fmt(f.get("value"), f.get("unit", ""))}</a>')
+        out.append(f'<a href="#fact-{esc(e)}" class="chip" title="{esc(f.get("calc"))} · {esc(f.get("label"))}">{fact_text(f)}</a>')
     return " ".join(out)
 
 
@@ -802,7 +877,8 @@ def message_html(b, facts):
 
 
 def implication_html(b, facts):
-    un = " · ".join(f"{esc(x)} 미검토" for x in b.get("unreviewed") or [])
+    un = " · ".join(esc(x) for x in b.get("unreviewed") or [])
+    un = f"미검토: {un}" if un else ""
     return f'<p class="impl"><b>의미</b> {sub_facts(b.get("html"), facts)}{f" <small>{un}</small>" if un else ""}</p>'
 
 
@@ -813,7 +889,7 @@ def next_html(b, facts):
     for n, q in enumerate(b.get("questions") or [], 1):
         br = "".join(f'<li><b>{sub_facts(esc(x.get("if")), facts)}</b> → {sub_facts(esc(x.get("then")), facts)}</li>' for x in q.get("branches") or [])
         meta = " · ".join(v for v in (f"확인 방법 {sub_facts(esc(q['how']), facts)}" if q.get("how") else "",
-                                      f"추가 비용 {sub_facts(esc(q['cost']), facts)}" if q.get("cost") else "") if v)
+                                      f"비용 {sub_facts(esc(q['cost']), facts)}" if q.get("cost") else "") if v)
         qs += f'<div class="nq{" sep" if many else ""}"><p><b>다음 질문{f" {n}" if many else ""}</b> {sub_facts(esc(q.get("q")), facts)}</p><ul>{br}</ul>{f"<p class=note>{meta}</p>" if meta else ""}</div>'
     return f'<div class="next"><h3>다음 단계</h3>{f"<ol>{st}</ol>" if st else ""}{qs}</div>'
 
@@ -827,7 +903,7 @@ def tasks_table(b, facts, acts):
         kws = "".join(f'<button type="button" class="kw" data-kw="{esc(x)}">{esc(x)}</button>' for x in it.get("keywords") or [])
         rows.append(f'<tr id="task-{esc(it.get("id"))}"><td><span class="no">{esc(it.get("id"))}</span></td><td><b>{sub_facts(esc(it.get("title")), facts)}</b>'
                     f'{f"<div class=kws>{kws}</div>" if kws else ""}</td><td>{sub_facts(why, facts)}</td><td>{esc(it.get("owner"))}</td>'
-                    f'<td>{sub_facts(esc(k.get("metric")), facts) if k.get("metric") else "—"}</td><td>{base}</td><td>{sub_facts(esc(k.get("rule")), facts) if k.get("rule") else "—"}</td></tr>')
+                    f'<td>{sub_facts(esc(k.get("metric")), facts) if k.get("metric") else "없음"}</td><td>{base}</td><td>{sub_facts(esc(k.get("rule")), facts) if k.get("rule") else "없음"}</td></tr>')
     return ('<div class="tbl wide"><table class="recs"><thead><tr><th>#</th><th>무엇을</th><th>근거</th><th>담당(제안)</th><th>무엇으로 잴까</th>'
             f'<th>기준값</th><th>판단 기준</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
 
@@ -865,7 +941,7 @@ def scope_html(sc):
         v = sc.get(k)
         if isinstance(v, dict):
             return " · ".join(f"{esc(a)} {esc(b)}" for a, b in v.items())
-        return esc(v)
+        return esc(gl_label(v)) if k == "gl" else esc(screen_words(v))
     rows = "".join(f'<tr><th scope="row">{SCOPE_LABEL[k]}</th><td>{val(k)}</td></tr>' for k in SCOPE_FIELDS)
     return f'<div class="tbl"><table class="kv"><tbody>{rows}</tbody></table></div>'
 
@@ -873,9 +949,9 @@ def scope_html(sc):
 def facts_html(facts):
     if not facts:
         return ""
-    rows = "".join(f'<tr id="fact-{esc(k)}"><th scope="row">{esc(k)}</th><td class="num">{fmt(f.get("value"), f.get("unit", ""))}</td>'
-                   f'<td>{esc(f.get("label"))}</td><td>{esc(f.get("calc"))}</td>'
-                   f'<td>{re.sub(r"\b(C\d+)\b", lambda m: f"<a href=\"#call-{m.group(1)}\">{m.group(1)}</a>", esc(f.get("source")))}</td></tr>'
+    rows = "".join(f'<tr id="fact-{esc(k)}"><th scope="row">{esc(k)}</th><td class="num">{fact_text(f)}</td>'
+                   f'<td>{esc(f.get("label"))}</td><td>{esc(screen_words(f.get("calc")))}</td>'
+                   f'<td>{re.sub(r"\b(C\d+)\b", lambda m: f"<a href=\"#call-{m.group(1)}\">{m.group(1)}</a>", esc(screen_words(f.get("source"))))}</td></tr>'
                    for k, f in facts.items())
     return ('<h3>사실 목록</h3><div class="tbl wide"><table><thead><tr><th scope="col">ID</th><th scope="col" class="num">값</th>'
             f'<th scope="col">라벨</th><th scope="col">계산</th><th scope="col">출처</th></tr></thead><tbody>{rows}</tbody></table></div>')
@@ -886,7 +962,7 @@ def cost_summary(pv):
     total = sum(cl.get("cost") or 0 for cl in calls)
     by_tool, by_step = {}, {}
     for cl in calls:
-        for key, bucket in ((cl.get("tool"), by_tool), (cl.get("step") or "—", by_step)):
+        for key, bucket in ((cl.get("tool"), by_tool), (cl.get("step") or "단계 없음", by_step)):
             b = bucket.setdefault(key, {"calls": 0, "cost": 0})
             b["calls"] += 1; b["cost"] += cl.get("cost") or 0
     reused = sum(1 for cl in calls if cl.get("reused_from"))
@@ -894,29 +970,35 @@ def cost_summary(pv):
             "estimate": pv.get("estimate"), "monthly_used": pv.get("monthly_used"), "unit": pv.get("currency", "크레딧")}
 
 
-def provenance_html(pv):
+def provenance_html(pv, gl=None):
     calls = pv.get("calls") or []
     cs = cost_summary(pv)
     unit = esc(cs["unit"])
     seq = "".join(
-        f'<li id="call-{esc(cl.get("id"))}"><b>{esc(cl.get("id"))}</b> · {esc(cl.get("step") or "—")} · <code>{esc(cl.get("tool"))}</code> — '
-        f'{esc(cl.get("purpose") or cl.get("params"))}'
+        f'<li id="call-{esc(cl.get("id"))}"><b>{esc(cl.get("id"))}</b> · {esc(cl.get("step") or "단계 없음")} · {esc(tool_label(cl.get("tool")))} · '
+        f'{esc(screen_words(cl.get("purpose") or cl.get("params"), gl))}'
         f'<span class="note"> → 반환 {fmt(cl.get("returned"))} · {fmt(cl.get("cost"))} {unit}'
         f'{" · 재사용: " + esc(cl.get("reused_from")) if cl.get("reused_from") else ""}</span></li>' for cl in calls)
-    head = "".join(f'<th scope="col"{" class=num" if k in ("returned", "cost") else ""}>{lab}</th>' for k, lab in CALL_COLS)
+    head = "".join(f'<th scope="col"{" class=num" if k in ("returned", "cost") else ""}>{lab}</th>' for k, lab in SCREEN_CALL_COLS)
+    cell = lambda cl, k: (tool_label(cl.get(k)) if k == "tool" else screen_words(cl.get(k), gl) if k == "params" and cl.get(k) is not None
+                          else (cl.get(k) if cl.get(k) is not None else "없음"))
     rows = "".join("<tr>" + "".join(
-        f'<td{" class=num" if k in ("returned", "cost") else ""}>{fmt(cl.get(k)) if k in ("returned", "cost") else esc(cl.get(k) if cl.get(k) is not None else "—")}</td>'
-        for k, _ in CALL_COLS) + "</tr>" for cl in calls)
-    def bucket(title, d):
+        f'<td{" class=num" if k in ("returned", "cost") else ""}>{fmt(cl.get(k)) if k in ("returned", "cost") else esc(cell(cl, k))}</td>'
+        for k, _ in SCREEN_CALL_COLS) + "</tr>" for cl in calls)
+    def bucket(title, d0):
+        d = {}                                        # 화면 이름이 같은 도구는 한 줄로 모은다
+        for k, v in d0.items():
+            x = d.setdefault(tool_label(k) if d0 is cs["by_tool"] else k, {"calls": 0, "cost": 0})
+            x["calls"] += v["calls"]; x["cost"] += v["cost"]
         tr = "".join(f'<tr><th scope="row">{esc(k)}</th><td class="num">{v["calls"]}</td><td class="num">{fmt(v["cost"])}</td>'
                      f'<td class="num">{fmt(round(v["cost"] / cs["total"] * 100, 1) if cs["total"] else 0, "%")}</td></tr>' for k, v in d.items())
         return (f'<div class="tbl"><table><caption>{title}</caption><thead><tr><th scope="col"></th><th scope="col" class="num">호출</th>'
                 f'<th scope="col" class="num">비용({unit})</th><th scope="col" class="num">비중</th></tr></thead><tbody>{tr}</tbody></table></div>')
     est = cs["estimate"]
-    kv = [("이번 산출물 소진", f'{fmt(cs["total"])} {unit} — 호출 {cs["calls"]}건의 비용 합(응답 cost_detail 합산)'),
+    kv = [("이번 산출물 소진", f'{fmt(cs["total"])} {unit} · 호출 {cs["calls"]}건의 비용 합(응답에 적힌 호출별 비용)'),
           ("재사용 호출", f'{cs["reused"]}건 (비용 0)'),
           ("견적 대비", f'견적 {fmt(est)} {unit} · 차이 {"+" if cs["total"] - est > 0 else ""}{fmt(cs["total"] - est)} {unit}' if isinstance(est, (int, float)) else "견적 기록 없음"),
-          ("월간 누적", f'{fmt(cs["monthly_used"])} {unit} — 이번 달 계정 전체 사용량(잔여량 아님)' if cs["monthly_used"] is not None else "기록 없음")]
+          ("월간 누적", f'{fmt(cs["monthly_used"])} {unit} · 이번 달 계정 전체 사용량(잔여량 아님)' if cs["monthly_used"] is not None else "기록 없음")]
     kvh = "".join(f'<tr><th scope="row">{a}</th><td>{b}</td></tr>' for a, b in kv)
     return (f'<h3 id="calls-seq">호출 순서</h3><ol class="calls">{seq}</ol>'
             f'<h3 id="calls-log">호출 로그</h3><div class="tbl wide"><table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
@@ -945,7 +1027,7 @@ h1{font-size:clamp(26px,4vw,36px);line-height:1.25;margin:0}h2{font-size:23px;ma
 .boundary{border:2px solid var(--warn);background:var(--warn-bg);color:var(--fg);border-radius:10px;padding:12px 16px;font-weight:700}
 .lede,.prose{max-width:72ch;color:var(--body);margin:0 0 12px}.lede{font-size:18px}
 section>.kicker{font-size:12px;color:var(--mute);font-weight:700;letter-spacing:1px}
-.fact{font-weight:700;color:var(--fg);border-bottom:1px dotted var(--mute);font-variant-numeric:tabular-nums}
+.fact{display:inline;margin:0;padding:0;letter-spacing:0;white-space:nowrap;font-weight:700;color:var(--fg);text-decoration:underline dotted var(--mute);text-underline-offset:3px}
 .tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:10px 0}
 table{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums}
 th,td{word-break:keep-all;overflow-wrap:normal}tbody th,tbody td:first-child{white-space:nowrap}td.note{min-width:16em}
@@ -966,7 +1048,7 @@ table.heat td.hm b{display:block}table.heat td.hm small{color:var(--body)}table.
 .flow .fn rect{fill:var(--card);stroke:var(--line);stroke-width:1}.flow .fn.on rect{fill:var(--card);stroke-width:2}
 .flow .fn.on.s0 rect,.flow .fn.on.s1 rect,.flow .fn.on.s2 rect,.flow .fn.on.s3 rect,.flow .fn.on.s4 rect,.flow .fn.on.s5 rect{fill:var(--card)}
 .flow .fn.root rect{fill:var(--pri);stroke:var(--pri)}.flow .fn.root .nl,.flow .fn.root .ns{fill:var(--card)}
-.flow text{stroke:none}.flow .nl{fill:var(--fg);font-size:12.5px;font-weight:700}.flow .ns{fill:var(--mute);font-size:11px}.flow .sh{fill:var(--mute);font-size:11.5px;font-weight:700}
+.flow text{stroke:none}.flow .nl{fill:var(--fg);font-size:12.5px;font-weight:700}.flow .nl.two{font-size:11px}.flow .ns{fill:var(--mute);font-size:11px}.flow .sh{fill:var(--mute);font-size:11.5px;font-weight:700}
 .flow .tg rect{fill:var(--card);stroke:var(--mute)}.flow .tg text{font-size:10.5px;font-weight:700;fill:var(--mute)}
 .flow .tg.up rect{stroke:var(--pos)}.flow .tg.up text{fill:var(--pos)}.flow .tg.down rect{stroke:var(--neg)}.flow .tg.down text{fill:var(--neg)}
 .flow .mk text{fill:var(--card);font-size:11.5px;font-weight:800}.flow .mk circle{stroke:none}
@@ -974,7 +1056,7 @@ table.heat td.hm b{display:block}table.heat td.hm small{color:var(--body)}table.
 .flow .fn.on.s0 rect{stroke:var(--s0)}.flow .fn.on.s1 rect{stroke:var(--s1)}.flow .fn.on.s2 rect{stroke:var(--s2)}.flow .fn.on.s3 rect{stroke:var(--s3)}.flow .fn.on.s4 rect{stroke:var(--s4)}.flow .fn.on.s5 rect{stroke:var(--s5)}
 .s0{stroke:var(--s0);fill:var(--s0)}.s1{stroke:var(--s1);fill:var(--s1)}.s2{stroke:var(--s2);fill:var(--s2)}.s3{stroke:var(--s3);fill:var(--s3)}.s4{stroke:var(--s4);fill:var(--s4)}.s5{stroke:var(--s5);fill:var(--s5)}
 .chart .ln.s0,.chart .ln.s1,.chart .ln.s2,.chart .ln.s3,.chart .ln.s4,.chart .ln.s5{fill:none}
-.tbl>dl.meta{padding:8px 12px 0;margin:0}dl.meta{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0;font-size:13px;color:var(--mute)}dl.meta div{display:flex;gap:6px}dl.meta dt{font-weight:700}dl.meta dd{margin:0}
+.tbl>dl.meta{padding:8px 12px 0;margin:0}dl.meta{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0;font-size:13px;color:var(--mute)}dl.meta div{display:flex;gap:6px}dl.meta dt{font-weight:700;white-space:nowrap;flex:none}dl.meta dd{margin:0}
 .card{border:1px solid var(--line);border-left:4px solid var(--pri);border-radius:10px;background:var(--card);padding:12px 16px;margin:12px 0;max-width:880px}
 .card.action{border-left-color:var(--s2)}.card header{font-size:13px;color:var(--mute);margin-bottom:6px}
 .card dl{margin:0;display:grid;gap:6px}.card dl div{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px}.card dt{color:var(--mute);font-size:14px}.card dd{margin:0}
@@ -1049,7 +1131,7 @@ addEventListener('hashchange',function(){var el=reveal(decodeURIComponent(locati
 if(location.hash)reveal(decodeURIComponent(location.hash.slice(1)));
 document.addEventListener('click',function(e){var a=e.target.closest('a[href^="#"]');if(a)reveal(decodeURIComponent(a.getAttribute('href').slice(1)))});
 function hasTarget(){return document.querySelector('[data-kw-target]')}
-if(!hasTarget())setTimeout(function(){if(!hasTarget())document.querySelectorAll('button.kw').forEach(function(b){b.classList.add('off');b.title='이 페이지에는 검색어를 보여 줄 맵이 없다'})},0);
+if(!hasTarget())setTimeout(function(){if(!hasTarget())document.querySelectorAll('button.kw').forEach(function(b){b.classList.add('off');b.title='이 페이지에는 검색어를 보여 줄 맵이 없습니다'})},0);
 document.addEventListener('click',function(e){var b=e.target.closest('button.kw');if(!b||b.classList.contains('off'))return;var t=hasTarget();if(!t)return;
   reveal(t.id);t.scrollIntoView({block:'start'});t.querySelectorAll('iframe').forEach(function(f){try{f.contentWindow.postMessage({type:'rr-keyword',kw:b.getAttribute('data-kw')},'*')}catch(_){}})});})();
 """
@@ -1058,7 +1140,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('button.kw'
 def section_inner(r, s, facts, acts, last):
     inner = scope_html(r.get("scope") or {}) if s.get("_scope") else "".join(block_html(b, facts, acts) for b in s.get("blocks") or [])
     if s.get("kind") == "appendix" and last:
-        inner += facts_html(facts) + provenance_html(r.get("provenance") or {})
+        inner += facts_html(facts) + provenance_html(r.get("provenance") or {}, (r.get("scope") or {}).get("gl"))
     return inner
 
 
@@ -1084,17 +1166,17 @@ def render_dashboard(r, facts, meta, secs, acts, title) -> str:
     return f"""<!doctype html><html lang="ko" class="dash"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>{CSS}</style></head><body>
 <div class="dwrap"><header style="display:flex;flex-direction:column;gap:10px">
-<div class="tools"><span class="eyebrow">{esc(meta.get("subtitle"))}</span><button class="theme" type="button">어둡게</button></div>
+<div class="tools"><span class="eyebrow">{esc(screen_words(meta.get("subtitle"), (r.get("scope") or {}).get("gl")))}</span><button class="theme" type="button">어둡게</button></div>
 <h1>{title}</h1><p class="boundary" role="note">{sub_facts(esc(r.get("boundary")), facts)}</p>
 {kpis_html(r, facts)}<p class="lede">{sub_facts(r.get("lede_html"), facts)}</p>
 <nav class="tabs" aria-label="섹션">{"".join(tabs)}</nav></header>
 {"".join(body)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.4 · 공통 렌더러 render_report.py · 레이아웃 dashboard</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v{CONTRACT_VERSION}</footer>
 </div><script>{JS}</script></body></html>"""
 
 
 def render_consulting(r, facts, meta, secs, acts, title) -> str:
-    """컨설팅 한 장 — 답 → 핵심 그림 → 메시지 → 의미 → 권고 → 위험 · 다음 → 받침 자료(접힘). 칸은 블록 유형으로 모은다."""
+    """컨설팅 한 장 — 답 → 핵심 그림 → 메시지 → 의미 → 권고 → 위험 · 다음 → 근거 자료(접힘). 칸은 블록 유형으로 모은다."""
     take = {"message": [], "implication": [], "tasks": [], "risks": [], "next": []}
     exhibit, rest = [], []
     for n, s in enumerate(secs, 1):
@@ -1119,24 +1201,24 @@ def render_consulting(r, facts, meta, secs, acts, title) -> str:
     for n, s, keep in rest:
         inner = scope_html(r.get("scope") or {}) if s.get("_scope") else "".join(block_html(b, facts, acts) for b in keep)
         if s.get("kind") == "appendix" and n == len(secs):
-            inner += facts_html(facts) + provenance_html(r.get("provenance") or {})
+            inner += facts_html(facts) + provenance_html(r.get("provenance") or {}, (r.get("scope") or {}).get("gl"))
         if inner.strip():
-            head = "한 장의 받침 — 핵심 발견 · 근거 · 주의할 점" if s.get("kind") == "summary" else sub_facts(s.get("title"), facts)
+            head = "한 장의 근거: 핵심 발견 · 주의할 점" if s.get("kind") == "summary" else sub_facts(s.get("title"), facts)
             back.append(f'<details class="box fold" id="s{n}"><summary><h2>{head}</h2></summary>{inner}</details>')
     return f"""<!doctype html><html lang="ko" class="dash cons"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>{CSS}</style></head><body>
 <div class="dwrap"><header style="display:flex;flex-direction:column;gap:8px">
-<div class="tools"><span class="eyebrow">{esc(meta.get("subtitle"))}</span><button class="theme" type="button">어둡게</button></div>
+<div class="tools"><span class="eyebrow">{esc(screen_words(meta.get("subtitle"), (r.get("scope") or {}).get("gl")))}</span><button class="theme" type="button">어둡게</button></div>
 <h1>{title}</h1><p class="boundary" role="note">{sub_facts(esc(r.get("boundary")), facts)}</p></header>
 <section class="box ans"><p class="answer">{sub_facts(r.get("lede_html"), facts)}</p>{f"<ul class=sup>{sup}</ul>" if sup else ""}{kpis_html(r, facts)}</section>
 {ex}
 <section class="msgs">{msgs}</section>
 <section class="box">{impl}</section>
-<section class="box"><h2>권고 — 먼저 할 일부터</h2>{recs}</section>
+<section class="box"><h2>권고 · 먼저 할 일부터</h2>{recs}</section>
 <section class="two"><div class="box">{risk}</div><div class="box">{nxt}</div></section>
-<h2 class="bk">받침 자료</h2>
+<h2 class="bk">근거 자료</h2>
 {"".join(back)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.4 · 공통 렌더러 render_report.py · 레이아웃 consulting</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v{CONTRACT_VERSION}</footer>
 </div><script>{JS}</script></body></html>"""
 
 
@@ -1169,12 +1251,47 @@ def render(r: dict) -> str:
 <title>{title}</title><style>{CSS}</style></head><body>
 <div class="page"><nav class="toc" aria-label="목차"><b>목차</b><ol>{"".join(toc)}</ol></nav>
 <main><header style="display:flex;flex-direction:column;gap:12px">
-<div class="tools"><span class="eyebrow">{esc(meta.get("subtitle"))}</span><button class="theme" type="button">어둡게</button></div>
+<div class="tools"><span class="eyebrow">{esc(screen_words(meta.get("subtitle"), (r.get("scope") or {}).get("gl")))}</span><button class="theme" type="button">어둡게</button></div>
 <h1>{title}</h1><p class="boundary" role="note">{sub_facts(esc(r.get("boundary")), facts)}</p>
 {kpis_html(r, facts)}<p class="lede">{sub_facts(r.get("lede_html"), facts)}</p></header>
 {"".join(body)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v1.4 · 공통 렌더러 render_report.py</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v{CONTRACT_VERSION}</footer>
 </main></div><script>{JS}</script></body></html>"""
+
+
+# 회사 양식 자리 — 기본 CSS 뒤에 덧붙이는 스타일 파일. 같은 report.json 을 회사 색 · 글꼴 · 간격으로 그린다.
+# 찾는 순서: --style → LM_REPORT_STYLE → 스킬 폴더 assets/report-style.css. 단독 HTML 이어야 하므로 바깥 주소를 막는다.
+STYLE_FILE = pathlib.Path(__file__).resolve().parent.parent / "assets" / "report-style.css"
+STYLE_BAD = [(re.compile(r"</\s*style|<\s*script", re.I), "HTML 태그"),
+             (re.compile(r"@import", re.I), "@import(바깥 파일)"),
+             (re.compile(r"url\(\s*['\"]?\s*(?:https?:|//)", re.I), "바깥 주소 url()"),
+             (re.compile(r"expression\s*\(|javascript:", re.I), "스크립트 실행")]
+
+
+def style_path(arg: str | None, off: bool):
+    import os
+    if off:
+        return None
+    p = arg or os.environ.get("LM_REPORT_STYLE", "").strip()
+    if p:
+        f = pathlib.Path(p).expanduser()
+        if not f.is_file():
+            raise ValueError(f"스타일 파일이 없다: {f}")
+        return f
+    return STYLE_FILE if STYLE_FILE.is_file() else None
+
+
+def load_style(f) -> str:
+    css = pathlib.Path(f).read_text(encoding="utf-8")
+    bad = [why for rx, why in STYLE_BAD if rx.search(css)]
+    if bad:
+        raise ValueError(f"스타일 파일에 쓸 수 없는 것: {' · '.join(bad)} ({f}) — 단독 HTML 이라 글꼴 · 그림은 data: 로 넣는다")
+    return css
+
+
+def apply_style(page: str, css: str) -> str:
+    """기본 CSS 뒤에 회사 스타일을 덧붙인다(같은 선택자면 회사 쪽이 이긴다)."""
+    return page.replace("</head>", f'<style id="company-style">{css}</style></head>', 1)
 
 
 def post_check(c: Check, page: str):
@@ -1195,6 +1312,8 @@ def main():
     ap.add_argument("-o", "--out", help="출력 HTML (기본: report.json 옆 같은 이름 .html)")
     ap.add_argument("--check", action="store_true", help="검사만 한다")
     ap.add_argument("--schema", action="store_true", help="입력 형식을 출력한다")
+    ap.add_argument("--style", help="회사 양식 CSS — 기본 CSS 뒤에 덧붙인다(없으면 LM_REPORT_STYLE · assets/report-style.css 순으로 찾는다)")
+    ap.add_argument("--no-style", action="store_true", help="회사 양식을 쓰지 않고 기본 양식으로 그린다")
     a = ap.parse_args()
     if a.schema:
         print(SCHEMA); return 0
@@ -1204,11 +1323,18 @@ def main():
         r = json.loads(pathlib.Path(a.report).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         print(f"입력 오류: {e}", file=sys.stderr); return 2
+    try:
+        sf = style_path(a.style, a.no_style)
+        css = load_style(sf) if sf else ""
+    except (OSError, ValueError) as e:
+        print(f"입력 오류: {e}", file=sys.stderr); return 2
     c = validate(r)
     page = None
     if not c.errors:
         page = render(r)
         post_check(c, page)
+        if css:
+            page = apply_style(page, css)
     for w in c.warnings:
         print(f"  ⚠ {w}")
     if c.errors:
@@ -1232,7 +1358,7 @@ def main():
     cs = cost_summary(r.get("provenance") or {})
     print(f"렌더: {out} · 섹션 {len(r.get('sections') or []) + 1} · 사실 {len(r.get('facts') or {})}"
           f" · 호출 {cs['calls']}건 · 소진 {cs['total']:,} → {out.with_suffix('.calls.csv').name} · {out.with_suffix('.cost.json').name}"
-          + (f" · 경고 {len(c.warnings)}" if c.warnings else ""))
+          + (f" · 경고 {len(c.warnings)}" if c.warnings else "") + (f" · 회사 양식 {sf.name}" if css else ""))
     return 0
 
 

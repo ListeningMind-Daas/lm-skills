@@ -315,6 +315,7 @@ def collect(a):
     led["notes"] = led.get("notes", []) + notes
     led["need_widen"] = need_widen
     led["exclude"] = a.exclude or ""
+    led["collect"] = {"merged": len(rows), "excluded": n_ex, "candidates": len(cands)}
     led["scope"] = {"rule": "trend_finder 단독 후보는 시드·카테고리어 포함 또는 intent_finder 연관어 토큰 공유 시 확인",
                     "terms": list(terms.values()), "neighbourhood_tokens": len(nb), "confirmed": n_conf,
                     "held": held, "include": a.include or "", "promoted": promoted}
@@ -373,9 +374,9 @@ def screen(a):
           f" · 다음 all 10×{len(keep)} = {10 * len(keep)} → {a.out}")
     if a.ledger:
         led = ledger_load(a.ledger)
-        ledger_add(led, step="스크린", at=at_of(o) if isinstance(o, dict) else "", tool="keyword_info",
+        ledger_add(led, step="검색량 거르기", at=at_of(o) if isinstance(o, dict) else "", tool="keyword_info",
                    params=f"data_type=ads_metrics · 검색어 {len(cands)}개 · gl={(o.get('request_detail') or {}).get('gl', '')}",
-                   purpose="볼륨으로 all 대상 거르기", returned=len(data), cost=cost if cost is not None else 0,
+                   purpose="월 검색량으로 상세 조회 대상 고르기", returned=len(data), cost=cost if cost is not None else 0,
                    raw=a.metrics, data_through=None, status="ok")
         led["screen"] = {"gate": a.gate, "window": a.window, "summary": summary, "sent": keep, "capped": capped,
                          "rows": [{"keyword": k, "screen": s, "volume_avg": v} for k, s, v in rows]}

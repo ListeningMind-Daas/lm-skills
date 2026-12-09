@@ -70,6 +70,34 @@ def series_of(row):
     return {m["month"]: m.get("total") for m in row.get("monthly_volume") or [] if isinstance(m, dict) and m.get("month")}
 
 
+def concentration(members, end, window, cur, prev, hmonths=()):
+    """비율 창의 증감이 한 검색어 · 한 달에 몰렸는가 [실제 데이터에서 직접 계산].
+
+    세그먼트 증감(최근 창 합 − 전년 같은 창 합)과 같은 방향으로 가장 크게 움직인 검색어 하나와 달 하나,
+    그 몫(세그먼트 증감 대비 %), 반대 방향으로 움직인 검색어 수를 돌려준다. 증감이 0 이거나 값이 없으면 None.
+    """
+    if cur is None or prev is None or cur == prev:
+        return None
+    wm = FC.window_months(end, window)
+    delta = cur - prev
+    sign = 1 if delta > 0 else -1
+    rows = [(k, sum(s[m] for m in wm), sum(s[FC.month_add(m, -12)] for m in wm)) for k, s, is_lo in members if is_lo]
+    head2 = {k: sum(s.get(FC.month_add(m, -12)) or 0 for m in list(hmonths)[:2]) for k, s, is_lo in members if is_lo}   # 예측 기간 첫 두 달의 전년 같은 달 합
+    kws = [(k, c - p) for k, c, p in rows]
+    months = [(m, sum(s[m] - s[FC.month_add(m, -12)] for _, s, is_lo in members if is_lo)) for m in wm]
+    same = [x for x in kws if x[1] * sign > 0]
+    top_k = max(same, key=lambda x: abs(x[1])) if same else None
+    top_m = max((x for x in months if x[1] * sign > 0), key=lambda x: abs(x[1]), default=None)
+    return {"window_change": delta, "n_keywords": len(kws),
+            "top_keyword": top_k[0] if top_k else None, "top_keyword_change": top_k[1] if top_k else None,
+            "top_keyword_share": rnd(top_k[1] / delta) if top_k else None,
+            "n_opposite": sum(1 for _, d in kws if d * sign < 0),
+            "top_month": top_m[0] if top_m else None, "top_month_change": top_m[1] if top_m else None,
+            "top_month_share": rnd(top_m[1] / delta) if top_m else None,
+            "keywords": [{"keyword": k, "recent": c, "prior": p, "change": c - p, "prior_head2": head2.get(k)}
+                         for k, c, p in sorted(rows, key=lambda x: -abs(x[1] - x[2]))[:12]]}
+
+
 def segment_record(name, members, ref, end, other_end, horizon, window, gate, hmonths, queried):
     """members: [(keyword, 시계열, is_lo)] — is_lo=False 는 표기변형 상한에만 들어간다."""
     need = FC.required_months(ref, horizon, window)
@@ -93,7 +121,9 @@ def segment_record(name, members, ref, end, other_end, horizon, window, gate, hm
     prof = FC.profile(lo, end)
     tm = FC.timing(prof, queried, hmonths)
     last12 = FC.window_months(ref, 12)
+    conc = concentration(members, end, window, cur, prev, hmonths)
     return {
+        "_conc": conc,
         "segment": name, "n_keywords": sum(1 for *_, is_lo in members if is_lo),
         "n_variants_upper": sum(1 for *_, is_lo in members if not is_lo),
         "avg_12m": round(sum(lo[m] for m in last12) / 12),
@@ -312,7 +342,7 @@ def main():
     formula = 10 * n_req
     cost, src = L.cost_of(obj, formula)
     L.put(led, {"step": "STEP 5 48개월 조회", "step_order": 5, "at": L.saved_at(a.metrics, obj), "tool": "keyword_info",
-                "params": f"data_type=all · 검색어 {n_req}개", "purpose": "통과분 48개월 월별 검색량",
+                "params": f"data_type=all · 검색어 {n_req}개", "purpose": "고른 검색어의 48개월 월별 검색량",
                 "returned": n_raw, "cost": cost, "cost_source": src, "formula": f"10 × {n_req} = {formula}",
                 "raw": str(a.metrics).replace("\\", "/"), "data_through": ref, "status": "ok"})
     L.save(a.ledger, led)
@@ -324,6 +354,7 @@ def main():
                 "calendar": next(c for c in cal_rows if c["segment"] == s["segment"]),
                 "history": {m: lo[m] for m in FC.window_months(ref, 24)},
                 "forecast": [{"month": m, "last_year": b, "forecast": round(f)} for m, _, b, f, _ in s["_fc"]],
+                "concentration": s.get("_conc"),
                 "profile": None if not p else {"si": {str(c): rnd(v, 3) for c, v in p["si"].items()},
                                                "blocks": [{"label": b["label"], "values": b["values"],
                                                            "index": {str(c): rnd(v, 3) for c, v in b["index"].items()}}

@@ -56,6 +56,8 @@ version: 1.0
    `{"request": 요청 원문, "question_ids": [...], "gl": …, "period": …, "seeds": [...], "context_version": context.json 해시}`.
 4. 견적을 보여 주고 승인을 받은 뒤 수집한다. 원본 응답 · 호출 원장 · 리포트는 모두 이 실행 폴더에 쓴다.
 5. 리포트 데이터 범위에 이번 실행에 쓴 맥락(국가 · 경계 · 질문 ID)을 적고, 질문 ID별 상태(답함 · 일부 · 미해결 · 원인 가설)를 부록에 둔다.
+6. `guardrails` 는 해석 검토 과제에 «회사 규칙 N»으로 자동으로 실린다(공통 `analysis_gate.py` 를 쓰는 리포트 스킬 · `report-contract.md` §7-1). 맥락 파일을 스킬 폴더 밖(회사 저장소)에 두면 `LM_SKILL_CONTEXT` 로 가리킨다.
+   회사 양식(색 · 글꼴)은 맥락 파일이 아니라 `assets/report-style.css` 다(`report-contract.md` §8).
 
 ## 4. 만드는 곳과 돌리는 곳
 

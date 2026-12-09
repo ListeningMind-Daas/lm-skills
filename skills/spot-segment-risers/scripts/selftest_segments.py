@@ -10,7 +10,7 @@
             · 마지막 달 급락은 «잠정»(T2) · 작은 볼륨 과대 지수는 순위에서 빠짐(T4) · 작은 대상은 헤드라인에서 빠짐
   G5 jp — demography 사양상 없음 → 세그먼트 미적용 · 과대 지수 없음 · 그 사실을 notes 에 적음
   G6 demography 파서 — 퍼센트 · 비율(0~1) · 중첩형 · 알 수 없는 모양은 «형식 확인 필요»
-  G7 리포트(v0.2.0 — 후보 → 해석 → 검토 → 조립) · kr · jp · assets/report.example.json 렌더 통과
+  G7 리포트(v0.2.0 — 후보 → 해석 → 검토 → 조립) · kr · jp · assets/report.example.json(실측 예시) 렌더 통과 · assets/fixtures/report.expected.json 대조
      · brief 가 사실 · 후보 · 작성 틀을 낸다 · 후보 종류(빠르게 는다 · 반대 · 비중 변화 · 고객층 비중 · 새로 나타남)와 근거 강도
      · 작성 틀로는 조립 거부 · 견본 해석 조립 · 견본 = 빌더 출력 · 합쇼체 아닌 문장 · 사실 목록에 없는 숫자와 ID · 층 낱말 · 순위에서 뺀 후보를 주어로 ·
        검색을 판매로 · 방향어와 부호 거부 · 검토 지문(해석을 고치면 PASS 무효 · 세 번째 REVISE 에서 멈춤)
@@ -30,11 +30,12 @@ HERE = pathlib.Path(__file__).resolve().parent
 FIX = HERE.parent / "assets" / "fixtures"
 ENV = dict(os.environ, PYTHONIOENCODING="utf-8")
 RULES = '{"썬":"선"}'
-NOTE = "합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다"   # 견본 부제의 합성 표시
+NOTE = "합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님"   # 견본 부제의 합성 표시
 sys.path.insert(0, str(HERE))
 
 
 SCREEN_BANNED = ["과대 지수", "후보 풀", "기저", "게이트", "T4", "yoy_other_mode", "segment_risers.py", "엔티티", "분기", "다음 달"]
+EXAMPLE_BANNED = ["합성", "초안", "used_credits", "monthly_used", "user_type", "/Users/", "99_Scratch", "운영 서버", "Bearer "]   # 실측 예시에 실리면 안 되는 문자열
 
 
 def consulting_faults(rj, html_path):
@@ -393,11 +394,12 @@ def main():
         # G6b — kr 이고 세그먼트가 전체면 과대 지수 없음
         rc, out = run([SR, "kw_all_kr.json", "--gl", "kr", "--category", "kr_all", "--rules", RULES, "-d", "outall"], t)
         _, arows = read(t / "outall" / "segment_keywords_kr_all.csv")
-        if any(r["over_index"] for r in arows) or "과대 지수는 정의되지 않는다" not in out:
+        if any(r["over_index"] for r in arows) or "비중 배수는 계산하지 않고" not in out:
             F.append(("G6", "세그먼트 전체(all/all)인데 과대 지수를 냈다", out[-200:]))
 
         # G7 리포트 — 후보 → 해석 → 검토 → 조립
-        AN, RV, EX = FIX / "analysis.json", FIX / "review.json", HERE.parent / "assets" / "report.example.json"
+        AN, RV, EX = FIX / "analysis.json", FIX / "review.json", HERE.parent / "assets" / "report.example.json"   # EX = 실측 예시
+        EXP = FIX / "report.expected.json"                     # 합성 픽스처를 조립한 기대 출력
         kr, jp = br_args("out/segment_summary_kr.json", "ledger.json"), br_args("outjp/segment_summary_jp.json", "ledger_jp.json")
         ck = lambda ok, why, d="": F.append(("G7", why, d)) if not ok else None
         if (t / "out/segment_summary_kr.json").is_file():
@@ -468,7 +470,7 @@ def main():
             # 검토 기록 — 해석 파일 지문에 묶인다 · PASS 뒤에 고치면 무효 · 세 번째 REVISE 에서 멈춘다
             rc, out = run([BR, "review-task", *kr, "--analysis", AN], t)
             task = (t / "out" / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
-            ck(rc == 0 and "쓰지 않은 검토자" in task and "E1_ABS" in task and "판정: PASS | REVISE" in task and "고객층" in task and "다음 질문" in task,
+            ck(rc == 0 and "쓰지 않은 검토자" in task and "E1_ABS" in task and '"verdict"' in task and "고객층" in task and "다음 질문" in task,
                "review-task 가 과제(기준 · 사실 · 후보 · 해석)를 내지 않는다", out[-200:])
             run([BR, "review", "out/segment_summary_kr.json", "--analysis", AN, "--verdict", "PASS", "--by", "시험 검토자", "--date", "2026-12-08"], t)
             rc, out = run([BR, "assemble", *kr, "--analysis", AN, "-o", "r_ok.json", "--require-review"], t)
@@ -491,14 +493,14 @@ def main():
             rc, out = run([BR, "assemble", *br_args("out/segment_summary_KR_선크림·쿠션.json", "ledger.json"), "--analysis", AN, "--subtitle-note", NOTE,
                            "-o", "r_note.json"], t)
             made = json.loads((t / "r_note.json").read_text(encoding="utf-8")) if rc == 0 else {}
-            ex = json.loads(EX.read_text(encoding="utf-8"))
+            ex = json.loads(EXP.read_text(encoding="utf-8"))
             ck(made.get("meta", {}).get("subtitle", "").startswith(NOTE + " · "), "--subtitle-note 표시가 부제 앞에 붙지 않는다", str(made.get("meta"))[:200] + out[-200:])
             strip = lambda r: {k: ([{kk: vv for kk, vv in c.items() if kk != "at"} for c in v["calls"]] if k == "provenance" else v) for k, v in r.items()}
-            ck(made and strip(made) == strip(ex), "assets/report.example.json 이 지금 빌더 출력(견본 해석 + 픽스처 검토 기록)과 다르다 — 견본을 다시 만든다")
+            ck(made and strip(made) == strip(ex), "assets/fixtures/report.expected.json 이 지금 빌더 출력(픽스처 해석 + 픽스처 검토 기록)과 다르다 — 기대 파일을 다시 만든다")
             last = [r for r in (json.loads(RV.read_text(encoding="utf-8")) if RV.is_file() else [])]
             want_rv = last[-1]["verdict"] if last else "none"
             ck(ex["meta"].get("review") == want_rv and (want_rv == "PASS") == ("초안" not in ex["boundary"] and "반영 전" not in ex["boundary"]),
-               "견본의 검토 상태가 픽스처 검토 기록과 다르다(통과가 아니면 경계 문장에 표시가 있어야 한다)", ex["meta"].get("review"))
+               "기대 파일의 검토 상태가 픽스처 검토 기록과 다르다(통과가 아니면 경계 문장에 표시가 있어야 한다)", ex["meta"].get("review"))
             rc, out = run([RR, "r_kr.json", "-o", "r_kr.html"], t)
             ck(rc == 0 and "⚠" not in out, "kr report.json 이 렌더 계약을 경고 없이 통과하지 못한다", out[-400:])
             for why in consulting_faults(json.loads((t / "r_kr.json").read_text(encoding="utf-8")), t / "r_kr.html") if rc == 0 else []:
@@ -529,9 +531,19 @@ def main():
         else:
             for why in consulting_faults(json.loads(EX.read_text(encoding="utf-8")), t / "example.html"):
                 F.append(("G7", f"견본 컨설팅 한 장 — {why}", ""))
-        ex_sub = json.loads(EX.read_text(encoding="utf-8"))["meta"]["subtitle"]
-        if not ex_sub.startswith(NOTE):
-            F.append(("G7", "assets/report.example.json 부제에 합성 픽스처 표시가 없다", ex_sub))
+        exp_sub = json.loads(EXP.read_text(encoding="utf-8"))["meta"]["subtitle"]
+        if not exp_sub.startswith(NOTE):
+            F.append(("G7", "assets/fixtures/report.expected.json 부제에 합성 픽스처 표시가 없다", exp_sub))
+        ex_txt = EX.read_text(encoding="utf-8")                   # 실측 예시 — 검토를 통과한 조립본만 싣는다
+        ex_j = json.loads(ex_txt)
+        if ex_j["meta"].get("skill") != "spot-segment-risers" or "실측 예시" not in ex_j["meta"].get("subtitle", "") or ex_j["meta"].get("review") != "PASS":
+            F.append(("G7", "assets/report.example.json 이 이 스킬의 실측 예시(검토 통과)가 아니다", str(ex_j["meta"])[:200]))
+        ex_html = (t / "example.html").read_text(encoding="utf-8") if (t / "example.html").is_file() else ""
+        for w in EXAMPLE_BANNED:
+            if w in ex_txt or w in ex_html:
+                F.append(("G7", f"assets/report.example.json 에 실리면 안 되는 문자열 «{w}»", ""))
+        if "{{" in ex_html:
+            F.append(("G7", "assets/report.example.json 렌더에 치환되지 않은 사실 ID 가 남았다", ""))
 
         # G9 범위 점검(v0.1.1 P0 회귀) — 합성 픽스처를 이 자리에서 만든다(가상 볼륨 · 가상 인명)
         g9(t, SC, SR, BR, RR, F)

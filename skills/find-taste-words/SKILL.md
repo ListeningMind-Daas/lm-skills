@@ -20,7 +20,7 @@ description: |
   이 스킬의 범위가 아니다.
 license: MIT
 metadata:
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info,serp; flags=expand,report; traps=T5,T7 -->
@@ -92,8 +92,9 @@ G = SERP 게이트 통과 수 ≤ `--top` + `--top-taste`, K = `all` 2단 대상
 | `assets/themes.us.json` · `assets/themes.jp.json` | 영어(us) · 일본어(jp) 시작 사전 — 씨앗 목록이다 | STEP 3·4·6 |
 | `assets/themes.template.json` | 분류 사전 템플릿 (공유 자산 사본) | — |
 | `assets/fixtures/` | 합성 픽스처 — 커피 원두(표기변형 · 부정 · 절단 · 중복 PAA · 주입 문구) · 자동차보험(감각어 희소) · 정수기 경계 오탐 문장(`serp_경계오탐.json`) | selftest |
-| `assets/fixtures/analysis.json` · `review.json` · `analysis_자동차보험.json` | 견본 해석(커피 원두 합성 픽스처에서 읽은 결론) · 그 해석의 독립 검토 기록(해석 파일 지문에 묶인다) · 감각어 희소 판정의 해석 | selftest |
-| `assets/report.example.json` | 이 스킬의 리포트 견본 — 커피 원두 합성 픽스처와 견본 해석으로 `build_report.py assemble`이 만든 그대로 | selftest |
+| `assets/fixtures/analysis.json` · `review.json` · `analysis_자동차보험.json` | 합성 픽스처의 해석(커피 원두 합성 픽스처에서 읽은 결론) · 그 해석의 독립 검토 기록(해석 파일 지문에 묶인다) · 감각어 희소 판정의 해석 | selftest |
+| `assets/fixtures/report.expected.json` | 합성 픽스처와 그 해석으로 `build_report.py assemble`이 만든 기대 결과(자가검증이 다시 조립해 대조한다) | selftest |
+| `assets/report.example.json` | 이 스킬의 리포트 견본 · 커피원두(kr) 실측 예시(조회일 2026-12-08) · 독립 검토를 통과한 해석으로 `build_report.py assemble`이 만든 그대로 | selftest |
 | `references/lm-data-contract.md` · `report-contract.md` · `themes-schema.md` | 데이터 계약 · 렌더링 계약 · 사전 스키마 (정본 사본) | 전 구간 |
 
 **사전 구조.** `themes` 스키마(`references/themes-schema.md`)를 그대로 쓰고, 테마 하나가 **대표 낱말 하나**다.
@@ -296,7 +297,7 @@ python3 scripts/render_report.py report.json -o report.html
    이 스킬은 시계열을 읽지 않으므로 «빠르게 는다 · 새로 나타났다» 후보는 없다.
 2. **해석** — `brief.md`만 읽고 `analysis.json`을 쓴다(모양은 `analysis.template.json` · 견본 `assets/fixtures/analysis.json`). 숫자는 `{{사실 ID}}`로만 쓰고,
    분모가 10 미만인 비율(`small_base`)은 «`{{W2_UNITS}}` 가운데 `{{W2_AVOID}}`»처럼 수로 쓴다. 본문 문장은 합쇼체, 할 일의 칸은 명사형,
-   메시지는 후보(K 번호)를 가리키고, `so_what`은 (해석) 또는 (가설)로 끝낸다. 근거 강도가 낮은 후보에만 기댄 메시지는 (가설)이다.
+   메시지는 후보(K 번호)를 가리키고, 낱말 이름은 사전의 대표 낱말이므로 실제 표기와 다르면(`묵직` ← `바디감`) `brief.md` 낱말 표의 «실제 표기»를 함께 적고, `so_what`은 (해석) 또는 (가설)로 끝낸다. 근거 강도가 낮은 후보에만 기댄 메시지는 (가설)이다.
 3. **`review-task` → 검토 → `review`** — `out/review_task.md`를 **문장을 쓰지 않은 검토자**(하위 에이전트 · 사람)에게 과제 파일만 넘기고, 판정을 `review`로 적는다.
    판정은 해석 파일의 지문에 묶인다 — 해석을 고치면 다시 받는다. 세 번째 REVISE(종료 코드 3)에서는 더 고치지 않고 사람에게 넘긴다. 쓴 쪽이 스스로 PASS를 적지 않는다.
 4. **`assemble`** — 공통 검사(`analysis_gate.py`)와 이 스킬의 검사를 통과해야 `report.json`을 낸다. 어긋나면 종료 코드 1과 고칠 목록을 낸다.
@@ -304,10 +305,10 @@ python3 scripts/render_report.py report.json -o report.html
 
 이 스킬의 검사(공통 검사에 더해): 피하는 말을 장점으로 내세우는 문장 · 화면 문장에만 나온 낱말에 붙인 검색량 · 값과 다른 순위 말(«검색량이 가장 큰») ·
 검색을 판매 · 선호 · 사람 수로 쓴 말 · 함께 쓰임을 같은 사람의 취향으로 쓴 말 · 화면 문장을 소비자가 한 말로 쓴 말 · 낱말로 효능 · 품질을 단정한 말 ·
-늘고 준다는 말(시계열 없음) · 후보의 대상 낱말이 빠진 메시지 · «세그먼트»(사전으로 묶은 낱말은 세그먼트가 아니다) · 희소 판정인데 낱말을 할 일의 대상으로 쓴 해석.
+늘고 준다는 말(시계열 없음) · 후보의 대상 낱말이 빠진 메시지 · 검색량 · 화면 문장 수를 적은 기준값 · «세그먼트»(사전으로 묶은 낱말은 세그먼트가 아니다) · 희소 판정인데 낱말을 할 일의 대상으로 쓴 해석.
 
 - `build_report.py`는 STEP 6의 저장 결과와 STEP 1·2·3·5에서 쓴 **호출 원장**만 읽는다. 사실 목록(`facts`)은 저장 값에서 만들고
-  `provenance.calls`는 원장을 그대로 옮긴다.
+  `provenance.calls`는 원장을 옮기되 호출 조건 칸의 인자 이름과 단계 이름(`시드` → «키워드 확인»)만 화면용 업무 말(`limit=100` → «요청 수 100»)로 바꿔 보인다 — 원장 파일은 그대로다.
 - 렌더러가 계약 위반(경계 문장 없음 · 사실을 거치지 않은 숫자 · 없는 호출 ID)을 막는다. 렌더하면 `report.calls.csv`(호출 로그)와
   `report.cost.json`(비용 보고서)이 함께 나온다.
 
@@ -381,9 +382,10 @@ taste_collection_{kw}.csv
 이 스킬의 HTML 리포트는 `references/report-contract.md`(렌더링 계약 정본 사본)를 따르고,
 `scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 호출 기록은 렌더러가 검사한다.
-`assets/report.example.json`은 이 스킬의 견본이다 — 커피 원두 합성 픽스처와 견본 해석(`assets/fixtures/analysis.json`)으로 `build_report.py assemble`이 만든 그대로다.
-견본 부제 앞의 «합성 픽스처 예시(assets/fixtures) — 실제 시장 값이 아니다»는 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
-견본 해석의 독립 검토 기록은 `assets/fixtures/review.json`이다 — PASS가 아니면 견본 경계 문장에 초안 표시가 그대로 찍힌다.
+`assets/report.example.json`은 실측 예시(조회일 2026-12-08)이고, `assets/fixtures/`는 자가검증용 합성 자료다.
+견본은 커피원두(kr · 분석 키워드 «커피원두» · «커피원두 맛»)를 조회해 독립 검토를 통과한 해석으로 `build_report.py assemble --require-review`가 만든 그대로다. 부제 앞의 «실측 예시 · 조회일 2026-12-08»은 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
+견본의 사전은 `assets/themes.json`을 품목에 맞춘 사본이다. 카테고리어 «원두» · «커피»를 더했고(리포트의 데이터 범위에 적힌다), 품목과 무관한 일치를 막는 제외 패턴 네 개(«뿌듯함» · «즐거움» · «바삭» · «자연스러움»)를 더했다.
+합성 픽스처의 기대 결과는 `assets/fixtures/report.expected.json`이다. 부제 앞에 «합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님» 표시가 붙고, 해석의 독립 검토 기록(`assets/fixtures/review.json`)이 PASS가 아니면 경계 문장에 초안 표시가 그대로 찍힌다. 스크립트를 고쳐 기대 결과가 달라지면 `LM_WRITE_EXAMPLE=1 python3 scripts/selftest_taste.py`로 다시 만든다.
 렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
 
 첫 화면 경계 문장(`boundary`): «<키워드>의 연관 검색어와 상위 검색어 검색결과 화면 문구에 나타난 감각어 · 감정어의 크기와 함께 쓰임입니다.
@@ -396,10 +398,10 @@ taste_collection_{kw}.csv
 |---|---|---|
 | 답 `lede_html` · 받침 `support` | 해석(`analysis.json`) | 결론 한 문장 + **먼저 할 일** A1 · 답을 받치는 낱말 사실 2~3줄(숫자 칩과 겹치지 않게) |
 | 숫자 칩 `kpis` | 스크립트 | 품목 합계(맥락) — 맛 · 감정 낱말이 든 비중 · 사전에 걸린 낱말 · 함께 쓰인 묶음 · 읽은 검색어 · 화면 문장. 분모가 10 미만이면 비중 대신 수 |
-| 핵심 그림 두 장 | 스크립트 | ① 낱말별 검색량 막대 — 낱말 전체를 같은 축에, 이름에 축과 «원함» · «피함» ② 같은 순서의 낱말별 화면 문장 수 |
+| 핵심 그림 두 장 | 스크립트 | ① 낱말별 검색량 막대 — 낱말 전체를 같은 축에, 이름에 실제로 많이 나온 표기(괄호) · 축 · «원함» · «피함» ② 같은 순서의 낱말별 화면 문장 수 |
 | 메시지 2~4 | 해석 | 후보(K 번호)에서 고른 메시지 · 사실 2~4줄 · `so_what`((해석)/(가설)). 근거 강도와 약한 이유는 스크립트가 후보에서 붙인다 |
-| 의미 · 권고 | 해석 | «…을 권합니다» + 보지 않은 것 · 할 일 1~3(대상 낱말 · 근거 · 잴 지표 · 늘리는 조건 · 멈추는 조건). 기준값은 스크립트가 대상 낱말의 검색량 사실로 붙인다 |
-| 위험 · 다음 | 스크립트 + 해석(선택) | 검색 ≠ 구매 · 맛 평가 · 함께 쓰임 ≠ 같은 사람 · 수집 범위 · 사전 규칙 · 시계열 없음 · 근거가 약한 표현. 다음 질문 — 자사 리뷰에도 같은 쓰임인가 · 보류면 더 받으면 바뀌나 |
+| 의미 · 권고 | 해석 | «…을 권합니다» + 보지 않은 것 · 할 일 1~3(대상 낱말 · 근거 · 잴 지표 · 늘리는 조건 · 멈추는 조건). 기준값(`baseline`)은 잴 지표의 지금 값이라 검색 자료에 없다 — 해석이 주지 않으면 비워 «사내 지표 입력» 칸으로 나가고, 검색량 · 화면 문장 수를 적으면 조립하지 않는다 |
+| 위험 · 다음 | 스크립트 + 해석(선택) | 검색 ≠ 구매 · 맛 평가 · 함께 쓰임 ≠ 같은 사람 · 수집 범위 · 사전 규칙 · 더 긴 낱말 속 일치 의심이 20% 이상인 낱말(셋까지) · 시계열 없음 · 근거가 약한 표현. 다음 질문 — 자사 리뷰에도 같은 쓰임인가 · 보류면 더 받으면 바뀌나 |
 | 받침 자료(접힘) | 스크립트 | 낱말별 크기 · 함께 쓰인 묶음 · 후보 표 · 부록(수집 범위 · 후보 기준 [가정] · 검토 기록 · 전체 낱말 · 근거 문장 · 계산 정의) |
 
 트렌드 섹션은 넣지 않는다 — 이 스킬은 시계열을 읽지 않는다. 화면 말(계약 §3-9): 묶음 번호 · 연구 용어(자카드 · 절단 · limit) ·
