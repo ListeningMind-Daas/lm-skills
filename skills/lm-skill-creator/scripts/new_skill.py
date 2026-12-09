@@ -12,7 +12,7 @@
   --monthly  시계열을 쓴다      → T1·T2·T3·T4·T6 + check_refmonth·trend_yoy
   --expand   반복 확장을 한다    → T7 + coverage_curve
   --share    점유·기회를 논한다  → T8
-  --report   HTML 리포트를 낸다  → 렌더링 계약(report-contract.md) + 공통 렌더러(render_report.py) + 견본 입력
+  --report   HTML 리포트를 낸다  → 렌더링 계약(report-contract.md) + 공통 렌더러(render_report.py) + 견본 입력 + 지표 정의서 골격(metrics.json · metrics_check.py)
   --context  우리 회사 맥락으로 돈다 → 맥락 파일(context.json · validation-table.json) 견본 + 스키마 + STEP 0 맥락 읽기
 """
 import argparse, json, os, pathlib, shutil, sys
@@ -28,7 +28,7 @@ SHARED = KIT / "shared"
 REUSE = {
     "monthly": ["check_refmonth.py", "trend_yoy.py"],
     "expand": ["coverage_curve.py"],
-    "report": ["render_report.py", "selftest_render.py"],
+    "report": ["render_report.py", "selftest_render.py", "metrics_check.py", "selftest_metrics.py"],
     "always": ["build_universe.py", "series_dedup.py", "selftest.py"],
 }
 TRAPS = {
@@ -87,7 +87,16 @@ REPORT_SECTION = """
 
 호출 원장을 남기는 단계: ⬜ 어느 STEP 에서 원본 응답과 cost_detail 을 원장에 쓰는지
 
+**지표와 계산식 (계약 §6-1)** — 리포트의 숫자마다 원값 · 집계 · 파생 · 판정 · 기준값 구분과 출처 · 산술식을 `references/metrics.json` 한 장에 적는다
+(형식 `references/metrics-schema.md`). 렌더러가 이 파일을 읽어 사실마다 지표를 달고 부록에 «지표와 계산식» 표를 싣는다.
+사실이 어느 지표에도 이어지지 않거나 둘에 이어지면 렌더하지 않는다. 골격은 견본의 사실마다 빈 지표를 하나씩 두었다(⬜로 표시). 이 스킬의 계산으로 바꾼다.
+
+| 지표 | 구분 | 출처 · 입력 | 산술식 |
+|---|---|---|---|
+| ⬜ 이 스킬의 리포트 숫자 | ⬜ | ⬜ | ⬜ |
+
 ```bash
+python3 scripts/metrics_check.py check references/metrics.json --report assets/report.example.json
 python3 scripts/render_report.py report.json -o report.html     # 계약 위반이면 렌더하지 않는다
 ```
 """
@@ -97,6 +106,16 @@ NO_REPORT_SECTION = """
 
 이 스킬은 HTML 리포트를 내지 않는다 — 사유: {reason}
 """
+
+
+def skeleton_metrics(example):
+    """지표 정의서 골격 — 견본의 사실마다 ⬜ 지표 하나(계약 §6-1 · metrics-schema.md). 채우기 전에는 감사가 막는다."""
+    facts = example.get("facts") or {}
+    return {"schema": "lm-metrics/v1",
+            "_설명": "리포트 숫자마다 원값 · 집계 · 파생 · 판정 · 기준값 구분과 출처 · 산술식 — references/metrics-schema.md",
+            "metrics": [{"id": f"m_{k.lower()}", "name": "⬜ 지표 이름", "kind": "집계",
+                         "source": "⬜ 어느 조회의 어느 값", "formula": "⬜ 산술식(조건 · 제외 · 상한 · ×100 포함)",
+                         "unit": v.get("unit") or "", "facts": [k]} for k, v in facts.items()]}
 
 
 def skeleton_example(sample):
@@ -342,6 +361,14 @@ def main():
         for name in ("report.example.json", "report.skeleton.json"):   # skeleton = 감사가 «안 바꾼 견본»을 알아보는 기준
             (dest / "assets" / name).write_text(skel, encoding="utf-8")
             copied.append(name)
+        ms = shared / "references" / "metrics-schema.md"           # 지표 정의서 — 형식 사본과 ⬜ 골격(계약 §6-1)
+        if not ms.is_file():
+            shutil.rmtree(dest, ignore_errors=True)
+            sys.exit(f"공유 자산이 없다 — 생성을 중단한다: {os.path.relpath(ms)}")
+        shutil.copyfile(ms, dest / "references" / "metrics-schema.md")
+        (dest / "references" / "metrics.json").write_text(
+            json.dumps(skeleton_metrics(json.loads(skel)), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        copied += ["metrics-schema.md", "metrics.json"]
     if "context" in flags:                                  # 맥락 파일 견본 · 스키마 사본 · 분류 사전 견본
         pairs = [(SHARED_ASSETS / "context.template.json", dest / "assets" / "context.json"),
                  (SHARED_ASSETS / "validation-table.template.json", dest / "assets" / "validation-table.json"),

@@ -9,7 +9,7 @@
 
 결과는 P0(출시 차단) · P1(신뢰 저하) · P2(위생)로 분류된다. exit 1 = P0 있음.
 """
-import argparse, hashlib, json, pathlib, re, sys
+import argparse, hashlib, json, pathlib, re, subprocess, sys
 
 # 함정 8종 — 문서에서 이 표현들이 잡히면 처리한 것으로 본다(정밀도보다 재현율 우선).
 TRAPS = [
@@ -266,6 +266,18 @@ def main():
             if (ex.get("meta") or {}).get("layout") != "consulting":
                 add("P2", "리포트가 컨설팅 한 장이 아니다", "답 · 핵심 그림 · 메시지(so-what) · 의미 · 권고 · 위험 · 다음 질문 — meta.layout \"consulting\" 으로. "
                     "데이터 나열로는 이 스킬에서 인사이트가 나오는지 보이지 않는다(렌더링 계약 §8-1 · §5 · §3-9)")
+        # 지표 정의서(계약 §6-1) — 리포트 숫자마다 구분 · 출처 · 산술식을 공개한다. 골격의 ⬜ 가 남으면 미작성이다
+        mf, mc = root / "references" / "metrics.json", root / "scripts" / "metrics_check.py"
+        if not mf.is_file() or not mc.is_file():
+            add("P1", "지표 정의서가 없다", "references/metrics.json 과 scripts/metrics_check.py 를 둔다 — 리포트 숫자의 지표 · 산술식을 "
+                "부록에 공개한다(렌더링 계약 §6-1 · new_skill.py --report 가 골격을 둔다)")
+        elif HOLE.search(mf.read_text(encoding="utf-8")):
+            add("P0", "지표 정의서 미작성", f"references/metrics.json — ⬜ {len(HOLE.findall(mf.read_text(encoding='utf-8')))}칸")
+        elif own.is_file():
+            pr = subprocess.run([sys.executable, str(mc), "check", str(mf), "--report", str(own)], capture_output=True, text=True, cwd=root)
+            if pr.returncode != 0:
+                add("P1", "지표 정의서가 견본 사실과 맞지 않는다",
+                    "metrics_check.py check 실패 — " + " ".join((pr.stdout + pr.stderr).split())[:200])
         # 골격 안내문(«…는 수집 원장에서 만든다 — 손으로 적지 않는다» · «렌더하면 … 호출 로그 …»)은 세지 않는다 — 빈 골격이 통과한다
         own_text = "\n".join(ln for ln in text.splitlines()
                               if "손으로 적지 않는다" not in ln and "렌더하면 `report.html` 옆에" not in ln

@@ -16,7 +16,7 @@ description: |
   아니다. 이 스킬은 **단일 목적 태스크 스킬**만 만든다.
 license: MIT
 metadata:
-  version: "0.6.1"
+  version: "0.7.0"
 ---
 
 <!-- lm-skill: kind=meta -->
@@ -124,6 +124,7 @@ python3 skills/lm-skill-creator/scripts/new_skill.py <스킬명> --job "한 줄 
   호출 순서 · 호출 로그 · 비용 보고서(`provenance`)는 수집 원장에서 만든다 — 산출물마다 HTML 옆에 `calls.csv` · `cost.json`이 함께 나온다.
   `assets/report.example.json`은 공유 견본 사본으로 시작하니 이 스킬의 결과 모양으로 바꾼다(그대로면 감사 P1).
   규칙은 `references/report-contract.md`, 입력 형식은 `python3 scripts/render_report.py --schema`.
+  리포트 숫자마다 구분(원값 · 집계 · 파생 · 판정 · 기준값) · 출처 · 산술식을 `references/metrics.json`에 적는다(계약 §6-1 · 형식 `references/metrics-schema.md`). 골격은 견본 사실마다 빈 지표를 두며(⬜로 표시), 남아 있으면 감사 P0 · 견본 사실과 맞지 않으면 P1이다.
 - 우리 회사 맥락으로 돌면(`--context`) 회사 이름 · 브랜드 · 용어를 SKILL.md 에 적지 않고 `assets/context.json` ·
   `validation-table.json` · `themes.json`에만 둔다. 실행 순서 맨 앞 STEP 0에서 이 셋을 읽고, 요청을 질문 ID에 대응시키고,
   `work/<스킬>/<실행 ID>/request.json`을 남긴다(에이전트를 연 작업 공간 기준). 스키마는 `references/context-schema.md`.

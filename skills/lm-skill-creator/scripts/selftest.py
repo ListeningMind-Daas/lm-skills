@@ -83,7 +83,7 @@ def main():
                 titles = p0 | {f["title"] for f in rep["P1"]}
             except (ValueError, KeyError):
                 p0 = titles = set()
-            want = "미작성 항목 38건"   # 2026-11-27 리포트가 기본값 — 컨설팅 한 장 리포트 절의 ⬜ 19칸 포함
+            want = "미작성 항목 42건"   # 2026-11-27 리포트가 기본값 — 컨설팅 한 장 리포트 절의 ⬜ 19칸 · 2026-12-09 지표와 계산식 표 4칸 포함
             if want not in p0:
                 fails.append(("audit_skill", f"골격 ⬜ 를 전부 세지 못했다 ({want} 기대)", str(sorted(p0))[:300]))
             if "4-Label 규율 없음" not in p0:
