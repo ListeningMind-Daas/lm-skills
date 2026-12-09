@@ -3,7 +3,7 @@
   "title": "러닝화 브랜드 검색 순위",
   "subtitle": "합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님 · kr · 분석 월 2026-09",
   "skill": "rank-category-brands",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "layout": "consulting",
   "unit": "품목",
   "exhibit_level": "브랜드",

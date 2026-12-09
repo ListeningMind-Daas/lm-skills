@@ -17,7 +17,7 @@ description: |
   지난 시점의 경로는 견주지 않는다. 구매 · 전환 · 성별 · 연령은 답하지 않는다.
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,path_finder,serp; flags=monthly,expand,report; traps=T1,T2,T3,T4,T5,T6,T7 -->

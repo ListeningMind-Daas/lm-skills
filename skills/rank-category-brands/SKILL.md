@@ -22,7 +22,7 @@ description: |
   "시장 점유율"을 요청받아도 검색량 기준 근사로 고쳐 말하고 진행한다.
 license: MIT
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly,share,report; traps=T1,T2,T3,T4,T5,T6,T8 -->

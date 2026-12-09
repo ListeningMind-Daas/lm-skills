@@ -78,7 +78,7 @@ if sheet_f.is_file():
     ok(mc.check_sheet(sheet) == [], f"정의서 형식: {mc.check_sheet(sheet)[:5]}")
     if ex.is_file():
         _, errs = mc.match(sheet, list((mc.load(ex).get("facts") or {})))
-        ok(not errs, f"견본 사실이 정의서에 다 잇기지 않는다: {errs[:5]}")
+        ok(not errs, f"견본 사실이 정의서에 다 이어지지 않는다: {errs[:5]}")
         if render.is_file() and not errs:
             with tempfile.TemporaryDirectory() as t:
                 out = pathlib.Path(t) / "r.html"

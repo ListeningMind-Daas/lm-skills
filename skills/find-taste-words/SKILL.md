@@ -20,7 +20,7 @@ description: |
   이 스킬의 범위가 아니다.
 license: MIT
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info,serp; flags=expand,report; traps=T5,T7 -->

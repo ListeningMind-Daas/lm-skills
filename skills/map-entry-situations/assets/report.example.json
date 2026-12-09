@@ -3,7 +3,7 @@
   "title": "선크림 구매 상황 지도 · 어느 상황에 먼저 메시지를 걸까",
   "subtitle": "kr · 화장품 · 자외선 차단 · 실측 예시 · 조회일 2026-12-08 · 자사 · 경쟁 설정은 예시",
   "skill": "map-entry-situations",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "layout": "consulting",
   "unit": "품목",
   "exhibit_level": "구매 상황",
