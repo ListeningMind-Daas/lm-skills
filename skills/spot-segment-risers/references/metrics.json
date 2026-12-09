@@ -1,0 +1,447 @@
+{
+ "schema": "lm-metrics/v1",
+ "skill": "spot-segment-risers",
+ "metrics": [
+  {
+   "id": "gate",
+   "name": "전체 검색량 최소 기준",
+   "kind": "기준값",
+   "formula": "실행 설정 값 · 급등 판정은 검색어의 작년 같은 창 전체 검색량, 비중 배수 순위는 최근 창 전체 검색량과 견준다",
+   "unit": "건",
+   "threshold": "기본 3000",
+   "facts": [
+    "GATE"
+   ]
+  },
+  {
+   "id": "seg_gate",
+   "name": "고객층 검색량 최소 기준",
+   "kind": "기준값",
+   "formula": "실행 설정 값 · 검색어와 묶음의 고객층 검색량과 견준다",
+   "unit": "건",
+   "threshold": "기본 1000",
+   "facts": [
+    "SGATE"
+   ]
+  },
+  {
+   "id": "min_growth",
+   "name": "급등 최소 전년비",
+   "kind": "기준값",
+   "formula": "실행 설정 값 × 100",
+   "unit": "%",
+   "threshold": "기본 30",
+   "facts": [
+    "MIN_GROWTH"
+   ]
+  },
+  {
+   "id": "min_idx",
+   "name": "비중 배수 최소값",
+   "kind": "기준값",
+   "formula": "실행 설정 값",
+   "unit": "배",
+   "threshold": "기본 1.2",
+   "facts": [
+    "MIN_IDX"
+   ]
+  },
+  {
+   "id": "th_fast",
+   "name": "빠르게 는다 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 묶음 증감률 − 합계 증감률과 견준다",
+   "unit": "%p",
+   "threshold": "10 이상이고 묶음 증감률 > 0",
+   "facts": [
+    "TH_FAST"
+   ]
+  },
+  {
+   "id": "th_opp",
+   "name": "반대로 움직인다 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 합계와 방향이 반대인 묶음 증감률의 크기와 견준다",
+   "unit": "%",
+   "threshold": "3 이상",
+   "facts": [
+    "TH_OPP"
+   ]
+  },
+  {
+   "id": "th_share",
+   "name": "비중이 달라진다 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 합계 안 비중 변화의 크기와 견준다",
+   "unit": "%p",
+   "threshold": "2 이상",
+   "facts": [
+    "TH_SHARE"
+   ]
+  },
+  {
+   "id": "th_kw",
+   "name": "근거 강도 최소 검색어 수",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 묶음의 검색어 수와 견준다",
+   "unit": "개",
+   "threshold": "2 미만이면 근거 강도 낮음",
+   "facts": [
+    "TH_KW"
+   ]
+  },
+  {
+   "id": "n_kw",
+   "name": "검색량을 받은 검색어 수",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → keyword",
+   "formula": "응답 행 수 · 검색어와 내용이 완전히 같은 행은 하나로",
+   "unit": "개",
+   "facts": [
+    "N_KW"
+   ]
+  },
+  {
+   "id": "base",
+   "name": "함께 본 검색어의 평균 고객층 비중",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total · demography(f_gender_ratio · m_gender_ratio · a{NN}_ratio)",
+   "formula": "Σ(검색어 고객층 비중 × 검색어 최근 창 검색량) ÷ Σ 검색어 최근 창 검색량 × 100",
+   "unit": "%",
+   "note": "고객층 비중 = 성별 비율 × 해당 연령 비율 합 · 대표 검색어 가운데 비중과 최근 창 값이 있고 범위가 확인된 것만 · 5개 미만이면 내지 않음",
+   "facts": [
+    "BASE"
+   ]
+  },
+  {
+   "id": "ent_n",
+   "name": "묶음의 검색어 수",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → keyword",
+   "formula": "낱말 규칙으로 같은 묶음에 든 대표 검색어 수",
+   "unit": "개",
+   "note": "같은 검색 · 표기만 다른 검색은 대표 하나만 · 범위 미확인 검색어는 뺌",
+   "facts": [
+    "E#_N"
+   ]
+  },
+  {
+   "id": "ent_cur",
+   "name": "묶음 고객층 검색량 · 최근 창",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total · demography(f_gender_ratio · m_gender_ratio · a{NN}_ratio)",
+   "formula": "대표 검색어마다 (최근 창 월 검색량 합 × 고객층 비중)의 합",
+   "unit": "건",
+   "note": "최근 창 = 기준월 전달로 끝나는 연속 석 달(기본) · 고객층을 고르지 않으면 비중 1 · 성·연령 비율은 현재 시점 하나",
+   "facts": [
+    "E#_CUR"
+   ]
+  },
+  {
+   "id": "ent_prev",
+   "name": "묶음 고객층 검색량 · 작년 같은 창",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total · demography(f_gender_ratio · m_gender_ratio · a{NN}_ratio)",
+   "formula": "작년 같은 창 값이 있는 대표 검색어마다 (작년 같은 창 월 검색량 합 × 고객층 비중)의 합",
+   "unit": "건",
+   "note": "새로 나타난 검색어와 결측 월이 있는 검색어는 뺌 · 같은 비중을 작년 창에도 씌움",
+   "facts": [
+    "E#_PREV"
+   ]
+  },
+  {
+   "id": "ent_abs",
+   "name": "묶음 증감",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total · demography(f_gender_ratio · m_gender_ratio · a{NN}_ratio)",
+   "formula": "작년 같은 창 값이 있는 대표 검색어마다 (최근 창 합 − 작년 같은 창 합) × 고객층 비중의 합",
+   "unit": "건",
+   "note": "작년 값이 없는 검색어는 빼므로 최근 창 − 작년 같은 창과 다를 수 있음",
+   "facts": [
+    "E#_ABS"
+   ]
+  },
+  {
+   "id": "ent_yoy",
+   "name": "묶음 증감률",
+   "kind": "파생",
+   "inputs": [
+    "ent_abs",
+    "ent_prev"
+   ],
+   "formula": "묶음 증감 ÷ 묶음 작년 같은 창 × 100",
+   "unit": "%",
+   "facts": [
+    "E#_YOY"
+   ]
+  },
+  {
+   "id": "ent_idx",
+   "name": "묶음 고객층 비중 배수",
+   "kind": "파생",
+   "inputs": [
+    "base"
+   ],
+   "formula": "대표 검색어마다 (고객층 비중 ÷ 평균 고객층 비중)을 최근 창 전체 검색량으로 가중 평균",
+   "unit": "배",
+   "note": "1 = 함께 본 검색어 평균 · 기준값과 같은 숫자로 보이면 소수 셋째 자리까지",
+   "facts": [
+    "E#_IDX"
+   ]
+  },
+  {
+   "id": "p_cur",
+   "name": "견줄 수 있는 묶음의 합계 · 최근 창",
+   "kind": "파생",
+   "inputs": [
+    "ent_cur",
+    "n_cmp"
+   ],
+   "formula": "견줄 수 있는 묶음의 묶음 고객층 검색량(최근 창) 합",
+   "unit": "건",
+   "facts": [
+    "P_CUR"
+   ],
+   "note": "묶음 최근 창에는 작년 값이 없는 검색어도 들어감"
+  },
+  {
+   "id": "p_prev",
+   "name": "견줄 수 있는 묶음의 합계 · 작년 같은 창",
+   "kind": "파생",
+   "inputs": [
+    "ent_prev",
+    "n_cmp"
+   ],
+   "formula": "견줄 수 있는 묶음의 묶음 고객층 검색량(작년 같은 창) 합",
+   "unit": "건",
+   "facts": [
+    "P_PREV"
+   ]
+  },
+  {
+   "id": "p_abs",
+   "name": "합계 증감",
+   "kind": "파생",
+   "inputs": [
+    "p_cur",
+    "p_prev"
+   ],
+   "formula": "합계 최근 창 − 합계 작년 같은 창",
+   "unit": "건",
+   "note": "묶음 증감의 합과 다를 수 있음(작년 값이 없는 검색어도 최근 창 합계에 들어감)",
+   "facts": [
+    "P_ABS"
+   ]
+  },
+  {
+   "id": "p_yoy",
+   "name": "합계 증감률",
+   "kind": "파생",
+   "inputs": [
+    "p_cur",
+    "p_prev"
+   ],
+   "formula": "(합계 최근 창 ÷ 합계 작년 같은 창 − 1) × 100",
+   "unit": "%",
+   "facts": [
+    "P_YOY"
+   ]
+  },
+  {
+   "id": "ent_gap",
+   "name": "합계 대비 증감률 차이",
+   "kind": "파생",
+   "inputs": [
+    "ent_yoy",
+    "p_yoy"
+   ],
+   "formula": "묶음 증감률 − 합계 증감률",
+   "unit": "%p",
+   "note": "둘 다 소수 첫째 자리로 반올림한 뒤의 차",
+   "facts": [
+    "E#_GAP"
+   ]
+  },
+  {
+   "id": "ent_share",
+   "name": "합계 안 비중 · 최근 창",
+   "kind": "파생",
+   "inputs": [
+    "ent_cur",
+    "p_cur"
+   ],
+   "formula": "묶음 최근 창 ÷ 합계 최근 창 × 100",
+   "unit": "%",
+   "facts": [
+    "E#_SHARE"
+   ]
+  },
+  {
+   "id": "ent_share_prev",
+   "name": "합계 안 비중 · 작년 같은 창",
+   "kind": "파생",
+   "inputs": [
+    "ent_prev",
+    "p_prev"
+   ],
+   "formula": "묶음 작년 같은 창 ÷ 합계 작년 같은 창 × 100",
+   "unit": "%",
+   "facts": [
+    "E#_SHARE_PREV"
+   ]
+  },
+  {
+   "id": "ent_dshare",
+   "name": "합계 안 비중 변화",
+   "kind": "파생",
+   "inputs": [
+    "ent_share",
+    "ent_share_prev"
+   ],
+   "formula": "최근 창 비중 − 작년 같은 창 비중",
+   "unit": "%p",
+   "note": "보통 반올림한 비중의 차 · 기준값과 같은 숫자로 보이면 반올림 전 비중의 차를 소수 둘째 자리까지",
+   "facts": [
+    "E#_DSHARE"
+   ]
+  },
+  {
+   "id": "ent_drive",
+   "name": "합계 증감에서 묶음의 몫",
+   "kind": "파생",
+   "inputs": [
+    "ent_abs",
+    "p_abs"
+   ],
+   "formula": "묶음 증감 ÷ 합계 증감 × 100",
+   "unit": "%",
+   "note": "묶음 증감과 합계 증감이 같은 방향일 때만 · 합계 증감에는 작년 값이 없는 검색어의 최근 창도 들어가므로 몫의 합은 100%와 다를 수 있음",
+   "facts": [
+    "E#_DRIVE"
+   ]
+  },
+  {
+   "id": "n_judged",
+   "name": "판정한 검색어 수",
+   "kind": "판정",
+   "inputs": [
+    "n_kw",
+    "gate",
+    "seg_gate"
+   ],
+   "formula": "대표 검색어 가운데 두 창 모두 결측 없고 작년 같은 창 > 0이며 작년 같은 창 ≥ 전체 최소 기준이고 작년 같은 창 × 고객층 비중 ≥ 고객층 최소 기준인 수",
+   "unit": "개",
+   "note": "새로 나타난 검색어 · 고객층 비중이 없는 검색어는 뺌",
+   "facts": [
+    "N_JUDGED"
+   ]
+  },
+  {
+   "id": "n_ent",
+   "name": "세그먼트 후보 수",
+   "kind": "판정",
+   "inputs": [
+    "ent_n"
+   ],
+   "formula": "낱말 규칙으로 묶은 묶음 가운데 범위 미확인 검색어가 하나도 없는 묶음 수",
+   "unit": "개",
+   "facts": [
+    "N_ENT"
+   ]
+  },
+  {
+   "id": "n_cmp",
+   "name": "견줄 수 있는 세그먼트 후보 수",
+   "kind": "판정",
+   "inputs": [
+    "ent_cur",
+    "ent_prev",
+    "seg_gate"
+   ],
+   "formula": "묶음 최근 창 ≥ 고객층 최소 기준이고 묶음 작년 같은 창 ≥ 고객층 최소 기준인 묶음 수",
+   "unit": "개",
+   "facts": [
+    "N_CMP"
+   ]
+  },
+  {
+   "id": "n_up",
+   "name": "검색이 늘어난 세그먼트 후보 수",
+   "kind": "판정",
+   "inputs": [
+    "n_cmp",
+    "ent_abs"
+   ],
+   "formula": "견줄 수 있는 묶음 가운데 묶음 증감 > 0인 수",
+   "unit": "개",
+   "facts": [
+    "N_UP"
+   ]
+  },
+  {
+   "id": "n_few",
+   "name": "검색어가 적은 세그먼트 후보 수",
+   "kind": "판정",
+   "inputs": [
+    "ent_n",
+    "th_kw",
+    "ent_cur",
+    "ent_prev",
+    "seg_gate"
+   ],
+   "formula": "묶음 최근 창 ≥ 고객층 최소 기준이고 (묶음 작년 같은 창 ≥ 고객층 최소 기준 또는 작년 값이 있는 검색어 없음)이며 범위 미확인 묶음이 아님인 묶음 가운데 검색어 수 < 근거 강도 최소 검색어 수인 수",
+   "unit": "개",
+   "facts": [
+    "N_FEW"
+   ]
+  },
+  {
+   "id": "n_small",
+   "name": "최소 기준 미달 세그먼트 후보 수",
+   "kind": "판정",
+   "inputs": [
+    "ent_cur",
+    "ent_prev",
+    "seg_gate"
+   ],
+   "formula": "최근 창 값이 있으나 묶음 최근 창 또는 묶음 작년 같은 창이 고객층 최소 기준 미만인 묶음 수",
+   "unit": "개",
+   "note": "최근 창이 기준 미만인 묶음도 셈",
+   "facts": [
+    "N_SMALL"
+   ]
+  },
+  {
+   "id": "n_prov",
+   "name": "잠정 세그먼트 후보 수",
+   "kind": "판정",
+   "inputs": [
+    "min_growth",
+    "ent_cur",
+    "ent_prev",
+    "seg_gate"
+   ],
+   "formula": "묶음 최근 창 ≥ 고객층 최소 기준이고 (묶음 작년 같은 창 ≥ 고객층 최소 기준 또는 작년 값이 있는 검색어 없음)이며 범위 미확인 묶음이 아님인 묶음 가운데, 마지막 달을 넣은 전년비와 뺀 전년비가 급등 최소 전년비의 서로 다른 쪽에 있는 검색어가 든 수",
+   "unit": "개",
+   "facts": [
+    "N_PROV"
+   ]
+  },
+  {
+   "id": "n_new",
+   "name": "새로 나타난 세그먼트 후보 수",
+   "kind": "판정",
+   "inputs": [
+    "ent_cur",
+    "ent_prev",
+    "seg_gate"
+   ],
+   "formula": "묶음 최근 창 ≥ 고객층 최소 기준이고 (묶음 작년 같은 창 ≥ 고객층 최소 기준 또는 작년 값이 있는 검색어 없음)이며 범위 미확인 묶음이 아님이고, 새로 나타난 검색어가 있고 묶음 증감이 없으며 최근 창 값이 있는 묶음 수",
+   "unit": "개",
+   "note": "새로 나타난 검색어 = 처음 값이 잡힌 달이 창 끝 12개월(기본) 안이고 그 전 달은 결측 또는 0",
+   "facts": [
+    "N_NEW"
+   ]
+  }
+ ]
+}

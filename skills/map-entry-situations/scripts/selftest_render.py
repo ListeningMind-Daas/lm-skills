@@ -228,7 +228,7 @@ def main():
                 continue
             src, out = tmp / f"c{i}.json", tmp / f"c{i}.html"
             src.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
-            p = subprocess.run([sys.executable, str(RENDER), str(src), "-o", str(out)],
+            p = subprocess.run([sys.executable, str(RENDER), str(src), "-o", str(out), "--no-metrics", "--no-chart-settings"],
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
             if p.returncode != want:
                 fails.append(f"{name}: exit {p.returncode} (기대 {want}) {p.stdout.strip().splitlines()[-1:]}")
@@ -326,16 +326,46 @@ def main():
                                       ("회사 양식 태그 거부", "h1{}</style><script>x()</script>", 2, None)]:
             sf, out = tmp / "s.css", tmp / "s.html"
             sf.write_text(css, encoding="utf-8")
-            p = subprocess.run([sys.executable, str(RENDER), str(src), "-o", str(out), "--style", str(sf)],
+            p = subprocess.run([sys.executable, str(RENDER), str(src), "-o", str(out), "--style", str(sf), "--no-metrics", "--no-chart-settings"],
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
             if p.returncode != want:
                 fails.append(f"{name}: exit {p.returncode} (기대 {want})")
             elif must and must not in out.read_text(encoding="utf-8"):
                 fails.append(f"{name}: 덧붙인 스타일이 HTML 에 없다")
-        p = subprocess.run([sys.executable, str(RENDER), str(src), "-o", str(tmp / "n.html"), "--style", str(tmp / "s.css"), "--no-style"],
+        p = subprocess.run([sys.executable, str(RENDER), str(src), "-o", str(tmp / "n.html"), "--style", str(tmp / "s.css"), "--no-style", "--no-metrics", "--no-chart-settings"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if p.returncode != 0 or "company-style" in (tmp / "n.html").read_text(encoding="utf-8"):
             fails.append("--no-style 가 회사 양식을 끄지 않았다")
+    # 회사 차트 설정 — 맥락 파일 report.charts: 강조 · % 소수 자리 · 달 표기만 바꾸고, 고정 규칙을 끄는 칸은 거부한다
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rr_under_test", RENDER)
+    rr = importlib.util.module_from_spec(spec); spec.loader.exec_module(rr)
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+
+        def settings(obj):
+            f = tmp / "ctx.json"; f.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+            try:
+                return rr.chart_settings(str(f), False)
+            except ValueError as e:
+                return e
+        got = settings({"brands": {"ours": ["가나 브랜드", "⬜"]}})
+        if isinstance(got, Exception) or got["highlight"] != ["가나 브랜드"]:
+            fails.append(f"차트 강조가 brands.ours 를 따르지 않았다: {got}")
+        for bad in ({"report": {"charts": {"abs": False}}}, {"report": {"charts": {"percent_digits": 0}}},
+                    {"report": {"charts": {"month_label": "MM/YYYY"}}}):
+            if not isinstance(settings(bad), ValueError):
+                fails.append(f"차트 설정 {bad['report']['charts']} 을 거부하지 않았다")
+        rr.CHART_OPT.update({"month_label": "YY.MM", "highlight": ["가나"], "percent_digits": 2})
+        if rr.xlab("2026-03") != "26.03" or rr.xlab("3분기") != "3분기" or not rr.is_own("가나 브랜드 검색") or rr.is_own("다라"):
+            fails.append("달 표기 · 강조 이름 맞추기가 틀렸다")
+        if rr.fmt(1.234, "%") != "1.23%":
+            fails.append("% 소수 자리 설정이 숫자 표기에 들지 않았다")
+        bar = rr.svg_bar({"labels": ["가나", "다라"], "values": [1.5, -2.0], "abs": [10, -20], "value_unit": "%"})
+        line = rr.svg_line({"x": ["2026-01", "2026-02"], "series": [{"name": "가나", "values": [1, 2]}, {"name": "다라", "values": [2, 1]}]})
+        if bar.count(" own") < 2 or 'class="ln s0 own"' not in line or ">26.01<" not in line:
+            fails.append("강조 · 달 표기가 막대 · 선 그림에 들지 않았다")
+        rr.CHART_OPT.update({"month_label": "YYYY-MM", "highlight": [], "percent_digits": 1})
     if fails:
         print(f"렌더러 회귀 실패 {len(fails)}건")
         for f in fails:

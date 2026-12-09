@@ -1,0 +1,651 @@
+{
+ "schema": "lm-metrics/v1",
+ "skill": "find-journey-leaks",
+ "metrics": [
+  {
+   "id": "path_used",
+   "name": "받은 경로",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로마다 검색 목록)",
+   "formula": "분석에 쓴 호출이 돌려준 경로 가운데, 표기만 다른 같은 검색을 하나로 접은 뒤 검색이 둘 이상인 경로 수",
+   "unit": "개",
+   "facts": [
+    "T_USED"
+   ]
+  },
+  {
+   "id": "call_returned",
+   "name": "호출별 돌아온 경로 수",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로 수)",
+   "formula": "호출마다 응답 경로 목록의 길이",
+   "unit": "개",
+   "note": "요청 경로 수와 견주는 입력 · 리포트에 따로 나오지 않음",
+   "facts": []
+  },
+  {
+   "id": "path_limit",
+   "name": "요청한 경로 수",
+   "kind": "기준값",
+   "formula": "호출마다 요청에 적은 경로 수 상한(limit)",
+   "unit": "개",
+   "threshold": "호출 설정 값",
+   "note": "리포트에 따로 나오지 않음",
+   "facts": []
+  },
+  {
+   "id": "path_base",
+   "name": "진행 경로",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로마다 검색 목록)",
+   "formula": "받은 경로 가운데 분석 키워드가 있고 그 뒤로 검색이 한 걸음 이상 이어진 경로 수 (분석 키워드가 없는 경로 · 분석 키워드로 끝난 경로 제외)",
+   "unit": "개",
+   "facts": [
+    "T_BASE"
+   ]
+  },
+  {
+   "id": "path_off",
+   "name": "분석 키워드가 없는 경로",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로마다 검색 목록)",
+   "formula": "받은 경로 가운데 분석 키워드가 나오지 않는 경로 수",
+   "unit": "개",
+   "note": "분모에서 뺌",
+   "facts": [
+    "T_OFF"
+   ]
+  },
+  {
+   "id": "path_term",
+   "name": "분석 키워드로 끝난 경로",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로마다 검색 목록)",
+   "formula": "받은 경로 가운데 분석 키워드 뒤에 검색이 없는 경로 수",
+   "unit": "개",
+   "note": "분모에서 뺌",
+   "facts": [
+    "T_TERM"
+   ]
+  },
+  {
+   "id": "variant_loop",
+   "name": "표기만 다른 이음",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로마다 검색 목록)",
+   "formula": "분석에 쓴 호출의 모든 응답 경로에서 바로 앞 검색과 같은 검색(표기 정리 후 같은 말)이 이어 나온 횟수",
+   "unit": "건",
+   "note": "이음 집계에서 뺌",
+   "facts": [
+    "T_LOOP"
+   ]
+  },
+  {
+   "id": "search_appear",
+   "name": "진행 경로의 검색 등장 수",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로마다 검색 목록)",
+   "formula": "검색마다 분석 키워드 뒤에 그 검색이 나온 진행 경로 수(경로마다 한 번)를 모두 더한 값",
+   "unit": "건",
+   "note": "사전 밖 비중의 분모 · 리포트에 따로 나오지 않음",
+   "facts": []
+  },
+  {
+   "id": "trunc_calls",
+   "name": "요청한 수만큼 돌아온 호출",
+   "kind": "판정",
+   "inputs": [
+    "call_returned",
+    "path_limit"
+   ],
+   "formula": "분석에 쓴 호출(분석 키워드마다 요청한 경로 수가 가장 큰 호출 하나) 가운데 돌아온 경로 수 ≥ 요청한 경로 수인 호출 수",
+   "unit": "건",
+   "note": "같은 분석 키워드의 다른 호출은 분석에 쓰지 않아 세지 않음 · 요청한 경로 수가 없는 호출은 세지 않음",
+   "facts": [
+    "T_TRUNC"
+   ]
+  },
+  {
+   "id": "first_comp",
+   "name": "경쟁 먼저 경로",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "진행 경로 가운데 분석 키워드 다음 처음 닿은 브랜드 검색이 경쟁 브랜드인 경로 수 (분류 사전 규칙)",
+   "unit": "개",
+   "facts": [
+    "T_COMP"
+   ]
+  },
+  {
+   "id": "first_comp_brand",
+   "name": "브랜드별 경쟁 먼저 경로",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "경쟁 먼저 경로를 처음 닿은 경쟁 브랜드별로 나눈 경로 수 (경로 수가 큰 순서로 번호)",
+   "unit": "개",
+   "facts": [
+    "B#_N"
+   ]
+  },
+  {
+   "id": "first_my",
+   "name": "자사 먼저 경로",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "진행 경로 가운데 분석 키워드 다음 처음 닿은 브랜드 검색이 자사인 경로 수 (분류 사전 규칙)",
+   "unit": "개",
+   "facts": [
+    "T_MY"
+   ]
+  },
+  {
+   "id": "first_vs",
+   "name": "브랜드 비교 검색 경로",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "진행 경로 가운데 처음 닿은 브랜드 검색이 두 브랜드 이상을 함께 쓴 비교 검색인 경로 수",
+   "unit": "개",
+   "note": "경쟁 · 자사 어느 쪽에도 넣지 않음",
+   "facts": [
+    "T_VS"
+   ]
+  },
+  {
+   "id": "no_brand",
+   "name": "브랜드 없이 끝난 경로",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "진행 경로 가운데 받은 경로 안에서 어떤 등록 브랜드 검색에도 닿지 않은 경로 수",
+   "unit": "개",
+   "facts": [
+    "T_NB"
+   ]
+  },
+  {
+   "id": "comp_pct",
+   "name": "경쟁 먼저 비중(진행 경로 대비)",
+   "kind": "파생",
+   "inputs": [
+    "first_comp",
+    "path_base"
+   ],
+   "formula": "경쟁 먼저 경로 ÷ 진행 경로 × 100 (소수 첫째 자리)",
+   "unit": "%",
+   "facts": [
+    "T_COMP_PCT"
+   ]
+  },
+  {
+   "id": "comp_br_pct",
+   "name": "경쟁 먼저 비중(브랜드에 닿은 경로 대비)",
+   "kind": "파생",
+   "inputs": [
+    "first_comp",
+    "path_base",
+    "no_brand"
+   ],
+   "formula": "경쟁 먼저 경로 ÷ (진행 경로 − 브랜드 없이 끝난 경로) × 100 (소수 첫째 자리)",
+   "unit": "%",
+   "note": "분모에 브랜드 비교 검색 경로 포함",
+   "facts": [
+    "T_COMP_BR"
+   ]
+  },
+  {
+   "id": "my_pct",
+   "name": "자사 먼저 비중(진행 경로 대비)",
+   "kind": "파생",
+   "inputs": [
+    "first_my",
+    "path_base"
+   ],
+   "formula": "자사 먼저 경로 ÷ 진행 경로 × 100 (소수 첫째 자리)",
+   "unit": "%",
+   "facts": [
+    "T_MY_PCT"
+   ]
+  },
+  {
+   "id": "my_br_pct",
+   "name": "자사 먼저 비중(브랜드에 닿은 경로 대비)",
+   "kind": "파생",
+   "inputs": [
+    "first_my",
+    "path_base",
+    "no_brand"
+   ],
+   "formula": "자사 먼저 경로 ÷ (진행 경로 − 브랜드 없이 끝난 경로) × 100 (소수 첫째 자리)",
+   "unit": "%",
+   "note": "분모에 브랜드 비교 검색 경로 포함",
+   "facts": [
+    "T_MY_BR"
+   ]
+  },
+  {
+   "id": "nb_pct",
+   "name": "브랜드 없이 끝난 비중",
+   "kind": "파생",
+   "inputs": [
+    "no_brand",
+    "path_base"
+   ],
+   "formula": "브랜드 없이 끝난 경로 ÷ 진행 경로 × 100 (소수 첫째 자리)",
+   "unit": "%",
+   "facts": [
+    "T_NB_PCT"
+   ]
+  },
+  {
+   "id": "unmatched_pct",
+   "name": "사전 밖 비중",
+   "kind": "파생",
+   "inputs": [
+    "search_appear"
+   ],
+   "formula": "분류 사전에 걸리지 않은 검색의 등장 수 ÷ 진행 경로의 검색 등장 수 × 100 (소수 첫째 자리)",
+   "unit": "%",
+   "facts": [
+    "T_UNM"
+   ]
+  },
+  {
+   "id": "brand_cand",
+   "name": "브랜드 후보",
+   "kind": "판정",
+   "inputs": [
+    "path_used"
+   ],
+   "formula": "일반 · 순위 비교 · 커뮤니티 · 사전 밖 검색의 낱말 가운데 두 글자 이상 · 숫자 아님 · 분석 키워드 · 카테고리어 · 단계어 · 등록 별칭에 걸리지 않고, 두 검색 이상에 나오며 한 번 이상 맨 앞에 오는 낱말 수 (많이 나온 순 30개까지)",
+   "unit": "개",
+   "facts": [
+    "T_CAND"
+   ]
+  },
+  {
+   "id": "alias_miss",
+   "name": "별칭 누락 의심 검색",
+   "kind": "판정",
+   "inputs": [
+    "path_used"
+   ],
+   "formula": "받은 경로의 검색 가운데 선언 브랜드의 별칭이 글자로 들어 있는데 그 브랜드로 분류되지 않은 경우의 수",
+   "unit": "개",
+   "facts": [
+    "T_ALIAS"
+   ]
+  },
+  {
+   "id": "cost_total",
+   "name": "이번 분석 크레딧",
+   "kind": "집계",
+   "source": "cost_detail.total_cost",
+   "formula": "호출 기록의 호출별 비용 합 (경로 · 검색량 호출과 분석에 쓰지 않은 호출 모두)",
+   "unit": "크레딧",
+   "note": "응답에 비용이 없던 호출은 경로 호출은 단가 식, 검색량 호출은 요청 키워드 수로 적은 값 · 저장 응답을 다시 쓴 호출은 0",
+   "facts": [
+    "T_COST"
+   ]
+  },
+  {
+   "id": "min_paths",
+   "name": "판정 최소 경로 수",
+   "kind": "기준값",
+   "formula": "실행 설정 값 (기본 3)",
+   "unit": "개",
+   "threshold": "지난 경로 3개 미만이면 근거 부족으로 둠(기본)",
+   "facts": [
+    "T_MINP"
+   ]
+  },
+  {
+   "id": "th_g1",
+   "name": "브랜드 없이 끝남 위주 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · (자사 먼저 + 경쟁 먼저) ÷ 그 검색을 지난 경로가 이 값 미만이면 브랜드 없이 끝남 위주",
+   "unit": "%",
+   "threshold": 10,
+   "facts": [
+    "TH_G1"
+   ]
+  },
+  {
+   "id": "th_g2",
+   "name": "우세 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 한쪽 ÷ (자사 먼저 + 경쟁 먼저)가 이 값 이상이면 우세",
+   "unit": "%",
+   "threshold": 70,
+   "facts": [
+    "TH_G2"
+   ]
+  },
+  {
+   "id": "th_leak",
+   "name": "경쟁으로 먼저 감 후보 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 자리 뒤 경쟁 먼저 비중 − 여정 전체 경쟁 먼저 비중",
+   "unit": "%p",
+   "threshold": 15,
+   "facts": [
+    "TH_LEAK"
+   ]
+  },
+  {
+   "id": "th_hold",
+   "name": "자사로 먼저 감 후보 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 자리 뒤 자사 먼저 비중 − 여정 전체 자사 먼저 비중",
+   "unit": "%p",
+   "threshold": 15,
+   "facts": [
+    "TH_HOLD"
+   ]
+  },
+  {
+   "id": "th_nb",
+   "name": "브랜드 없이 끝남 후보 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 자리 뒤 브랜드 없이 끝난 비중 − 여정 전체 브랜드 없이 끝난 비중",
+   "unit": "%p",
+   "threshold": 15,
+   "facts": [
+    "TH_NB"
+   ]
+  },
+  {
+   "id": "th_nbmin",
+   "name": "브랜드 없이 끝남 후보 최소 경로",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값",
+   "unit": "개",
+   "threshold": 2,
+   "facts": [
+    "TH_NBMIN"
+   ]
+  },
+  {
+   "id": "th_direct",
+   "name": "분석 키워드 바로 다음 후보 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 분석 키워드 바로 다음 경쟁 이음 ÷ 경쟁으로 넘어간 이음 전체",
+   "unit": "%",
+   "threshold": 30,
+   "facts": [
+    "TH_DIRECT"
+   ]
+  },
+  {
+   "id": "th_small",
+   "name": "비율 표기 최소 경로",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 지난 경로가 이 값 미만이면 비율 대신 «몇 개 중 몇 개»로 쓰고 근거 강도 낮음",
+   "unit": "개",
+   "threshold": 10,
+   "facts": [
+    "TH_SMALL"
+   ]
+  },
+  {
+   "id": "edge_leak",
+   "name": "경쟁으로 넘어간 이음",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "진행 경로에서 브랜드가 아닌 검색(분석 키워드 포함) 바로 다음이 경쟁 브랜드 검색인 이음의 경로 수 합 (경로마다 같은 이음은 한 번)",
+   "unit": "개",
+   "note": "결과 파일에 남긴 상위 40개 이음 안에서 더함",
+   "facts": [
+    "L_ALL"
+   ]
+  },
+  {
+   "id": "edge_leak_seed",
+   "name": "분석 키워드 바로 다음 경쟁 이음",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "경쟁으로 넘어간 이음 가운데 앞 검색이 분석 키워드인 이음의 경로 수 합",
+   "unit": "개",
+   "note": "결과 파일에 남긴 상위 40개 이음 안에서 더함",
+   "facts": [
+    "D_COMP"
+   ]
+  },
+  {
+   "id": "edge_leak_seed_of",
+   "name": "분석 키워드 바로 다음 경쟁 이음(몇 개 중)",
+   "kind": "파생",
+   "inputs": [
+    "edge_leak",
+    "edge_leak_seed"
+   ],
+   "formula": "경쟁으로 넘어간 이음 중 분석 키워드 바로 다음 경쟁 이음 (두 수를 나란히 씀)",
+   "unit": "개",
+   "facts": [
+    "D_COMP_OF"
+   ]
+  },
+  {
+   "id": "edge_capture_seed",
+   "name": "분석 키워드 바로 다음 자사 이음",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "진행 경로에서 분석 키워드 바로 다음이 자사 검색인 이음의 경로 수 합",
+   "unit": "개",
+   "note": "결과 파일에 남긴 상위 40개 이음 안에서 더함",
+   "facts": [
+    "D_MY"
+   ]
+  },
+  {
+   "id": "edge_switch",
+   "name": "자사 다음 경쟁 이음",
+   "kind": "판정",
+   "inputs": [
+    "path_base"
+   ],
+   "formula": "진행 경로에서 자사 검색 바로 다음이 경쟁 브랜드 검색인 이음의 경로 수 합",
+   "unit": "개",
+   "note": "결과 파일에 남긴 상위 40개 이음 안에서 더함",
+   "facts": [
+    "SW_N"
+   ]
+  },
+  {
+   "id": "point_name",
+   "name": "자리 검색어 표기",
+   "kind": "원값",
+   "source": "path_finder → data[] (경로의 검색어)",
+   "formula": "응답 값 그대로 (같은 검색의 표기 가운데 가장 많이 나온 것)",
+   "unit": "표기",
+   "facts": [
+    "P#_NAME"
+   ]
+  },
+  {
+   "id": "point_n",
+   "name": "자리를 지난 진행 경로",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로마다 검색 목록)",
+   "formula": "분석 키워드 뒤에 그 검색이 나온 진행 경로 수 (경로마다 한 번)",
+   "unit": "개",
+   "note": "브랜드가 아닌 검색과 자사 검색만 자리로 봄 · 판정 갈래 순으로 남긴 60개 안에서 지난 경로 수가 큰 순서로 15개까지",
+   "facts": [
+    "P#_N"
+   ]
+  },
+  {
+   "id": "point_comp",
+   "name": "자리 뒤 경쟁 먼저 경로",
+   "kind": "판정",
+   "inputs": [
+    "point_n"
+   ],
+   "formula": "자리를 지난 진행 경로 가운데 그 검색 다음 처음 닿은 브랜드 검색이 경쟁 브랜드인 경로 수 (자리 자체의 브랜드 제외)",
+   "unit": "개",
+   "facts": [
+    "P#_COMP"
+   ]
+  },
+  {
+   "id": "point_my",
+   "name": "자리 뒤 자사 먼저 경로",
+   "kind": "판정",
+   "inputs": [
+    "point_n"
+   ],
+   "formula": "자리를 지난 진행 경로 가운데 그 검색 다음 처음 닿은 브랜드 검색이 자사인 경로 수",
+   "unit": "개",
+   "facts": [
+    "P#_MY"
+   ]
+  },
+  {
+   "id": "point_vs",
+   "name": "자리 뒤 브랜드 비교 검색 경로",
+   "kind": "판정",
+   "inputs": [
+    "point_n"
+   ],
+   "formula": "자리를 지난 진행 경로 가운데 그 검색 다음 처음 닿은 브랜드 검색이 두 브랜드 이상의 비교 검색인 경로 수",
+   "unit": "개",
+   "note": "0이면 싣지 않음",
+   "facts": [
+    "P#_VS"
+   ]
+  },
+  {
+   "id": "point_nb",
+   "name": "자리 뒤 브랜드 없이 끝난 경로",
+   "kind": "판정",
+   "inputs": [
+    "point_n"
+   ],
+   "formula": "자리를 지난 진행 경로 가운데 그 검색 다음 어떤 등록 브랜드 검색에도 닿지 않은 경로 수",
+   "unit": "개",
+   "facts": [
+    "P#_NB"
+   ]
+  },
+  {
+   "id": "point_comp_of",
+   "name": "자리 뒤 경쟁 먼저(몇 개 중)",
+   "kind": "파생",
+   "inputs": [
+    "point_n",
+    "point_comp"
+   ],
+   "formula": "자리를 지난 진행 경로 중 자리 뒤 경쟁 먼저 경로 (두 수를 나란히 씀)",
+   "unit": "개",
+   "facts": [
+    "P#_COMP_OF"
+   ]
+  },
+  {
+   "id": "point_my_of",
+   "name": "자리 뒤 자사 먼저(몇 개 중)",
+   "kind": "파생",
+   "inputs": [
+    "point_n",
+    "point_my"
+   ],
+   "formula": "자리를 지난 진행 경로 중 자리 뒤 자사 먼저 경로 (두 수를 나란히 씀)",
+   "unit": "개",
+   "facts": [
+    "P#_MY_OF"
+   ]
+  },
+  {
+   "id": "point_nb_of",
+   "name": "자리 뒤 브랜드 없이 끝남(몇 개 중)",
+   "kind": "파생",
+   "inputs": [
+    "point_n",
+    "point_nb"
+   ],
+   "formula": "자리를 지난 진행 경로 중 자리 뒤 브랜드 없이 끝난 경로 (두 수를 나란히 씀)",
+   "unit": "개",
+   "facts": [
+    "P#_NB_OF"
+   ]
+  },
+  {
+   "id": "point_comp_pct",
+   "name": "자리 뒤 경쟁 먼저 비중",
+   "kind": "파생",
+   "inputs": [
+    "point_comp",
+    "point_n"
+   ],
+   "formula": "자리 뒤 경쟁 먼저 경로 ÷ 자리를 지난 진행 경로 × 100 (소수 첫째 자리)",
+   "unit": "%",
+   "note": "지난 경로가 비율 표기 최소 경로 미만이면 문장에 쓰지 않음",
+   "facts": [
+    "P#_COMP_PCT"
+   ]
+  },
+  {
+   "id": "point_vol_lo",
+   "name": "자리 월 검색량 하한",
+   "kind": "집계",
+   "source": "keyword_info → data[].ads_metrics.volume_avg",
+   "formula": "같은 검색으로 묶인 표기들의 월평균 검색량 가운데 가장 큰 값",
+   "unit": "건",
+   "note": "한국은 구글 · 네이버 합",
+   "facts": [
+    "P#_VOL_LO"
+   ]
+  },
+  {
+   "id": "point_vol_hi",
+   "name": "자리 월 검색량 상한",
+   "kind": "집계",
+   "source": "keyword_info → data[].ads_metrics.volume_avg",
+   "formula": "같은 검색으로 묶인 표기들의 월평균 검색량 합 (월별 추이나 지표가 똑같은 같은 검색의 중복 표기는 하나만 더함)",
+   "unit": "건",
+   "note": "한국은 구글 · 네이버 합",
+   "facts": [
+    "P#_VOL_HI"
+   ]
+  },
+  {
+   "id": "points",
+   "name": "견준 다음 검색 자리",
+   "kind": "집계",
+   "source": "path_finder → data[] (경로마다 검색 목록)",
+   "formula": "진행 경로가 지난 브랜드 아닌 검색과 자사 검색 가운데 판정 갈래 순으로 남긴 60개 안에서 지난 경로 수 상위 15개까지의 자리 수",
+   "unit": "개",
+   "facts": [
+    "T_PTS"
+   ]
+  },
+  {
+   "id": "small_points",
+   "name": "근거가 작은 자리",
+   "kind": "판정",
+   "inputs": [
+    "point_n",
+    "th_small"
+   ],
+   "formula": "견준 자리 가운데 자리를 지난 진행 경로 < 비율 표기 최소 경로인 자리 수",
+   "unit": "개",
+   "facts": [
+    "T_SMALLPTS"
+   ]
+  }
+ ]
+}

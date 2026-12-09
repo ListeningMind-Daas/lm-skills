@@ -123,6 +123,14 @@ def prepare(R, led, name):
     qm = str(M["queried_at"])[:7]
     cal_cat = cat["calendar"]
     facts = {}
+    E = M.get("ratio_end") or (month_add(ref, -1) if M.get("last_month_mode") == "제외" else ref)
+    last12 = f"{month_add(E, -11)}~{E}"                          # 최근 12개월 · 최근 시즌 묶음은 비교 기간 끝으로 끝난다
+    rl = M.get("rules") or {}
+    cap = f"{rl.get('R_MIN', 0.5):g}~{rl.get('R_MAX', 2.0):g}배로 자르고"
+    rule_r = f"비율은 {last_note}최근 {W}개월 합 ÷ 전년 같은 {W}개월 합({cap} 전년 합이 {M['gate']:,}건 미만이거나 0이면 1)"
+    rule_c = f"비율 후보는 각각 {cap} 전년 합이 하한 미만이면 1"
+    rule_12 = f"{cap} 그 전 12개월 합이 {M['gate'] * 12 // W:,}건 미만이거나 0이면 0"
+    n_rule = f"계산 기간({M.get('calc_window')})에 빈 달이 없는 검색어 수 · 같은 검색과 표기만 다른 검색어는 하나만 · 범위 밖 제외"
 
     def F(fid, value, unit, label, calc, source=None, signed=False):
         if value is None:
@@ -133,12 +141,12 @@ def prepare(R, led, name):
     def lead(c):
         return month_diff(c["prep"], c["peak"]) if c.get("prep") and c.get("peak") else None
 
-    F("C_NEXT", cat["next_total"], "건", LBL_EST, f"세그먼트 예측 합 · {span}")
+    F("C_NEXT", cat["next_total"], "건", LBL_EST, f"세그먼트별 (전년 같은 달 검색량 × 비율)의 합 · {span} · {rule_r}")
     F("C_LY", cat["next_total_last_year"], "건", LBL_REAL, "전년 같은 달 합 · 예측 기간의 12개월 전")
-    F("C_YOY", pct(cat["next_yoy"]), "%", LBL_EST, "예측 합 ÷ 전년 같은 달 합 − 1", signed=True)
+    F("C_YOY", pct(cat["next_yoy"]), "%", LBL_EST, f"(예측 합 ÷ 전년 같은 달 합 − 1) × 100 · 예측은 세그먼트별 비율 적용 · {rule_r}", signed=True)
     F("C_ABS", cat["next_abs_change"], "건", LBL_EST, "예측 합 − 전년 같은 달 합", signed=True)
-    F("C_LO", cat["next_lo"], "건", LBL_EST, "세그먼트별 비율 후보(마지막 달 제외 · 포함 · 12개월) 중 최소를 적용한 합")
-    F("C_HI", cat["next_hi"], "건", LBL_EST, "세그먼트별 비율 후보 중 최대를 적용한 합")
+    F("C_LO", cat["next_lo"], "건", LBL_EST, f"세그먼트별 전년 같은 달 합 × 비율 후보(마지막 달 제외 · 포함 · 12개월) 중 최소의 합 · {rule_c}")
+    F("C_HI", cat["next_hi"], "건", LBL_EST, f"세그먼트별 전년 같은 달 합 × 비율 후보 중 최대의 합 · {rule_c}")
     if H >= 2:
         def head2(key):                                      # 첫 두 달 범위: 세그먼트마다 전년 첫 두 달 합 × (그 세그먼트 범위 ÷ 전년 합)
             tot = 0
@@ -146,22 +154,22 @@ def prepare(R, led, name):
                 ly2 = sum(f["last_year"] or 0 for f in s_["forecast"][:2])
                 tot += ly2 * s_[key] / s_["next_total_last_year"] if s_["next_total_last_year"] else sum(f["forecast"] or 0 for f in s_["forecast"][:2])
             return round(tot)
-        F("C_LO2", head2("next_lo"), "건", LBL_EST, f"예측 기간 첫 두 달({hm[0]}~{hm[1]})의 범위 하단: 세그먼트별 전년 같은 두 달 합 × 그 세그먼트의 최소 비율 후보")
-        F("C_HI2", head2("next_hi"), "건", LBL_EST, f"예측 기간 첫 두 달({hm[0]}~{hm[1]})의 범위 상단: 세그먼트별 전년 같은 두 달 합 × 그 세그먼트의 최대 비율 후보")
-    F("C_BT", pct(cat.get("backtest_err")), "%", LBL_EST, f"기준을 {H}개월 앞당겨 같은 규칙으로 맞춘 합계 오차", signed=True)
-    F("C_PEAK", cal_cat.get("peak_month"), "월", LBL_REAL, f"품목 계절 지수(최근 3개 12개월 블록 평균)가 가장 큰 달 · {M['profile_window']}")
-    F("C_PEAK_LAST", last_peak(cat.get("profile")), "월", LBL_REAL, "품목의 가장 최근 열두 달에서 검색량이 가장 많았던 달")
-    F("C_YOY12", None if cat.get("r_12m") is None else pct(cat["r_12m"] - 1), "%", LBL_REAL, "품목 최근 12개월 합 ÷ 그 전 12개월 합 − 1", signed=True)
-    F("C_N", cat.get("n_keywords"), "개", LBL_REAL, "예측에 들어간 검색어 수(같은 검색은 한 번만)")
+        F("C_LO2", head2("next_lo"), "건", LBL_EST, f"예측 기간 첫 두 달({hm[0]}~{hm[1]})의 범위 하단: 세그먼트별 전년 같은 두 달 합 × (범위 하단 ÷ 전년 같은 달 합)의 합 · 전년 같은 달 합이 0인 세그먼트는 첫 두 달 예측 합")
+        F("C_HI2", head2("next_hi"), "건", LBL_EST, f"예측 기간 첫 두 달({hm[0]}~{hm[1]})의 범위 상단: 세그먼트별 전년 같은 두 달 합 × (범위 상단 ÷ 전년 같은 달 합)의 합 · 전년 같은 달 합이 0인 세그먼트는 첫 두 달 예측 합")
+    F("C_BT", pct(cat.get("backtest_err")), "%", LBL_EST, f"(점검 예측 합 ÷ 실측 합 − 1) × 100 · 비교 기간 끝을 {H}개월 앞당겨 같은 규칙으로 예측한 다음 {H}개월을 실측과 비교 · 모든 세그먼트가 점검되면 세그먼트 합으로, 아니면 품목 합계로 계산", signed=True)
+    F("C_PEAK", cal_cat.get("peak_month"), "월", LBL_REAL, f"품목 계절 지수(최근 3개 12개월 블록 평균)가 가장 큰 달 · {M['profile_window']} · 같으면 이른 달")
+    F("C_PEAK_LAST", last_peak(cat.get("profile")), "월", LBL_REAL, f"품목의 최근 12개월({last12})에서 검색량이 가장 많았던 달 · 같으면 늦은 달")
+    F("C_YOY12", None if cat.get("r_12m") is None else pct(cat["r_12m"] - 1), "%", LBL_REAL, f"(품목 최근 12개월({last12}) 합 ÷ 그 전 12개월 합 − 1) × 100 · {rule_12}", signed=True)
+    F("C_N", cat.get("n_keywords"), "개", LBL_REAL, f"예측에 들어간 검색어 수: {n_rule}")
     F("C_LEAD", lead(cal_cat), "개월", LBL_ASM, "준비 시작에서 정점까지의 달 수(규칙: 상승 시작 두 달 전부터 준비)", "계산 규칙 [가정]")
     F("GATE", M["gate"], "건", LBL_ASM, f"세그먼트 비율을 쓰는 전년 {W}개월 합 하한", "계산 규칙 [가정]")
     F("TH_QERR", round(M.get("rules", {}).get("QUALITY_ERR", 0.25) * 100), "%", LBL_ASM, "점검 기준: 과거 점검 오차의 크기가 이만큼을 넘으면 «참고»", "계산 규칙 [가정]")
-    F("TH_CONC", round(CONC_SHARE * 100), "%", LBL_ASM, "몰림 기준: 최근 증감에서 한 검색어의 몫이 이만큼 이상", "계산 규칙 [가정]")
+    F("TH_CONC", round(CONC_SHARE * 100), "%", LBL_ASM, "몰림 기준: 최근 증감에서 한 검색어의 몫이 이만큼 이상이고 반대로 움직인 검색어가 있음", "계산 규칙 [가정]")
     F("TH_CONC_M", round(CONC_MONTH * 100, 1), "%", LBL_ASM, f"한 달 몰림 기준: 최근 {W}개월 증감에서 한 달의 몫이 이만큼 이상(고르게 나뉜 몫의 두 배)", "계산 규칙 [가정]")
-    F("TH_FAST", FASTER_PP, "%p", LBL_ASM, "후보 기준: 세그먼트 증감률이 품목보다 이만큼 이상 높으면 «빠르게 는다»", "계산 규칙 [가정]")
+    F("TH_FAST", FASTER_PP, "%p", LBL_ASM, "후보 기준: 늘어나는 세그먼트의 증감률이 품목보다 이만큼 이상 높으면 «빠르게 는다»", "계산 규칙 [가정]")
     F("TH_SHARE", SHARE_PP, "%p", LBL_ASM, "후보 기준: 품목 안 비중이 이만큼 이상 달라지면 «비중이 달라진다»", "계산 규칙 [가정]")
     if scr.get("screened_share") is not None:
-        F("SHARE", round(scr["screened_share"] * 100, 1), "%", LBL_EST, "월별 검색량 조회분 검색량 합 ÷ 측정된 검색어 전체 검색량 합",
+        F("SHARE", round(scr["screened_share"] * 100, 1), "%", LBL_EST, "(월별 검색량 조회분 최근 12개월 검색량 합 ÷ 측정된 검색어 전체 최근 12개월 검색량 합) × 100 · 같은 검색은 한 번만",
           next((c["id"] for c in calls if "ads_metrics" in c.get("params", "")), c_all))
     rc = M.get("refmonth_check")
     if rc and rc.get("suspect"):
@@ -175,18 +183,18 @@ def prepare(R, led, name):
         sh_ly = round(s["next_total_last_year"] / tot_ly * 100, 1) if tot_ly else None
         gated = s["gated"] == "예"
         gap = None if gated or s["next_yoy"] is None or cat["next_yoy"] is None else round((s["next_yoy"] - cat["next_yoy"]) * 100, 1)
-        F(f"{k}_NEXT", s["next_total"], "건", LBL_EST, f"{s['segment']} 예측 합 · {span}")
+        F(f"{k}_NEXT", s["next_total"], "건", LBL_EST, f"{s['segment']} 전년 같은 달 검색량 × 비율의 합 · {span} · {rule_r}")
         F(f"{k}_LY", s["next_total_last_year"], "건", LBL_REAL, f"{s['segment']} 전년 같은 달 합")
-        F(f"{k}_YOY", pct(s["next_yoy"]), "%", LBL_EST, f"{s['segment']} 예측 ÷ 전년 − 1", signed=True)
+        F(f"{k}_YOY", pct(s["next_yoy"]), "%", LBL_EST, f"{s['segment']} (예측 ÷ 전년 − 1) × 100 · {rule_r}", signed=True)
         F(f"{k}_ABS", s["next_abs_change"], "건", LBL_EST, f"{s['segment']} 예측 − 전년", signed=True)
-        F(f"{k}_SHARE", sh, "%", LBL_EST, f"{s['segment']} 예측 합 ÷ 품목 예측 합")
-        F(f"{k}_SHARE_LY", sh_ly, "%", LBL_REAL, f"{s['segment']} 전년 같은 달 합 ÷ 품목 전년 같은 달 합")
-        F(f"{k}_DSHARE", None if sh is None or sh_ly is None else round(sh - sh_ly, 1), "%p", LBL_EST, f"{s['segment']} 품목 안 비중의 변화(예측 − 전년)", signed=True)
+        F(f"{k}_SHARE", sh, "%", LBL_EST, f"{s['segment']} 예측 합 ÷ 품목 예측 합 × 100")
+        F(f"{k}_SHARE_LY", sh_ly, "%", LBL_REAL, f"{s['segment']} 전년 같은 달 합 ÷ 품목 전년 같은 달 합 × 100")
+        F(f"{k}_DSHARE", None if sh is None or sh_ly is None else round(sh - sh_ly, 1), "%p", LBL_EST, f"{s['segment']} 품목 안 비중의 변화: 예측 비중 − 전년 비중(각각 소수 한 자리로 반올림한 값의 차)", signed=True)
         F(f"{k}_GAP", gap, "%p", LBL_EST, f"{s['segment']} 증감률 − 품목 증감률", signed=True)
         ca_ = cat["next_abs_change"] or 0
         F(f"{k}_DRIVE", None if gated or not ca_ or (s["next_abs_change"] or 0) * ca_ <= 0 else round(s["next_abs_change"] / ca_ * 100, 1), "%", LBL_EST,
-          f"{s['segment']} 증감 ÷ 품목 증감(순증 기준 · 줄어드는 세그먼트가 있으면 몫의 합이 100%를 넘음 · 같은 방향일 때만)")
-        F(f"{k}_PEAK", c.get("peak_month"), "월", LBL_REAL, f"{s['segment']} 계절 지수가 가장 큰 달")
+          f"{s['segment']} 증감 ÷ 품목 증감 × 100(순증 기준 · 줄어드는 세그먼트가 있으면 몫의 합이 100%를 넘음 · 같은 방향일 때만)")
+        F(f"{k}_PEAK", c.get("peak_month"), "월", LBL_REAL, f"{s['segment']} 계절 지수(최근 3개 12개월 묶음 평균)가 가장 큰 달 · 같으면 이른 달")
         F(f"{k}_LEAD", lead(c), "개월", LBL_ASM, f"{s['segment']} 준비 시작에서 정점까지의 달 수(규칙)", "계산 규칙 [가정]")
         pl = last_peak(s.get("profile"))
         ld = lead(c)
@@ -194,21 +202,21 @@ def prepare(R, led, name):
             F(f"{k}_PREP_M", int(c["prep"][5:]), "월", LBL_ASM, f"{s['segment']} 준비 시작 달(세 해 평균 정점 기준 · 규칙)", "계산 규칙 [가정]")
         if pl and c.get("peak_month") and pl != c["peak_month"] and ld is not None:
             F(f"{k}_PREP_LAST_M", (pl - ld - 1) % 12 + 1, "월", LBL_ASM, f"{s['segment']} 준비 시작 달(가장 최근 시즌 정점 기준 · 같은 준비 기간을 그 정점에 적용)", "계산 규칙 [가정]")
-        F(f"{k}_PEAK_LAST", pl, "월", LBL_REAL, f"{s['segment']}의 가장 최근 열두 달에서 검색량이 가장 많았던 달")
-        F(f"{k}_N", s.get("n_keywords"), "개", LBL_REAL, f"{s['segment']} 예측에 들어간 검색어 수")
-        F(f"{k}_LO", s["next_lo"], "건", LBL_EST, f"{s['segment']} 범위 하단: 비율 후보(마지막 달 제외 · 포함 · 12개월) 중 최소를 적용한 합")
-        F(f"{k}_HI", s["next_hi"], "건", LBL_EST, f"{s['segment']} 범위 상단: 비율 후보 중 최대를 적용한 합")
+        F(f"{k}_PEAK_LAST", pl, "월", LBL_REAL, f"{s['segment']}의 최근 12개월({last12})에서 검색량이 가장 많았던 달 · 같으면 늦은 달")
+        F(f"{k}_N", s.get("n_keywords"), "개", LBL_REAL, f"{s['segment']} 예측에 들어간 검색어 수: {n_rule}")
+        F(f"{k}_LO", s["next_lo"], "건", LBL_EST, f"{s['segment']} 범위 하단: 전년 같은 달 합 × 비율 후보(마지막 달 제외 · 포함 · 12개월) 중 최소 · {rule_c}")
+        F(f"{k}_HI", s["next_hi"], "건", LBL_EST, f"{s['segment']} 범위 상단: 전년 같은 달 합 × 비율 후보 중 최대 · {rule_c}")
         F(f"{k}_RECENT", None if gated or not s.get("prior_sum") else pct(s["recent_sum"] / s["prior_sum"] - 1), "%", LBL_REAL,
-          f"{s['segment']} {last_note}최근 {W}개월({s['ratio_window'].split(' vs ')[0]}) 합 ÷ 전년 같은 달 합 − 1", signed=True)
-        F(f"{k}_YOY12", None if s.get("r_12m") is None else pct(s["r_12m"] - 1), "%", LBL_REAL, f"{s['segment']} 최근 12개월 합 ÷ 그 전 12개월 합 − 1", signed=True)
-        F(f"{k}_BT", pct(s.get("backtest_err")), "%", LBL_EST, f"{s['segment']} 기준을 {H}개월 앞당겨 같은 규칙으로 맞춘 오차", signed=True)
+          f"{s['segment']} ({last_note}최근 {W}개월({s['ratio_window'].split(' vs ')[0]}) 합 ÷ 전년 같은 달 합 − 1) × 100 · 자르지 않은 값", signed=True)
+        F(f"{k}_YOY12", None if s.get("r_12m") is None else pct(s["r_12m"] - 1), "%", LBL_REAL, f"{s['segment']} (최근 12개월({last12}) 합 ÷ 그 전 12개월 합 − 1) × 100 · {rule_12}", signed=True)
+        F(f"{k}_BT", pct(s.get("backtest_err")), "%", LBL_EST, f"{s['segment']} (점검 예측 합 ÷ 실측 합 − 1) × 100 · 비교 기간 끝을 {H}개월 앞당겨 같은 규칙으로 예측한 다음 {H}개월을 실측과 비교", signed=True)
         cc = s.get("concentration") or {}
         if cc.get("top_keyword") and not gated and cc["top_keyword_share"] <= 1:
             F(f"{k}_TOPKW", pct(cc["top_keyword_share"]), "%", LBL_REAL,
-              f"{s['segment']} {last_note}최근 {W}개월 증감 가운데 가장 크게 움직인 검색어 «{cc['top_keyword']}»의 몫(검색어 {cc['n_keywords']}개 중 · 반대로 움직인 검색어 {cc['n_opposite']}개)")
+              f"{s['segment']} {last_note}최근 {W}개월 증감과 같은 방향으로 가장 크게 움직인 검색어 «{cc['top_keyword']}»의 증감 ÷ 세그먼트 증감 × 100(검색어 {cc['n_keywords']}개 중 · 반대로 움직인 검색어 {cc['n_opposite']}개)")
         if cc.get("top_month") and not gated and cc["top_month_share"] <= 1:
             F(f"{k}_TOPMONTH", pct(cc["top_month_share"]), "%", LBL_REAL,
-              f"{s['segment']} {last_note}최근 {W}개월 증감 가운데 가장 크게 움직인 달 {cc['top_month']}의 몫")
+              f"{s['segment']} {last_note}최근 {W}개월 증감과 같은 방향으로 가장 크게 움직인 달 {cc['top_month']}의 증감 ÷ 세그먼트 증감 × 100")
         flips = (s["next_lo"] - s["next_total_last_year"]) * (s["next_hi"] - s["next_total_last_year"]) < 0
         peak_moved = bool(pl and c.get("peak_month") and pl != c.get("peak_month"))
         skew = bool(not gated and (cc.get("top_keyword_share") or 0) >= CONC_SHARE and (cc.get("n_opposite") or 0) >= 1)   # 한 검색어 몫이 절반 이상인데 반대로 움직인 검색어가 있다

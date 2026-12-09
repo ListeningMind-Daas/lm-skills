@@ -191,21 +191,21 @@ def facts_of(d, gate=GATE_DEFAULT):
     mv = "월 검색량(응답이 주는 최근 석 달 평균" + (" · 구글+네이버 합산" if d["req"].get("gl") == "kr" else "")
     add("F1", s.get("requested_limit") or d["req"].get("limit"), "개", "[가정]", "request.json", "요청한 경로 수")
     add("F2", s.get("returned_paths"), "개", "[실제 데이터]", pc, "받은 경로 수")
-    add("F3", s.get("seed_paths"), "개", "[실제 데이터]", pc, "받은 경로 중 분석 키워드를 지나는 경로 수")
+    add("F3", s.get("seed_paths"), "개", "[실제 데이터]", pc, "받은 경로 중 검색어가 둘 이상이고 분석 키워드를 지나는 경로 수")
     add("F4", s.get("unique_keywords"), "개", "[실제 데이터]", pc, "받은 경로에 나온 서로 다른 검색어 수")
     add("F5", s.get("unique_groups"), "개", "[추정]", pc, "표기를 맞춰 묶은 뒤의 검색어 묶음 수")
-    add("F6", s.get("variant_loops"), "건", "[추정]", pc, "표기만 바뀐 연속 검색으로 보고 앞뒤 검색에서 뺀 수")
+    add("F6", s.get("variant_loops"), "건", "[추정]", pc, "분석 키워드를 지나는 경로에서 바로 앞과 같은 묶음인 연속 검색을 하나로 접은 수")
     if num(s.get("seed_volume")) is not None:
-        add("F7", num(s["seed_volume"]), "건", "[실제 데이터]", cid("keyword_info", "검색량"), f"분석 키워드의 {mv})")
+        add("F7", num(s["seed_volume"]), "건", "[실제 데이터]", cid("keyword_info", "검색량"), f"분석 키워드의 {mv} · 표기 묶음이면 가장 큰 값)")
     sg = fnum((vol.get(s.get("seed_canonical")) or {}).get("google_share"))
     if sg is not None:
-        add("F18", sg, "%", "[실제 데이터]", cid("keyword_info", "검색량"), "분석 키워드의 구글 비중 = 구글 검색량 ÷ (구글 검색량 + 네이버 검색량)")
+        add("F18", sg, "%", "[실제 데이터]", cid("keyword_info", "검색량"), "분석 키워드의 구글 비중 = 구글 검색량 ÷ (구글 검색량 + 네이버 검색량) × 100 · 표기 묶음이면 검색량이 가장 큰 표기의 값")
     add("F8", len(d["ev"]), "개", "[가정]", "out/serp_targets.csv", "검색 결과 화면을 보기로 한 검색어 수")
     add("F9", len(ok), "개", "[실제 데이터]", "out/evidence.json", "저장된 검색 결과 화면이 있던 검색어 수")
-    add("F10", sum(1 for e in ok if e["aio"]), "개", "[실제 데이터]", "out/evidence.json", "AI 개요가 있던 검색어 수")
-    add("F11", len(d["ev"]) - len(ok), "개", "[데이터 공백]", "out/evidence.json", "검색 결과 화면을 보기로 한 검색어 중 저장본이 없거나 예산으로 부르지 않은 수(대상에 넣지 않은 검색어는 세지 않음)")
+    add("F10", sum(1 for e in ok if e["aio"]), "개", "[실제 데이터]", "out/evidence.json", "AI 개요 본문이 있던 검색어 수")
+    add("F11", len(d["ev"]) - len(ok), "개", "[데이터 공백]", "out/evidence.json", "검색 결과 화면을 보기로 한 검색어 중 저장본이 없거나, 부르지 않았거나, 응답 오류였던 수(대상에 넣지 않은 검색어는 세지 않음)")
     add("F12", sum(c.get("cost") or 0 for c in calls), "크레딧", "[실제 데이터]", "calls.jsonl", "호출 비용의 합")
-    add("F13", s.get("volume_missing"), "개", "[데이터 공백]", cid("keyword_info", "검색량"), "검색량이 돌아오지 않은 묶음 수")
+    add("F13", s.get("volume_missing"), "개", "[데이터 공백]", cid("keyword_info", "검색량"), "분석 키워드를 지나는 경로에 나온 묶음 중 검색량이 돌아오지 않은 묶음 수")
     for side, tag in (("post", "B"), ("pre", "A")):
         where = "뒤" if side == "post" else "앞"
         for i, n in enumerate((d["tree"].get(side) or [])[:5], 1):
@@ -223,8 +223,8 @@ def facts_of(d, gate=GATE_DEFAULT):
                 add(f"{tag}{i}V", v, "건", lab, cid("keyword_info", "검색량"), f"검색어 «{n['label']}»의 {mv} · 표기 묶음이면 가장 큰 값)")
             gs = fnum((vol.get(n["k"]) or {}).get("google_share"))
             if gs is not None:
-                add(f"{tag}{i}G", gs, "%", "[실제 데이터]", cid("keyword_info", "검색량"), f"검색어 «{n['label']}»의 구글 비중 = 구글 검색량 ÷ (구글 검색량 + 네이버 검색량)"
-                    + (" · 구글에서만 검색량이 잡힌 검색어(네이버 값 없음)" if num((vol.get(n["k"]) or {}).get("naver_avg")) == 0 else ""))
+                add(f"{tag}{i}G", gs, "%", "[실제 데이터]", cid("keyword_info", "검색량"), f"검색어 «{n['label']}»의 구글 비중 = 구글 검색량 ÷ (구글 검색량 + 네이버 검색량) × 100 · 표기 묶음이면 검색량이 가장 큰 표기의 값"
+                    + (" · 구글에서만 검색량이 잡힌 검색어(네이버 검색량 0)" if num((vol.get(n["k"]) or {}).get("naver_avg")) == 0 else ""))
             if side == "post":                               # 다음 검색 바로 뒤의 연결 — 흐름 수를 함께 실어 순위로 잘못 읽지 않게 한다
                 for m, c in enumerate((n.get("c") or [])[:CHILD_FACTS], 1):
                     add(f"{tag}{i}C{m}N", c["n"], "개", "[실제 데이터]", pc, f"«{n['label']}» 바로 다음에 «{c['label']}» 검색이 온 경로 수")
@@ -243,7 +243,7 @@ def facts_of(d, gate=GATE_DEFAULT):
     if tr:
         mc = cid("keyword_info_monthly")
         add("F14", tr["lag"], "개월", "[실제 데이터]", mc, f"조회일 {tr['queried']} 기준으로 월별 검색량 기준월 {tr['ref']}까지의 지연")
-        add("F15", sum(1 for x in tr["rows"] if x.get("flag")), "개", "[추정]", mc, "최신 달이 전년 같은 구간보다 30%p 이상 나쁘게 떨어졌고, 최신 달을 넣으면 전년비가 낮아져 미완결이 의심되는 검색어 수")
+        add("F15", sum(1 for x in tr["rows"] if x.get("flag")), "개", "[추정]", mc, "최신 달이 전월보다 줄었고 그 전월 대비 변화율이 전년 같은 달보다 30%p 넘게 낮으며, 최신 달을 넣은 전년비가 뺀 전년비보다 낮아 미완결이 의심되는 검색어 수")
         add("F17", sum(1 for x in tr["rows"] if x.get("flip")), "개", "[실제 데이터]", mc, "최신 달을 빼고 석 달을 한 달 앞당기면 전년비의 방향(늘었다 · 줄었다)이 바뀌는 검색어 수")
         add("F16", gate, "건", "[가정]", "request.json", "순위 기준: 전년 같은 석 달 합이 이 값보다 작으면 순위 문장의 주어로 쓰지 않음")
         w = f"{tr['cur'][0]}~{tr['cur'][-1]}", f"{tr['prev'][0]}~{tr['prev'][-1]}"
@@ -251,8 +251,8 @@ def facts_of(d, gate=GATE_DEFAULT):
             if not x.get("row"):
                 continue
             k, g = x["code"], " · 순위 기준 미만이라 순위 문장의 주어로 쓰지 않음" if x["below_gate"] else ""
-            add(f"{k}B", x["base"], "건", "[실제 데이터]", mc, f"«{x['keyword']}» 전년 같은 석 달({w[1]})의 월별 검색량 합{g}")
-            add(f"{k}C", x["cur"], "건", "[실제 데이터]", mc, f"«{x['keyword']}» 최근 석 달({w[0]})의 월별 검색량 합")
+            add(f"{k}B", x["base"], "건", "[실제 데이터]", mc, f"«{x['keyword']}» 전년 같은 석 달({w[1]})의 월별 검색량 합(값이 없는 달은 빼고 더함){g}")
+            add(f"{k}C", x["cur"], "건", "[실제 데이터]", mc, f"«{x['keyword']}» 최근 석 달({w[0]})의 월별 검색량 합(값이 없는 달은 빼고 더함)")
             if x["pct"] is not None:
                 add(f"{k}D", x["abs"], "건", "[실제 데이터]", mc, f"«{x['keyword']}» 최근 석 달 합 − 전년 같은 석 달 합{g}", signed=True)
                 add(f"{k}P", x["pct"], "%", "[실제 데이터]", mc, f"«{x['keyword']}» 전년 같은 석 달 대비 증감률{g}", signed=True)

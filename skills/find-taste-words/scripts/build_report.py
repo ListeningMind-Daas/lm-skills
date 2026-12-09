@@ -125,26 +125,28 @@ def prepare(summary_path, ledger_path):
 
     # ── 품목 합계(맥락)
     n_units = s["n_units"]
+    prm = s.get("params") or {}
+    min_units, min_co, link = prm.get("min_units", 2), prm.get("min_co", 2), prm.get("link", 0.2)
     F("C_UNITS", n_units, "개", LBL_REAL, "읽은 검색어 그룹 + 검색결과 화면 문장(같은 검색 · 같은 문장은 한 번)", sumf)
     F("C_Q", s["n_query_groups"], "개", LBL_REAL, "검색어 그룹 수(같은 검색의 표기 중복 · 분석 범위 밖 검색어 제외)", f"{span(ki_ids)} · {sumf}")
-    F("C_S", s["n_serp_units"], "개", LBL_REAL, "검색결과 화면 문구를 문장으로 자르고 같은 문장을 한 번만 센 수", f"{span(serp_ids)} · {sumf}")
-    F("C_TASTE", s.get("n_taste_units"), "개", LBL_EST, "맛 · 감정 낱말이 하나 이상 든 검색어 그룹 · 화면 문장 수(사전 매칭)", sumf)
-    F("C_DENS", round(s["taste_density"] * 100, 1), "%", LBL_EST, "맛 · 감정 낱말이 든 검색어 그룹 · 화면 문장 ÷ 전체", sumf, small_base=n_units)
+    F("C_S", s["n_serp_units"], "개", LBL_REAL, "검색결과 화면 문구를 문장으로 자르고 같은 문장을 한 번만 센 수(이미지 · 동영상 · 뉴스 등 문구가 짧은 블록 제외 · 공백 빼고 네 글자 미만 · 검색어 그룹과 같은 문장 제외)", f"{span(serp_ids)} · {sumf}")
+    F("C_TASTE", s.get("n_taste_units"), "개", LBL_EST, "맛 · 감정 낱말이 하나 이상 든 검색어 그룹 · 화면 문장 수(사전 매칭 · 분석 키워드와 품목 말은 가린 뒤 어절 첫머리 일치만)", sumf)
+    F("C_DENS", round(s["taste_density"] * 100, 1), "%", LBL_EST, "맛 · 감정 낱말이 든 검색어 그룹 · 화면 문장 ÷ 읽은 검색어 그룹 · 화면 문장 전체 × 100", sumf, small_base=n_units)
     F("C_WORDS", s["n_words"], "개", LBL_EST, "사전에 걸린 대표 낱말 수(표기 변형은 한 낱말)", sumf)
-    F("C_PAIRS", s["n_tribes"], "개", LBL_EST, "구성 낱말 2개 이상인 함께 쓰인 묶음 수", sumf)
+    F("C_PAIRS", s["n_tribes"], "개", LBL_EST, f"구성 낱말 2개 이상인 함께 쓰인 묶음 수({min_units}곳 이상 나온 낱말만 · 묶음 낱말들과 함께 쓰인 정도 평균이 {link} 이상이면 합류)", sumf)
     F("C_SERP_KW", len(s["serp_keywords"]), "개", LBL_REAL, "검색결과 화면을 조회한 검색어 수", span(serp_ids))
-    F("C_TRUNC", s["n_truncated_calls"], "건", LBL_REAL, "연관 검색어 호출 중 받은 수가 요청 수에 닿은 호출(더 있을 수 있다)", f"{span(if_ids)} · {o['collection']}")
+    F("C_TRUNC", s["n_truncated_calls"], "건", LBL_REAL, "연관 검색어 호출 중 받은 수가 요청 수 이상인 호출(요청 수가 기록된 호출만 · 더 있을 수 있음)", f"{span(if_ids)} · {o['collection']}")
     F("C_COST", sum(c.get("cost") or 0 for c in calls), "크레딧", LBL_REAL, "호출 기록에 적힌 호출별 비용의 합", span(cids))
-    F("C_HITS", s.get("n_word_hits"), "개", LBL_EST, "사전 낱말 적중 수", sumf)
-    F("C_SUSPECT_N", s.get("n_boundary_suspect"), "개", LBL_EST, "적중 중 더 긴 낱말 속 앞부분 일치가 의심되는 수", sumf)
-    F("C_SUSPECT", round(s.get("boundary_suspect_share", 0) * 100, 1), "%", LBL_EST, "경계 의심 적중 ÷ 낱말 적중", sumf, small_base=s.get("n_word_hits") or 0)
+    F("C_HITS", s.get("n_word_hits"), "개", LBL_EST, "검색어 그룹 · 화면 문장마다 걸린 서로 다른 사전 낱말 수의 합(한 곳에서 같은 낱말은 한 번)", sumf)
+    F("C_SUSPECT_N", s.get("n_boundary_suspect"), "개", LBL_EST, "적중 가운데 그곳에서 낱말이 모두 더 긴 낱말의 앞부분으로만 나온 수(부정 표지가 붙은 출현은 의심에서 뺌)", sumf)
+    F("C_SUSPECT", round(s.get("boundary_suspect_share", 0) * 100, 1), "%", LBL_EST, "경계 의심 적중 ÷ 사전 낱말 적중 × 100", sumf, small_base=s.get("n_word_hits") or 0)
     vsum = sum(vol(w) for w in words)
     F("C_WVOL", vsum or None, "건", LBL_EST, "낱말별 검색량(하한)의 합 · 한 검색어에 낱말이 둘이면 두 번 셈(비중의 분모로만 씀)", o["words"])
-    F("TH_AVOID", AVOID_MIN, "개", LBL_ASM, "후보 기준: 피하는 쓰임이 이 수 이상이고 원하는 쓰임보다 적지 않으면 «피하는 말»", "build_report.py")
-    F("TH_SHARE", SHARE_MIN, "%", LBL_ASM, "후보 기준: 낱말별 검색량 합에서 한 낱말이 이 비중 이상이면 «검색량이 치우친 말»", "build_report.py")
-    F("TH_SCREEN", SCREEN_MIN, "개", LBL_ASM, "후보 기준: 검색어에는 없고 화면 문장이 이 수 이상이면 «화면에만 나오는 말»", "build_report.py")
-    F("TH_QONLY", QUERY_ONLY_MIN, "건", LBL_ASM, "후보 기준: 화면 문장에는 없고 검색량이 이 값 이상이면 «검색어에만 있는 말»", "build_report.py")
-    F("TH_UNITS", STRONG_UNITS, "개", LBL_ASM, "근거 강도 기준: 낱말이 든 검색어 · 화면 문장이 이 수 미만이면 «낮음»", "build_report.py")
+    F("TH_AVOID", AVOID_MIN, "개", LBL_ASM, "후보 기준: 피하는 쓰임이 이 수 이상이고 원하는 쓰임보다 적지 않으면 «피하는 말»", "스킬 기본 판정 기준")
+    F("TH_SHARE", SHARE_MIN, "%", LBL_ASM, "후보 기준: 낱말별 검색량 합에서 한 낱말이 이 비중 이상이면 «검색량이 치우친 말»", "스킬 기본 판정 기준")
+    F("TH_SCREEN", SCREEN_MIN, "개", LBL_ASM, "후보 기준: 검색어에는 없고 화면 문장이 이 수 이상이면 «화면에만 나오는 말»", "스킬 기본 판정 기준")
+    F("TH_QONLY", QUERY_ONLY_MIN, "건", LBL_ASM, "후보 기준: 화면 문장에는 없고 검색량 하한이 이 값 이상이면 «검색어에만 있는 말»", "스킬 기본 판정 기준")
+    F("TH_UNITS", STRONG_UNITS, "개", LBL_ASM, "근거 강도 기준: 낱말(묶음은 구성 낱말)이 든 검색어 그룹 · 화면 문장이 이 수 미만이면 «낮음»", "스킬 기본 판정 기준")
 
     # ── 낱말(주인공)
     W = []
@@ -152,19 +154,19 @@ def prepare(summary_path, ledger_path):
         k, name, units = f"W{i}", w["word"], n_(w, "units")
         src = o["words"]
         if n_(w, "query_hits"):
-            F(f"{k}_VOL", vol(w), "건", LBL_REAL, f"{q(name)} 든 검색어 그룹 검색량 합(그룹 최댓값 기준 · 하한)", src)
+            F(f"{k}_VOL", vol(w), "건", LBL_REAL, f"{q(name)} 든 검색어 그룹마다 표기 변형 가운데 가장 큰 검색량을 더한 값(하한)", src)
             if num(w["query_volume_hi"]) != vol(w):
-                F(f"{k}_VOL_HI", num(w["query_volume_hi"]), "건", LBL_EST, f"{q(name)} 같은 검색어 그룹의 그룹 합 기준(표기 변형을 따로 센 상한)", src)
-            F(f"{k}_VSHARE", round(vol(w) / vsum * 100, 1) if vsum else None, "%", LBL_EST, f"{q(name)} 검색량 ÷ 낱말별 검색량 합(겹침 포함)", src)
+                F(f"{k}_VOL_HI", num(w["query_volume_hi"]), "건", LBL_EST, f"{q(name)} 든 검색어 그룹마다 표기 변형 검색량을 모두 더한 값(상한)", src)
+            F(f"{k}_VSHARE", round(vol(w) / vsum * 100, 1) if vsum else None, "%", LBL_EST, f"{q(name)} 검색량 하한 ÷ 낱말별 검색량 합 × 100(한 검색어에 낱말이 둘이면 두 번 센 합)", src)
         F(f"{k}_UNITS", units, "개", LBL_EST, f"{q(name)} 나온 검색어 그룹 · 화면 문장 수", src)
         F(f"{k}_Q", n_(w, "query_hits"), "개", LBL_EST, f"{q(name)} 든 검색어 그룹 수", src)
         F(f"{k}_S", n_(w, "serp_units"), "개", LBL_EST, f"{q(name)} 나온 검색결과 화면 문장 수", src)
         F(f"{k}_WANT", n_(w, "want_units"), "개", LBL_EST, f"{q(name)} 부정 표지 없이 나온 검색어 그룹 · 화면 문장 수(한 문장에 부정 표지가 붙은 출현도 함께 있으면 피하는 쓰임에도 셈 · 글쓴이의 선호가 아니라 문장 표지 기준)", src)
-        F(f"{k}_AVOID", n_(w, "avoid_units"), "개", LBL_EST, f"{q(name)} 앞뒤에 «없는 · 덜한 · 안» 같은 부정 표지가 붙은 검색어 그룹 · 화면 문장 수(한 문장에 표지 없는 출현도 함께 있으면 원하는 쓰임에도 셈)", src)
+        F(f"{k}_AVOID", n_(w, "avoid_units"), "개", LBL_EST, f"{q(name)} 앞뒤에 «없는 · 덜한 · 안» 같은 부정 표지가 붙은 검색어 그룹 · 화면 문장 수(한 문장에 표지 없는 출현도 함께 있으면 원하는 쓰임에도 셈 · 감정 낱말과 사전에서 부정을 보지 않게 한 낱말은 세지 않음)", src)
         if n_(w, "avoid_units"):
-            F(f"{k}_AVOID_SHARE", round((num(w["avoid_share"]) or 0) * 100, 1), "%", LBL_EST, f"{q(name)} 피하는 쓰임 ÷ 나온 수", src, small_base=units)
+            F(f"{k}_AVOID_SHARE", round((num(w["avoid_share"]) or 0) * 100, 1), "%", LBL_EST, f"{q(name)} 피하는 쓰임 ÷ 나온 검색어 그룹 · 화면 문장 × 100", src, small_base=units)
         if n_(w, "serp_exposure_lo"):
-            F(f"{k}_EXPO", n_(w, "serp_exposure_lo"), "건", LBL_EST, f"{q(name)} 뜬 화면의 검색어 검색량 하한 합(읽은 수가 아니다)", src)
+            F(f"{k}_EXPO", n_(w, "serp_exposure_lo"), "건", LBL_EST, f"{q(name)} 나온 화면을 조회한 검색어마다 검색량 하한을 더한 값(검색량 없는 검색어는 0 · 읽은 수가 아님)", src)
         suspect = n_(w, "boundary_suspect") if "boundary_suspect" in w else 0
         if suspect:
             F(f"{k}_SUSPECT", suspect, "개", LBL_EST, f"{q(name)} 나온 검색어 그룹 · 화면 문장 가운데 더 긴 낱말 속 앞부분 일치로만 나온 수", src)
@@ -183,12 +185,12 @@ def prepare(summary_path, ledger_path):
         k, name, names = f"T{j}", t["words"], t["words"].split(" · ")
         src = o["tribes"]
         co = max((n_(c, "co_units") for c in cooc if c["word_a"] in names and c["word_b"] in names), default=None)
-        F(f"{k}_VOL", num(t["query_volume_lo"]), "건", LBL_EST, f"{q(name)} 구성 낱말 중 하나라도 든 검색어 그룹 검색량 합(하한)", src)
+        F(f"{k}_VOL", num(t["query_volume_lo"]), "건", LBL_EST, f"{q(name)} 구성 낱말 중 하나라도 든 검색어 그룹마다 표기 변형 가운데 가장 큰 검색량을 더한 값(겹치는 그룹은 한 번 · 하한)", src)
         if num(t["query_volume_hi"]) != num(t["query_volume_lo"]):
-            F(f"{k}_VOL_HI", num(t["query_volume_hi"]), "건", LBL_EST, f"{q(name)} 같은 검색어 그룹의 그룹 합 기준(상한)", src)
-        F(f"{k}_UNITS", num(t["units"]), "개", LBL_EST, f"{q(name)} 구성 낱말이 든 검색어 그룹 · 화면 문장 수", src)
-        F(f"{k}_CO", co, "개", LBL_EST, f"{q(name)} 구성 낱말이 같은 검색어 · 같은 문장에 함께 나온 수(가장 많은 쌍)", o.get("cooc") or src)
-        F(f"{k}_COH", num(t["cohesion"]), "", LBL_EST, f"{q(name)} 함께 쓰인 정도(0~1 · 함께 나온 수 ÷ 둘 중 하나라도 나온 수의 평균)", src)
+            F(f"{k}_VOL_HI", num(t["query_volume_hi"]), "건", LBL_EST, f"{q(name)} 구성 낱말 중 하나라도 든 검색어 그룹마다 표기 변형 검색량을 모두 더한 값(겹치는 그룹은 한 번 · 상한)", src)
+        F(f"{k}_UNITS", num(t["units"]), "개", LBL_EST, f"{q(name)} 구성 낱말 중 하나라도 든 검색어 그룹 · 화면 문장 수(겹치는 곳은 한 번)", src)
+        F(f"{k}_CO", co, "개", LBL_EST, f"{q(name)} 구성 낱말 두 개씩 짝 가운데 같은 검색어 그룹 · 같은 화면 문장에 가장 많이 함께 나온 짝의 수", o.get("cooc") or src)
+        F(f"{k}_COH", num(t["cohesion"]), "", LBL_EST, f"{q(name)} 함께 쓰인 정도(0~1 · 두 낱말씩 짝마다 함께 나온 수 ÷ (낱말 A가 나온 수 + 낱말 B가 나온 수 − 함께 나온 수)의 평균 · 함께 나온 수가 {min_co} 미만인 짝은 0)", src)
         units = num(t["units"]) or 0
         weak = units < STRONG_UNITS
         G.append({"code": k, "name": name, "names": names, "raw": t, "units": units, "strength": "낮음" if weak else "중간",

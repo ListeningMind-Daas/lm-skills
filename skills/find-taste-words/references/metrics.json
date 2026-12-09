@@ -1,0 +1,487 @@
+{
+ "schema": "lm-metrics/v1",
+ "skill": "find-taste-words",
+ "metrics": [
+  {
+   "id": "c_q",
+   "name": "검색어 그룹 수",
+   "kind": "집계",
+   "source": "intent_finder → data[] · keyword_info → data[].keyword",
+   "formula": "연관 검색어를 같은 검색 기준으로 묶은 그룹의 수 (같은 검색의 표기 중복 행 · 분석 범위 밖 검색어 제외)",
+   "unit": "개",
+   "facts": [
+    "C_Q"
+   ]
+  },
+  {
+   "id": "c_s",
+   "name": "검색결과 화면 문장 수",
+   "kind": "집계",
+   "source": "serp → data[] 블록의 snippet · title · question · answer · text · description",
+   "formula": "화면 문구를 문장으로 자른 뒤 같은 문장은 한 번만 센 수 (이미지 · 동영상 · 뉴스 등 문구가 짧은 블록 제외 · 공백 빼고 네 글자 미만 · 검색어 그룹과 같은 문장 제외)",
+   "unit": "개",
+   "facts": [
+    "C_S"
+   ]
+  },
+  {
+   "id": "c_units",
+   "name": "읽은 검색어 그룹 · 화면 문장 수",
+   "kind": "집계",
+   "source": "intent_finder → data[] · serp → data[] 블록 문구",
+   "formula": "검색어 그룹 수 + 검색결과 화면 문장 수",
+   "unit": "개",
+   "facts": [
+    "C_UNITS"
+   ]
+  },
+  {
+   "id": "c_serp_kw",
+   "name": "화면을 조회한 검색어 수",
+   "kind": "집계",
+   "source": "serp → request_detail.keyword",
+   "formula": "검색결과 화면 응답 파일의 수 (파일마다 검색어 하나)",
+   "unit": "개",
+   "facts": [
+    "C_SERP_KW"
+   ]
+  },
+  {
+   "id": "c_cost",
+   "name": "이번 분석 소진 크레딧",
+   "kind": "집계",
+   "source": "모든 호출 → cost_detail.total_cost",
+   "formula": "호출 기록에 적힌 호출별 비용의 합 (저장본을 다시 쓴 호출은 0)",
+   "unit": "크레딧",
+   "facts": [
+    "C_COST"
+   ]
+  },
+  {
+   "id": "th_min_units",
+   "name": "묶음 후보 최소 출현 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 기본 값 (실행 설정으로 바꿀 수 있음)",
+   "unit": "개",
+   "threshold": 2,
+   "note": "낱말이 든 검색어 그룹 · 화면 문장이 이 수 이상이어야 묶음 계산에 넣음",
+   "facts": []
+  },
+  {
+   "id": "th_min_co",
+   "name": "함께 나옴 인정 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 기본 값 (실행 설정으로 바꿀 수 있음)",
+   "unit": "개",
+   "threshold": 2,
+   "note": "두 낱말이 함께 나온 수가 이 수 미만이면 함께 쓰인 정도를 0으로 봄",
+   "facts": []
+  },
+  {
+   "id": "th_link",
+   "name": "묶음 합류 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 기본 값 (실행 설정으로 바꿀 수 있음)",
+   "unit": "비율(0~1)",
+   "threshold": 0.2,
+   "note": "기존 묶음 낱말들과의 함께 쓰인 정도 평균이 이 값 이상이면 그 묶음에 넣음",
+   "facts": []
+  },
+  {
+   "id": "th_avoid",
+   "name": "피하는 말 후보 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값",
+   "unit": "개",
+   "threshold": 2,
+   "note": "피하는 쓰임이 이 수 이상이고 원하는 쓰임보다 적지 않으면 후보",
+   "facts": [
+    "TH_AVOID"
+   ]
+  },
+  {
+   "id": "th_share",
+   "name": "검색량 치우침 후보 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값",
+   "unit": "%",
+   "threshold": 30.0,
+   "note": "낱말 검색량 비중이 이 값 이상이면 후보",
+   "facts": [
+    "TH_SHARE"
+   ]
+  },
+  {
+   "id": "th_screen",
+   "name": "화면에만 나오는 말 후보 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값",
+   "unit": "개",
+   "threshold": 2,
+   "note": "검색어 그룹에는 없고 화면 문장이 이 수 이상이면 후보",
+   "facts": [
+    "TH_SCREEN"
+   ]
+  },
+  {
+   "id": "th_qonly",
+   "name": "검색어에만 있는 말 후보 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값",
+   "unit": "건",
+   "threshold": 1200,
+   "note": "화면 문장에는 없고 검색량 하한이 이 값 이상이면 후보",
+   "facts": [
+    "TH_QONLY"
+   ]
+  },
+  {
+   "id": "th_units",
+   "name": "근거 강도 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값",
+   "unit": "개",
+   "threshold": 10,
+   "note": "낱말 · 묶음이 든 검색어 그룹 · 화면 문장이 이 수 미만이면 근거 강도 낮음",
+   "facts": [
+    "TH_UNITS"
+   ]
+  },
+  {
+   "id": "c_taste",
+   "name": "맛 · 감정 낱말이 든 검색어 그룹 · 화면 문장 수",
+   "kind": "판정",
+   "inputs": [
+    "c_units"
+   ],
+   "formula": "검색어 그룹 · 화면 문장 가운데 사전 낱말이 하나 이상 걸린 것의 수 (어절 첫머리 일치 · 분석 키워드 · 품목 말은 가린 뒤)",
+   "unit": "개",
+   "facts": [
+    "C_TASTE"
+   ]
+  },
+  {
+   "id": "c_dens",
+   "name": "맛 · 감정 낱말 밀도",
+   "kind": "파생",
+   "inputs": [
+    "c_taste",
+    "c_units"
+   ],
+   "formula": "맛 · 감정 낱말이 든 검색어 그룹 · 화면 문장 수 ÷ 읽은 검색어 그룹 · 화면 문장 수 × 100",
+   "unit": "%",
+   "note": "소수 넷째 자리 비율을 백분율 소수 첫째 자리로 반올림",
+   "facts": [
+    "C_DENS"
+   ]
+  },
+  {
+   "id": "c_words",
+   "name": "사전에 걸린 낱말 수",
+   "kind": "판정",
+   "inputs": [
+    "c_units"
+   ],
+   "formula": "검색어 그룹 · 화면 문장에서 한 번 이상 걸린 사전 대표 낱말의 수 (표기 변형은 한 낱말)",
+   "unit": "개",
+   "facts": [
+    "C_WORDS"
+   ]
+  },
+  {
+   "id": "c_hits",
+   "name": "사전 낱말 적중 수",
+   "kind": "판정",
+   "inputs": [
+    "c_units"
+   ],
+   "formula": "검색어 그룹 · 화면 문장마다 걸린 서로 다른 낱말 수의 합 (한 곳에서 같은 낱말은 한 번)",
+   "unit": "개",
+   "facts": [
+    "C_HITS"
+   ]
+  },
+  {
+   "id": "c_suspect_n",
+   "name": "경계 의심 적중 수",
+   "kind": "판정",
+   "inputs": [
+    "c_hits"
+   ],
+   "formula": "적중 가운데 그곳에서 그 낱말이 모두 더 긴 낱말의 앞부분으로만 나온 적중의 수 (부정 표지가 붙은 출현은 의심에서 뺌)",
+   "unit": "개",
+   "facts": [
+    "C_SUSPECT_N"
+   ]
+  },
+  {
+   "id": "c_suspect",
+   "name": "경계 의심 적중 비중",
+   "kind": "파생",
+   "inputs": [
+    "c_suspect_n",
+    "c_hits"
+   ],
+   "formula": "경계 의심 적중 수 ÷ 사전 낱말 적중 수 × 100",
+   "unit": "%",
+   "note": "소수 넷째 자리 비율을 백분율 소수 첫째 자리로 반올림",
+   "facts": [
+    "C_SUSPECT"
+   ]
+  },
+  {
+   "id": "c_trunc",
+   "name": "최대치까지 돌아온 연관 검색어 호출 수",
+   "kind": "판정",
+   "inputs": [
+    "c_q"
+   ],
+   "formula": "연관 검색어 호출 가운데 받은 검색어 수 ≥ 요청 수인 호출의 수 (요청 수가 기록된 호출만)",
+   "unit": "건",
+   "note": "해당 호출이 있으면 검색어가 더 있을 수 있어 수집 범위 판정은 보류",
+   "facts": [
+    "C_TRUNC"
+   ]
+  },
+  {
+   "id": "w_units",
+   "name": "낱말이 나온 검색어 그룹 · 화면 문장 수",
+   "kind": "판정",
+   "inputs": [
+    "c_units"
+   ],
+   "formula": "그 낱말이 걸린 검색어 그룹 수 + 그 낱말이 걸린 화면 문장 수",
+   "unit": "개",
+   "facts": [
+    "W#_UNITS"
+   ]
+  },
+  {
+   "id": "w_q",
+   "name": "낱말이 든 검색어 그룹 수",
+   "kind": "판정",
+   "inputs": [
+    "c_q"
+   ],
+   "formula": "그 낱말이 걸린 검색어 그룹의 수",
+   "unit": "개",
+   "facts": [
+    "W#_Q"
+   ]
+  },
+  {
+   "id": "w_s",
+   "name": "낱말이 나온 화면 문장 수",
+   "kind": "판정",
+   "inputs": [
+    "c_s"
+   ],
+   "formula": "그 낱말이 걸린 화면 문장의 수",
+   "unit": "개",
+   "facts": [
+    "W#_S"
+   ]
+  },
+  {
+   "id": "w_want",
+   "name": "원하는 쓰임 수",
+   "kind": "판정",
+   "inputs": [
+    "w_units"
+   ],
+   "formula": "그 낱말이 부정 표지 없이 한 번 이상 나온 검색어 그룹 · 화면 문장의 수",
+   "unit": "개",
+   "note": "한 곳에 두 쓰임이 함께 있으면 원하는 쓰임 · 피하는 쓰임 양쪽에 셈 · 문장 표지 기준이며 소비자 선호가 아님",
+   "facts": [
+    "W#_WANT"
+   ]
+  },
+  {
+   "id": "w_avoid",
+   "name": "피하는 쓰임 수",
+   "kind": "판정",
+   "inputs": [
+    "w_units"
+   ],
+   "formula": "그 낱말 앞뒤에 «없는 · 덜한 · 안» 같은 부정 표지가 붙어 한 번 이상 나온 검색어 그룹 · 화면 문장의 수",
+   "unit": "개",
+   "note": "한 곳에 두 쓰임이 함께 있으면 양쪽에 셈 · 감정 낱말과 사전에서 부정을 보지 않게 한 낱말은 세지 않음",
+   "facts": [
+    "W#_AVOID"
+   ]
+  },
+  {
+   "id": "w_avoid_share",
+   "name": "피하는 쓰임 비중",
+   "kind": "파생",
+   "inputs": [
+    "w_avoid",
+    "w_units"
+   ],
+   "formula": "피하는 쓰임 수 ÷ 낱말이 나온 검색어 그룹 · 화면 문장 수 × 100",
+   "unit": "%",
+   "note": "피하는 쓰임이 있는 낱말만 · 소수 셋째 자리 비율을 백분율 소수 첫째 자리로 반올림",
+   "facts": [
+    "W#_AVOID_SHARE"
+   ]
+  },
+  {
+   "id": "w_suspect",
+   "name": "낱말별 경계 의심 수",
+   "kind": "판정",
+   "inputs": [
+    "w_units"
+   ],
+   "formula": "그 낱말이 걸린 검색어 그룹 · 화면 문장 가운데 더 긴 낱말의 앞부분으로만 나온 곳의 수",
+   "unit": "개",
+   "note": "1 이상일 때만 보임",
+   "facts": [
+    "W#_SUSPECT"
+   ]
+  },
+  {
+   "id": "w_vol",
+   "name": "낱말 검색량 하한",
+   "kind": "집계",
+   "source": "keyword_info → data[].ads_metrics.volume_total",
+   "formula": "그 낱말이 든 검색어 그룹마다 그룹 최댓값(같은 검색으로 묶인 표기 변형 가운데 최신 12개월 검색량의 최댓값)의 합",
+   "unit": "건",
+   "note": "최신 12개월 합 · 낱말이 든 검색어 그룹이 있을 때만 보임",
+   "facts": [
+    "W#_VOL"
+   ]
+  },
+  {
+   "id": "w_vol_hi",
+   "name": "낱말 검색량 상한",
+   "kind": "집계",
+   "source": "keyword_info → data[].ads_metrics.volume_total",
+   "formula": "그 낱말이 든 검색어 그룹마다 그룹 합(같은 검색으로 묶인 표기 변형의 최신 12개월 검색량 합)의 합",
+   "unit": "건",
+   "note": "하한과 다를 때만 보임",
+   "facts": [
+    "W#_VOL_HI"
+   ]
+  },
+  {
+   "id": "c_wvol",
+   "name": "낱말별 검색량 합",
+   "kind": "집계",
+   "source": "keyword_info → data[].ads_metrics.volume_total",
+   "formula": "모든 낱말의 낱말 검색량 하한의 합",
+   "unit": "건",
+   "note": "한 검색어 그룹에 낱말이 둘이면 두 번 셈 · 비중의 분모로만 씀",
+   "facts": [
+    "C_WVOL"
+   ]
+  },
+  {
+   "id": "w_vshare",
+   "name": "낱말 검색량 비중",
+   "kind": "파생",
+   "inputs": [
+    "w_vol",
+    "c_wvol"
+   ],
+   "formula": "낱말 검색량 하한 ÷ 낱말별 검색량 합 × 100",
+   "unit": "%",
+   "note": "소수 첫째 자리 반올림",
+   "facts": [
+    "W#_VSHARE"
+   ]
+  },
+  {
+   "id": "w_expo",
+   "name": "낱말 화면 노출 검색량",
+   "kind": "집계",
+   "source": "keyword_info → data[].ads_metrics.volume_total · serp → request_detail.keyword",
+   "formula": "그 낱말이 나온 화면을 조회한 검색어마다 그룹 최댓값(같은 검색으로 묶인 표기 변형 가운데 최신 12개월 검색량의 최댓값)의 합",
+   "unit": "건",
+   "note": "그 문구를 실제로 읽은 수가 아님 · 검색량에 더하지 않음 · 0이면 보이지 않음",
+   "facts": [
+    "W#_EXPO"
+   ]
+  },
+  {
+   "id": "c_pairs",
+   "name": "함께 쓰인 묶음 수",
+   "kind": "판정",
+   "inputs": [
+    "t_coh",
+    "th_min_units",
+    "th_link"
+   ],
+   "formula": "낱말 둘 이상으로 이뤄진 묶음의 수",
+   "unit": "개",
+   "facts": [
+    "C_PAIRS"
+   ]
+  },
+  {
+   "id": "t_units",
+   "name": "묶음 낱말이 든 검색어 그룹 · 화면 문장 수",
+   "kind": "판정",
+   "inputs": [
+    "w_units"
+   ],
+   "formula": "구성 낱말 가운데 하나라도 걸린 검색어 그룹 · 화면 문장의 수 (겹치는 곳은 한 번)",
+   "unit": "개",
+   "facts": [
+    "T#_UNITS"
+   ]
+  },
+  {
+   "id": "t_vol",
+   "name": "묶음 검색량 하한",
+   "kind": "집계",
+   "source": "keyword_info → data[].ads_metrics.volume_total",
+   "formula": "구성 낱말 가운데 하나라도 든 검색어 그룹마다 그룹 최댓값(같은 검색으로 묶인 표기 변형 가운데 최신 12개월 검색량의 최댓값)의 합 (겹치는 그룹은 한 번)",
+   "unit": "건",
+   "facts": [
+    "T#_VOL"
+   ]
+  },
+  {
+   "id": "t_vol_hi",
+   "name": "묶음 검색량 상한",
+   "kind": "집계",
+   "source": "keyword_info → data[].ads_metrics.volume_total",
+   "formula": "구성 낱말 가운데 하나라도 든 검색어 그룹마다 그룹 합(같은 검색으로 묶인 표기 변형의 최신 12개월 검색량 합)의 합 (겹치는 그룹은 한 번)",
+   "unit": "건",
+   "note": "하한과 다를 때만 보임",
+   "facts": [
+    "T#_VOL_HI"
+   ]
+  },
+  {
+   "id": "t_co",
+   "name": "묶음 낱말이 함께 나온 수",
+   "kind": "판정",
+   "inputs": [
+    "w_units",
+    "th_min_units"
+   ],
+   "formula": "구성 낱말 두 개씩 짝마다 같은 검색어 그룹 · 같은 화면 문장에 함께 걸린 곳의 수 가운데 가장 큰 값",
+   "unit": "개",
+   "facts": [
+    "T#_CO"
+   ]
+  },
+  {
+   "id": "t_coh",
+   "name": "함께 쓰인 정도",
+   "kind": "파생",
+   "inputs": [
+    "t_co",
+    "w_units",
+    "th_min_co"
+   ],
+   "formula": "구성 낱말 두 개씩 짝마다 함께 나온 수 ÷ (낱말 A가 나온 수 + 낱말 B가 나온 수 − 함께 나온 수)의 평균",
+   "unit": "비율(0~1)",
+   "note": "0~1 · 함께 나온 수가 함께 나옴 인정 기준 미만인 짝은 0 · 소수 셋째 자리 반올림",
+   "facts": [
+    "T#_COH"
+   ]
+  }
+ ]
+}

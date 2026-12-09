@@ -1,0 +1,459 @@
+{
+ "schema": "lm-metrics/v1",
+ "skill": "read-search-context",
+ "metrics": [
+  {
+   "id": "paths_requested",
+   "name": "요청한 경로 수",
+   "kind": "기준값",
+   "formula": "검색 경로 요청에 넣은 경로 수 상한(요청 설정 값)",
+   "unit": "개",
+   "threshold": "요청 설정 값(limit)",
+   "facts": [
+    "F1"
+   ]
+  },
+  {
+   "id": "paths_returned",
+   "name": "받은 경로 수",
+   "kind": "집계",
+   "source": "path_finder → data[]",
+   "formula": "응답 경로 목록의 개수",
+   "unit": "개",
+   "facts": [
+    "F2"
+   ]
+  },
+  {
+   "id": "paths_with_seed",
+   "name": "분석 키워드를 지나는 경로 수",
+   "kind": "집계",
+   "source": "path_finder → data[]",
+   "formula": "검색어가 둘 이상인 받은 경로 가운데 표기를 맞춘 분석 키워드가 든 경로의 개수",
+   "unit": "개",
+   "facts": [
+    "F3"
+   ]
+  },
+  {
+   "id": "unique_keywords",
+   "name": "서로 다른 검색어 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "받은 경로 전체에 나온 검색어의 서로 다른 표기 개수",
+   "unit": "개",
+   "facts": [
+    "F4"
+   ]
+  },
+  {
+   "id": "unique_groups",
+   "name": "검색어 묶음 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "받은 경로 전체의 검색어를 표기 규칙(띄어쓰기 · 대소문자 · 치환 규칙)으로 맞춘 뒤의 서로 다른 묶음 개수",
+   "unit": "개",
+   "facts": [
+    "F5"
+   ]
+  },
+  {
+   "id": "variant_loops",
+   "name": "표기만 바뀐 연속 검색 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "분석 키워드를 지나는 경로에서 바로 앞 검색과 같은 묶음인 연속 검색을 하나로 접은 횟수의 합",
+   "unit": "건",
+   "facts": [
+    "F6"
+   ]
+  },
+  {
+   "id": "vol_avg",
+   "name": "월 검색량",
+   "kind": "원값",
+   "source": "keyword_info(ads_metrics) → data[].ads_metrics.volume_avg",
+   "formula": "응답 값 그대로(한국은 구글 · 네이버 합). 한 묶음에 표기가 여럿이면 그중 가장 큰 값",
+   "unit": "건",
+   "note": "응답이 주는 최근 석 달 평균",
+   "facts": [
+    "F7",
+    "B#V",
+    "A#V"
+   ]
+  },
+  {
+   "id": "engine_vol",
+   "name": "검색엔진별 검색량",
+   "kind": "원값",
+   "source": "keyword_info(ads_metrics) → data[].ads_metrics.gg_volume_avg · nv_volume_avg",
+   "formula": "응답 값 그대로. 묶음에서 월 검색량이 가장 큰 표기의 구글 · 네이버 값",
+   "unit": "건",
+   "note": "구글 비중의 입력 · 한국 시장에서만 받음",
+   "facts": []
+  },
+  {
+   "id": "google_share",
+   "name": "구글 비중",
+   "kind": "파생",
+   "inputs": [
+    "engine_vol"
+   ],
+   "formula": "구글 검색량 ÷ (구글 검색량 + 네이버 검색량) × 100",
+   "unit": "%",
+   "note": "한국 시장에서만 계산 · 표기 묶음이면 검색량이 가장 큰 표기의 값 · 두 값의 합이 0이면 비움",
+   "facts": [
+    "F18",
+    "B#G",
+    "A#G"
+   ]
+  },
+  {
+   "id": "serp_targets",
+   "name": "검색 결과 화면 대상 수",
+   "kind": "집계",
+   "source": "serp → 대상 검색어 목록(분석 키워드 · 다음 검색 상위 · 대표 경로의 검색어)",
+   "formula": "검색 결과 화면을 보기로 한 검색어의 개수",
+   "unit": "개",
+   "facts": [
+    "F8"
+   ]
+  },
+  {
+   "id": "serp_saved",
+   "name": "저장된 검색 결과 화면 수",
+   "kind": "집계",
+   "source": "serp → data[]",
+   "formula": "대상 검색어 가운데 응답에 화면 블록이 하나 이상 온 검색어의 개수",
+   "unit": "개",
+   "note": "대표 경로 칸에 다시 싣는 값도 같은 값",
+   "facts": [
+    "F9",
+    "D#V"
+   ]
+  },
+  {
+   "id": "serp_aio",
+   "name": "AI 개요가 있는 검색어 수",
+   "kind": "집계",
+   "source": "serp → data[].type = ai_overview",
+   "formula": "저장된 화면 가운데 AI 개요 블록에 본문이 있는 검색어의 개수",
+   "unit": "개",
+   "facts": [
+    "F10"
+   ]
+  },
+  {
+   "id": "serp_missing",
+   "name": "검색 결과 화면이 없는 대상 수",
+   "kind": "파생",
+   "inputs": [
+    "serp_targets",
+    "serp_saved"
+   ],
+   "formula": "검색 결과 화면 대상 수 − 저장된 검색 결과 화면 수",
+   "unit": "개",
+   "note": "저장본 없음 · 예산으로 부르지 않음 · 응답 오류를 모두 셈",
+   "facts": [
+    "F11"
+   ]
+  },
+  {
+   "id": "credits",
+   "name": "호출 크레딧 합",
+   "kind": "집계",
+   "source": "cost_detail.total_cost",
+   "formula": "호출 기록의 호출별 비용 합",
+   "unit": "크레딧",
+   "facts": [
+    "F12"
+   ]
+  },
+  {
+   "id": "volume_missing",
+   "name": "검색량 없는 묶음 수",
+   "kind": "집계",
+   "source": "keyword_info(ads_metrics) → data[].ads_metrics.volume_avg",
+   "formula": "분석 키워드를 지나는 경로에 나온 묶음 가운데 월 검색량이 돌아오지 않은 묶음의 개수",
+   "unit": "개",
+   "facts": [
+    "F13"
+   ]
+  },
+  {
+   "id": "next_paths",
+   "name": "바로 앞 · 뒤 검색의 경로 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "분석 키워드를 지나는 경로 가운데 분석 키워드 바로 뒤(또는 바로 앞)가 그 묶음인 경로의 개수",
+   "unit": "개",
+   "note": "대표 경로 칸에 다시 싣는 값도 같은 값",
+   "facts": [
+    "B#N",
+    "A#N",
+    "D#N"
+   ]
+  },
+  {
+   "id": "next_stems",
+   "name": "바로 앞 · 뒤 검색의 흐름 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "그 경로들의 앞 세 걸음(표기를 맞추고 연속 검색을 접은 뒤) 조합의 서로 다른 가짓수",
+   "unit": "개",
+   "note": "앞 걸음 수는 설정 값(기본 3)",
+   "facts": [
+    "B#S",
+    "A#S"
+   ]
+  },
+  {
+   "id": "child_paths",
+   "name": "다음 검색 뒤 연결의 경로 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "분석 키워드 → 다음 검색 → 그 묶음 순서로 이어진 경로의 개수",
+   "unit": "개",
+   "facts": [
+    "B#C#N"
+   ]
+  },
+  {
+   "id": "child_stems",
+   "name": "다음 검색 뒤 연결의 흐름 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "그 경로들의 앞 세 걸음 조합의 서로 다른 가짓수",
+   "unit": "개",
+   "facts": [
+    "B#C#S"
+   ]
+  },
+  {
+   "id": "entry_lines",
+   "name": "진입 줄 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "앞 검색으로 들어오는 바로 앞 검색어별 줄의 개수 + 앞 검색이 경로의 맨 앞인 경로가 있으면 1",
+   "unit": "개",
+   "facts": [
+    "A#E"
+   ]
+  },
+  {
+   "id": "entry_top",
+   "name": "가장 큰 진입 줄의 경로 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "진입 줄별 경로 수 가운데 가장 큰 값",
+   "unit": "개",
+   "facts": [
+    "A#EN"
+   ]
+  },
+  {
+   "id": "single_flow_top",
+   "name": "흐름이 하나뿐인 상위 다음 검색 수",
+   "kind": "판정",
+   "inputs": [
+    "next_paths",
+    "next_stems"
+   ],
+   "formula": "경로 수 상위 다음 검색 다섯 개 가운데 흐름 수 = 1 인 것의 개수",
+   "unit": "개",
+   "threshold": "흐름 수 = 1",
+   "facts": [
+    "F19"
+   ]
+  },
+  {
+   "id": "next_count",
+   "name": "바로 뒤 검색 묶음 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "분석 키워드 바로 뒤에 온 서로 다른 묶음의 개수",
+   "unit": "개",
+   "facts": [
+    "F20"
+   ]
+  },
+  {
+   "id": "prev_count",
+   "name": "바로 앞 검색 묶음 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "분석 키워드 바로 앞에 온 서로 다른 묶음의 개수",
+   "unit": "개",
+   "facts": [
+    "F21"
+   ]
+  },
+  {
+   "id": "weak_link_paths",
+   "name": "대표 경로의 가장 약한 연결 경로 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "대표 경로의 연결마다 센 경로 수 가운데 가장 작은 값",
+   "unit": "개",
+   "facts": [
+    "P#Z"
+   ]
+  },
+  {
+   "id": "weak_link_stems",
+   "name": "가장 약한 연결의 흐름 수",
+   "kind": "집계",
+   "source": "path_finder → data[][]",
+   "formula": "그 연결을 지나는 경로들의 앞 세 걸음 조합의 서로 다른 가짓수",
+   "unit": "개",
+   "facts": [
+    "P#ZS"
+   ]
+  },
+  {
+   "id": "lag",
+   "name": "데이터 지연",
+   "kind": "집계",
+   "source": "keyword_info/monthly_volume → monthly_volume[].month",
+   "formula": "(조회 연도 × 12 + 조회 월) − (기준월 연도 × 12 + 기준월 월). 기준월은 응답에 있는 가장 늦은 달",
+   "unit": "개월",
+   "facts": [
+    "F14"
+   ]
+  },
+  {
+   "id": "vol_month",
+   "name": "월별 검색량",
+   "kind": "원값",
+   "source": "keyword_info/monthly_volume → monthly_volume[].total",
+   "formula": "응답 값 그대로(한국은 구글 · 네이버 합). 값이 없는 달은 0이 아니라 빈 달",
+   "unit": "건",
+   "note": "전년 비교 지표의 입력",
+   "facts": []
+  },
+  {
+   "id": "sum3_prev",
+   "name": "전년 같은 석 달 합",
+   "kind": "집계",
+   "source": "keyword_info/monthly_volume → monthly_volume[].total",
+   "formula": "기준월보다 열두 달 앞선 달로 끝나는 석 달의 월별 검색량 합",
+   "unit": "건",
+   "facts": [
+    "T#B"
+   ],
+   "note": "값이 없는 달은 빼고 더함"
+  },
+  {
+   "id": "sum3_cur",
+   "name": "최근 석 달 합",
+   "kind": "집계",
+   "source": "keyword_info/monthly_volume → monthly_volume[].total",
+   "formula": "기준월로 끝나는 석 달의 월별 검색량 합",
+   "unit": "건",
+   "facts": [
+    "T#C"
+   ],
+   "note": "값이 없는 달은 빼고 더함"
+  },
+  {
+   "id": "diff3",
+   "name": "석 달 합 증감",
+   "kind": "파생",
+   "inputs": [
+    "sum3_cur",
+    "sum3_prev"
+   ],
+   "formula": "최근 석 달 합 − 전년 같은 석 달 합",
+   "unit": "건",
+   "note": "전년 대비 증감률을 계산할 수 있을 때만 냄",
+   "facts": [
+    "T#D"
+   ]
+  },
+  {
+   "id": "yoy3",
+   "name": "석 달 합 전년 대비",
+   "kind": "파생",
+   "inputs": [
+    "sum3_cur",
+    "sum3_prev"
+   ],
+   "formula": "(최근 석 달 합 ÷ 전년 같은 석 달 합 − 1) × 100",
+   "unit": "%",
+   "note": "두 구간에 빈 달이 있거나 전년 합이 0이면 계산하지 않음",
+   "facts": [
+    "T#P"
+   ]
+  },
+  {
+   "id": "yoy3_ex",
+   "name": "최신 달 제외 석 달 전년 대비",
+   "kind": "파생",
+   "inputs": [
+    "vol_month"
+   ],
+   "formula": "(기준월 한 달 전으로 끝나는 석 달 합 ÷ 그 전년 같은 석 달 합 − 1) × 100",
+   "unit": "%",
+   "note": "두 구간에 빈 달이 있거나 전년 합이 0이면 계산하지 않음",
+   "facts": [
+    "T#X"
+   ]
+  },
+  {
+   "id": "yoy12",
+   "name": "열두 달 합 전년 대비",
+   "kind": "파생",
+   "inputs": [
+    "vol_month"
+   ],
+   "formula": "(기준월로 끝나는 열두 달 합 ÷ 그 전 열두 달 합 − 1) × 100",
+   "unit": "%",
+   "note": "두 구간에 빈 달이 있거나 전년 합이 0이면 계산하지 않음",
+   "facts": [
+    "T#Y"
+   ]
+  },
+  {
+   "id": "last_month_suspect",
+   "name": "최신 달 미완결 의심 검색어 수",
+   "kind": "판정",
+   "inputs": [
+    "vol_month",
+    "yoy3",
+    "yoy3_ex"
+   ],
+   "formula": "최신 달 전월 대비 변화율 < 0 이고 (최신 달 전월 대비 변화율 − 전년 같은 달의 전월 대비 변화율) < −30%p 이며 석 달 합 전년 대비 < 최신 달 제외 석 달 전년 대비인 검색어의 개수",
+   "unit": "개",
+   "threshold": "전년 같은 달보다 30%p 넘게 낮은 전월 대비 변화율",
+   "facts": [
+    "F15"
+   ]
+  },
+  {
+   "id": "direction_flip",
+   "name": "방향이 바뀌는 검색어 수",
+   "kind": "판정",
+   "inputs": [
+    "yoy3",
+    "yoy3_ex"
+   ],
+   "formula": "석 달 합 전년 대비 × 최신 달 제외 석 달 전년 대비 < 0 인 검색어의 개수",
+   "unit": "개",
+   "threshold": "두 전년 대비의 부호가 다름",
+   "facts": [
+    "F17"
+   ]
+  },
+  {
+   "id": "rank_gate",
+   "name": "순위 기준",
+   "kind": "기준값",
+   "formula": "전년 같은 석 달 합이 이 값보다 작으면 순위 문장의 주어로 쓰지 않음",
+   "unit": "건",
+   "threshold": 3000,
+   "facts": [
+    "F16"
+   ]
+  }
+ ]
+}

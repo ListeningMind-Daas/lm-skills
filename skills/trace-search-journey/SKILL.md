@@ -22,7 +22,7 @@ description: |
   이 스킬(크레딧이 가장 많이 드는 커넥터)을 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.3.3"
+  version: "0.3.4"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,path_finder; flags=expand; traps=T5,T7 -->

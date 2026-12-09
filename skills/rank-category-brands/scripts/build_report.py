@@ -170,43 +170,46 @@ def prepare(S, rank, trend, seg, kmap, calls, own=None):
     both = [r for r in rank if r["yoy_base_12m"] and r["yoy_compare_12m"]]
     c_ly, c_now = sum(num(r["yoy_base_12m"]) for r in both), sum(num(r["yoy_compare_12m"]) for r in both)
     c_abs = c_now - c_ly
+    g12 = S["gates"]["gate_12m"]
+    g3 = S["gates"].get("gate_3m", g12 // 4)
+    ALL3 = "브랜드 · 여러 브랜드를 함께 찾는 검색 · 브랜드 없는 검색 포함"
     c_yoy = round((c_now / c_ly - 1) * 100, 1) if c_ly else None
     F("C_VOL", S["totals"]["genre_lo"], "건", "est", f"{genre} 품목 12개월({W['y0']}) 검색량 = 브랜드 + 여러 브랜드를 함께 찾는 검색 + 브랜드 없는 검색(보수 기준)")
-    F("C_LY", c_ly, "건", "real", f"품목 전년 12개월({W['y1']}) 합 · 두 해 모두 값이 있는 검색어만")
-    F("C_NOW", c_now, "건", "real", f"품목 최근 12개월({W['y0']}) 합 · 두 해 모두 값이 있는 검색어만")
-    F("C_ABS", c_abs, "건", "real", "품목 최근 12개월 − 전년 12개월(두 해 모두 값이 있는 검색어만)", signed=True)
-    F("C_YOY", c_yoy, "%", "real", "품목 최근 12개월 ÷ 전년 12개월 − 1(두 해 모두 값이 있는 검색어만)", signed=True)
+    F("C_LY", c_ly, "건", "real", f"품목 전체 전년 12개월({W['y1']}) 합({ALL3}) · 두 해 모두 값이 있는 검색어만")
+    F("C_NOW", c_now, "건", "real", f"품목 전체 최근 12개월({W['y0']}) 합({ALL3}) · 두 해 모두 값이 있는 검색어만")
+    F("C_ABS", c_abs, "건", "real", "품목 전체 최근 12개월 − 전년 12개월(브랜드 없는 검색 포함 · 두 해 모두 값이 있는 검색어만)", signed=True)
+    F("C_YOY", c_yoy, "%", "real", "품목 전체 (최근 12개월 ÷ 전년 12개월 − 1) × 100(브랜드 없는 검색 포함 · 두 해 모두 값이 있는 검색어만)", signed=True)
     dic = S.get("dictionary") or {}
     if dic:
         F("N_DICT_BR", dic["brands"], "개", "asm", "브랜드 사전에 넣은 브랜드 수 · 이 목록이 순위의 대상", "브랜드 사전")
         F("N_MODEL_MIN", dic["variants_min"], "개", "asm", "브랜드 하나에 넣은 모델 이름 수 가운데 가장 적은 값(사전)", "브랜드 사전")
         F("N_MODEL_MAX", dic["variants_max"], "개", "asm", "브랜드 하나에 넣은 모델 이름 수 가운데 가장 많은 값(사전)", "브랜드 사전")
     c_3m = (S.get("genre_3m") or {}).get("yoy")
-    F("C_3M", c_3m, "%", "real", f"품목 최근 3개월({W['l3']}) ÷ 전년 같은 3개월 − 1(두 기간 모두 값이 있는 검색어만)", signed=True)
+    F("C_3M", c_3m, "%", "real", f"품목 전체 (최근 3개월 ÷ 전년 같은 3개월 − 1) × 100 · 최근 3개월 {W['l3']} · 두 기간 모두 값이 있는 검색어만 · 전년 같은 3개월이 {g3:,}건 이상일 때만", signed=True)
     F("BR_VOL", S["totals"]["brands_lo"], "건", "est", "사전 브랜드의 품목 검색량 합(보수 기준)")
-    F("NB_VOL", num(nb["volume_12m_lo"]), "건", "real", f"브랜드 없는 품목 검색 12개월({W['y0']}) 합")
-    F("NB_SHARE", pctv(nb["share_genre_lo"]), "%", "est", "브랜드 없는 검색 ÷ 품목 전체(검색량 기준 비중 · 보수 기준)")
-    F("NB_YOY", num(nb["yoy_12m"]), "%", "real", "브랜드 없는 검색 최근 12개월 ÷ 전년 12개월 − 1", signed=True)
+    F("NB_VOL", num(nb["volume_12m_lo"]), "건", "real", f"브랜드 없는 품목 검색 12개월({W['y0']}) 합 · 표기만 다른 검색어는 가장 큰 값 하나만(보수 기준)")
+    F("NB_SHARE", pctv(nb["share_genre_lo"]), "%", "est", "브랜드 없는 검색 ÷ 품목 전체 × 100(검색량 기준 비중 · 보수 기준)")
+    F("NB_YOY", num(nb["yoy_12m"]), "%", "real", f"브랜드 없는 검색 (최근 12개월 ÷ 전년 12개월 − 1) × 100 · 전년 12개월이 {g12:,}건 이상일 때만", signed=True)
     F("NB_ABS", num(nb["yoy_abs_12m"]), "건", "real", "브랜드 없는 검색 최근 12개월 − 전년 12개월", signed=True)
-    F("NB_3M", num(nb["yoy_3m"]), "%", "real", f"브랜드 없는 검색 최근 3개월({W['l3']}) ÷ 전년 같은 3개월 − 1", signed=True)
+    F("NB_3M", num(nb["yoy_3m"]), "%", "real", f"브랜드 없는 검색 (최근 3개월 ÷ 전년 같은 3개월 − 1) × 100 · 최근 3개월 {W['l3']} · 전년 같은 3개월이 {g3:,}건 이상일 때만", signed=True)
     if nb["yoy_base_12m"] and c_ly and c_now:
-        F("NB_SH_LY", round(num(nb["yoy_base_12m"]) / c_ly * 100, 1), "%", "est", "브랜드 없는 검색의 전년 품목 안 검색량 기준 비중")
-        F("NB_SH_NOW", round(num(nb["yoy_compare_12m"]) / c_now * 100, 1), "%", "est", "브랜드 없는 검색의 최근 품목 안 검색량 기준 비중(전년과 같은 검색어끼리)")
+        F("NB_SH_LY", round(num(nb["yoy_base_12m"]) / c_ly * 100, 1), "%", "est", "브랜드 없는 검색 전년 12개월 ÷ 품목 전체 전년 12개월 × 100(두 해 모두 값이 있는 검색어끼리)")
+        F("NB_SH_NOW", round(num(nb["yoy_compare_12m"]) / c_now * 100, 1), "%", "est", "브랜드 없는 검색 최근 12개월 ÷ 품목 전체 최근 12개월 × 100(두 해 모두 값이 있는 검색어끼리)")
     hold = {k for k in facts if k.startswith("NB_")} if sus else set()
-    F("GATE", S["gates"]["gate_12m"], "건", "asm", "증감률을 내는 전년 12개월 검색량 하한", "SKILL.md STEP 5")
-    F("TH_FAST", whole(FASTER_PP), "%p", "asm", "후보 기준 · 브랜드 증감률이 품목보다 이만큼 이상 높음", "build_report.py")
-    F("TH_OPP", whole(OPPOSITE_MIN), "%", "asm", "후보 기준 · 품목과 방향이 반대이고 증감률 크기가 이만큼 이상", "build_report.py")
-    F("TH_SHARE", whole(SHARE_PP), "%p", "asm", "후보 기준 · 품목 안 검색량 기준 비중이 이만큼 이상 변화", "build_report.py")
-    F("TH_DRIVE", round(DRIVER_SHARE * 100), "%", "asm", "후보 기준 · 품목 증감 가운데 이 몫 이상이 한 브랜드에서 나옴", "build_report.py")
-    F("TH_RECENT", whole(RECENT_GAP_PP), "%p", "asm", "위험 줄 기준 · 품목의 최근 3개월 증감률과 12개월 증감률의 차이가 이만큼 이상", "build_report.py")
-    F("TH_OWN", round(OWN_GAP_MOVE * 100), "%", "asm", "후보 기준 · 자사와 가장 가까운 경쟁 브랜드의 차이가 전년 차이의 이 몫 이상 변화", "build_report.py")
+    F("GATE", S["gates"]["gate_12m"], "건", "asm", "증감률을 내는 데 필요한 전년 12개월 검색량의 최소값 · 세 해 흐름은 2년 전 12개월에, 최근 3개월 증감률은 이 값의 4분의 1을 전년 같은 3개월에 적용", "SKILL.md STEP 5")
+    F("TH_FAST", whole(FASTER_PP), "%p", "asm", "후보 기준 · 브랜드가 전년보다 늘었고 증감률이 품목보다 이만큼 이상 높음", "스킬 기본 판정 기준")
+    F("TH_OPP", whole(OPPOSITE_MIN), "%", "asm", "후보 기준 · 품목과 방향이 반대이고 증감률 크기가 이만큼 이상", "스킬 기본 판정 기준")
+    F("TH_SHARE", whole(SHARE_PP), "%p", "asm", "후보 기준 · 품목 안 검색량 기준 비중이 이만큼 이상 변화", "스킬 기본 판정 기준")
+    F("TH_DRIVE", round(DRIVER_SHARE * 100), "%", "asm", "후보 기준 · 품목 증감 가운데 이 몫 이상이 한 브랜드에서 나옴", "스킬 기본 판정 기준")
+    F("TH_RECENT", whole(RECENT_GAP_PP), "%p", "asm", "위험 줄 기준 · 품목의 최근 3개월 증감률과 12개월 증감률의 차이가 이만큼 이상", "스킬 기본 판정 기준")
+    F("TH_OWN", round(OWN_GAP_MOVE * 100), "%", "asm", "후보 기준 · 자사와 가장 가까운 경쟁 브랜드의 차이가 전년 차이의 이 몫 이상 변화", "스킬 기본 판정 기준")
     if sus:
         F("SUS_N", len(sus), "행", "est", f"브랜드 없는 검색으로 판정됐지만 사전 브랜드와 닮은 검색어(12개월 {S['gates'].get('suspect_min_volume', 600)}건 이상)")
         F("SUS_VOL", S["alias_suspect_nonbrand_volume"], "건", "real", "별칭 누락 의심 검색어의 12개월 검색량 합")
     if flips:
         F("FLIP_N", len(flips), "개", "est", "보수 기준과 표기 합산 기준에서 12개월 순위가 다른 브랜드 수")
     if S.get("last_month_suspect"):
-        F("SUSP", S["last_month_suspect"], "행", "real", f"기준월 {S['data_ref_month']} 전월 대비가 전년보다 30%p 이상 나쁜 검색어")
+        F("SUSP", S["last_month_suspect"], "행", "real", f"기준월 {S['data_ref_month']}에 전월보다 줄었고 그 전월 대비 증감률이 전년 같은 달보다 30%p 넘게 낮은 검색어 수(네 달 모두 값이 있는 검색어 가운데)")
 
     # ── 브랜드(주인공) — 코드 Bn 의 n 은 12개월 검색량 순위(보수 기준)
     cmp_rows = sorted([r for r in brands if r["yoy_base_12m"] and r["yoy_compare_12m"]], key=lambda r: -num(r["yoy_base_12m"]))
@@ -225,32 +228,32 @@ def prepare(S, rank, trend, seg, kmap, calls, own=None):
         if r["rank_flip"] == "yes":
             F(f"{k}_HI", num(r["volume_12m_hi"]), "건", "est", f"{b} 12개월 검색량 · 표기만 다른 검색어를 모두 더한 값(표기 합산)")
             F(f"{k}_RANK_HI", int(r["rank_hi"]), "위", "est", f"{b} 12개월 검색량 순위(표기 합산 기준)")
-        F(f"{k}_SHARE", pctv(r["share_genre_lo"]), "%", "est", f"{b} ÷ 품목 전체(검색량 기준 비중 · 보수 기준)")
-        F(f"{k}_BSHARE", pctv(r["share_brandset_lo"]), "%", "est", f"{b} ÷ 사전 브랜드 합(브랜드 검색 안 검색량 기준 비중)")
+        F(f"{k}_SHARE", pctv(r["share_genre_lo"]), "%", "est", f"{b} ÷ 품목 전체 × 100(검색량 기준 비중 · 보수 기준)")
+        F(f"{k}_BSHARE", pctv(r["share_brandset_lo"]), "%", "est", f"{b} ÷ 사전 브랜드 합 × 100(브랜드 검색 안 검색량 기준 비중 · 보수 기준)")
         F(f"{k}_LY", ly, "건", "real", f"{b} 전년 12개월({W['y1']}) · 두 해 모두 값이 있는 검색어만")
         F(f"{k}_NOW", now, "건", "real", f"{b} 최근 12개월({W['y0']}) · 두 해 모두 값이 있는 검색어만")
         F(f"{k}_ABS", ab, "건", "real", f"{b} 최근 12개월 − 전년 12개월", signed=True)
-        F(f"{k}_YOY", yoy, "%", "real", f"{b} 최근 12개월 ÷ 전년 12개월 − 1", signed=True)
+        F(f"{k}_YOY", yoy, "%", "real", f"{b} (최근 12개월 ÷ 전년 12개월 − 1) × 100 · 전년 12개월이 {g12:,}건 이상일 때만", signed=True)
         gap = None if yoy is None or c_yoy is None else round(yoy - c_yoy, 1)
         F(f"{k}_GAP", gap, "%p", "est", f"{b} 증감률 − 품목 증감률", signed=True)
-        F(f"{k}_3M", m3, "%", "real", f"{b} 최근 3개월({W['l3']}) ÷ 전년 같은 3개월 − 1", signed=True)
+        F(f"{k}_3M", m3, "%", "real", f"{b} (최근 3개월 ÷ 전년 같은 3개월 − 1) × 100 · 최근 3개월 {W['l3']} · 전년 같은 3개월이 {g3:,}건 이상이고 전년 12개월이 {g12:,}건 이상일 때만", signed=True)
         gap3 = None if m3 is None or c_3m is None else round(m3 - c_3m, 1)
         F(f"{k}_GAP3", gap3, "%p", "est", f"{b} 최근 3개월 증감률 − 품목 최근 3개월 증감률", signed=True)
         sh_ly = round(ly / c_ly * 100, 1) if ly and c_ly else None
         sh_now = round(now / c_now * 100, 1) if now and c_now and ly else None
         dsh = None if sh_ly is None or sh_now is None else round(sh_now - sh_ly, 1)
-        F(f"{k}_SH_LY", sh_ly, "%", "est", f"{b} 전년 품목 안 검색량 기준 비중(두 해 모두 값이 있는 검색어끼리)")
-        F(f"{k}_SH_NOW", sh_now, "%", "est", f"{b} 최근 품목 안 검색량 기준 비중(두 해 모두 값이 있는 검색어끼리)")
+        F(f"{k}_SH_LY", sh_ly, "%", "est", f"{b} 전년 12개월 ÷ 품목 전체 전년 12개월 × 100(두 해 모두 값이 있는 검색어끼리)")
+        F(f"{k}_SH_NOW", sh_now, "%", "est", f"{b} 최근 12개월 ÷ 품목 전체 최근 12개월 × 100(두 해 모두 값이 있는 검색어끼리)")
         F(f"{k}_DSH", dsh, "%p", "est", f"{b} 품목 안 검색량 기준 비중의 변화(최근 − 전년)", signed=True)
         if b in rank_ly:
             F(f"{k}_RANK_LY", rank_ly[b], "위", "est", f"{b} 전년 12개월 순위 · 두 해 모두 값이 있는 브랜드끼리")
             F(f"{k}_RANK_NOW", rank_now[b], "위", "est", f"{b} 최근 12개월 순위 · 두 해 모두 값이 있는 브랜드끼리")
         drive = None if gated or not c_abs or not ab or ab * c_abs <= 0 else round(ab / c_abs * 100, 1)
-        F(f"{k}_DRIVE", drive, "%", "est", f"{b} 증감 ÷ 품목 증감(같은 방향일 때만 · 방향이 다른 브랜드가 있으면 몫의 합이 100%를 넘을 수 있음)")
+        F(f"{k}_DRIVE", drive, "%", "est", f"{b} 증감 ÷ 품목 증감 × 100(같은 방향일 때만 · 전년 12개월이 {g12:,}건 미만인 브랜드 제외 · 방향이 다른 브랜드가 있으면 몫의 합이 100%를 넘을 수 있음)")
         if t.get("volume_y2") and t.get("chg_3y"):
-            F(f"{k}_Y3", num(t["chg_3y"]), "%", "real", f"{b} 최근 12개월 ÷ 2년 전 12개월({W['y2']}) − 1 · 세 해 모두 값이 있는 검색어만", signed=True)
-            F(f"{k}_Y3ABS", num(t["abs_chg_3y"]), "건", "real", f"{b} 최근 12개월 − 2년 전 12개월", signed=True)
-        F(f"{k}_ALONE", num(r["brand_alone_12m"]), "건", "real", f"{b} 브랜드명만 검색한 12개월 검색량(1차 선별 응답 · 순위 밖)", c_ads)
+            F(f"{k}_Y3", num(t["chg_3y"]), "%", "real", f"{b} (최근 12개월 ÷ 2년 전 12개월 − 1) × 100 · 2년 전 {W['y2']} · 세 해 모두 값이 있는 검색어만 · 2년 전 12개월이 {g12:,}건 이상일 때만", signed=True)
+            F(f"{k}_Y3ABS", num(t["abs_chg_3y"]), "건", "real", f"{b} 최근 12개월 − 2년 전 12개월(세 해 모두 값이 있는 검색어만 · 2년 전 12개월이 {g12:,}건 이상일 때만)", signed=True)
+        F(f"{k}_ALONE", num(r["brand_alone_12m"]), "건", "real", f"{b} 브랜드명만 검색한 검색어의 12개월 검색량 합(12개월 검색량 요약 조회 값 · 순위와 비중에서 제외)", c_ads)
         weak = [x for x in ("세 해 흐름을 계산하지 못해 전년 대비 비교만 있음" if str(t.get("trend_status", "")).startswith("계산 불가") else "",
                             "최근 석 달 방향이 열두 달 방향과 다름" if yoy and m3 and (yoy > 0) != (m3 > 0) else "",
                             "최근 석 달은 품목과의 차이 방향이 열두 달과 다름" if gap and gap3 and (gap > 0) != (gap3 > 0) else "",
@@ -261,14 +264,14 @@ def prepare(S, rank, trend, seg, kmap, calls, own=None):
 
     # ── 브랜드 수(작은 분모 — 비율 대신 «N개 중 M개»)
     comp = [s for s in B if s["yoy"] is not None]
-    F("N_BR", len(comp), "개", "real", "전년 대비 증감률을 낸 브랜드 수(전년 검색량이 작거나 빈 달이 있는 브랜드 제외)")
-    F("N_UP", sum(1 for s in comp if s["yoy"] > 0), "개", "real", "전년보다 늘어난 브랜드 수")
-    F("N_DOWN", sum(1 for s in comp if s["yoy"] < 0), "개", "real", "전년보다 줄어든 브랜드 수")
+    F("N_BR", len(comp), "개", "real", f"전년 대비 증감률을 낸 브랜드 수(전년 12개월이 {g12:,}건 미만이거나 두 해 모두 값이 있는 검색어가 없는 브랜드 제외)")
+    F("N_UP", sum(1 for s in comp if s["yoy"] > 0), "개", "real", "증감률을 낸 브랜드 가운데 전년보다 늘어난 브랜드 수")
+    F("N_DOWN", sum(1 for s in comp if s["yoy"] < 0), "개", "real", "증감률을 낸 브랜드 가운데 전년보다 줄어든 브랜드 수")
     if c_yoy is not None:
-        F("N_FASTER", sum(1 for s in comp if s["yoy"] > c_yoy), "개", "real", "증감률이 품목 증감률보다 높은 브랜드 수")
+        F("N_FASTER", sum(1 for s in comp if s["yoy"] > c_yoy), "개", "real", "증감률을 낸 브랜드 가운데 증감률이 품목 증감률보다 높은 브랜드 수")
     if comp:
         F("UP_RATE", round(sum(1 for s in comp if s["yoy"] > 0) / len(comp) * 100, 1), "%", "est",
-          "전년보다 늘어난 브랜드 수 ÷ 증감률을 낸 브랜드 수", small_base=len(comp))
+          "전년보다 늘어난 브랜드 수 ÷ 증감률을 낸 브랜드 수 × 100", small_base=len(comp))
 
     # ── 자사 관점
     O = None

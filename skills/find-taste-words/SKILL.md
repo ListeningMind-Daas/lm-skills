@@ -20,7 +20,7 @@ description: |
   이 스킬의 범위가 아니다.
 license: MIT
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info,serp; flags=expand,report; traps=T5,T7 -->
@@ -106,6 +106,30 @@ G = SERP 게이트 통과 수 ≤ `--top` + `--top-taste`, K = `all` 2단 대상
 **이 문서나 스크립트를 고쳤다면 `python3 scripts/selftest.py`를 돌린다.** 공유 selftest가 끝나면
 `selftest_taste.py`가 STEP 3·4·5·6·8의 예시 명령을 **문서에 적힌 그대로** 합성 픽스처로 실행해 컬럼 · 함정 처리 ·
 해석 검사(틀 거부 · 합쇼체 · 사실 목록 밖 숫자 · 검토 지문)를 검사하고, `selftest_boundary.py`가 낱말 경계 오탐 회귀(«대신 나노»→신나 · «있고요»→고요 · «매트리스»→매트 등)를 검사한다(API · 크레딧 불필요).
+
+## 회사 분류 사전 (선택 · 0크레딧)
+
+회사가 가진 분류 사전(엑셀 · CSV · JSON — 구분 · 이름 · 별칭 · 메모 네 칸)이 있으면 STEP 3 카테고리 사전 `themes.json`(감각어 사전 `--lexicon` 에 넣을 테마는 이름을 `축:대표 낱말` 로 쓴다 · 축이 없으면 «기타»)에 합친다.
+같은 항목은 회사 사전을 따르고, 합친 사전의 `_출처` 에 항목마다 회사 · 스킬이 남는다. 형식은 `references/themes-schema.md` «회사 분류 사전».
+
+```bash
+python3 scripts/client_dict.py import company_dict.csv -o client_dict.json    # 오류(짧은 별칭 · 두 브랜드에 겹친 표기 · 모르는 구분)면 멈춘다
+python3 scripts/client_dict.py apply client_dict.json --into themes.json -o themes.json
+```
+
+조립 뒤 · 렌더 전에 `python3 scripts/client_dict.py stamp report.json --client client_dict.json --applied themes.json` 를 돌린다. `stamp` 는 리포트 데이터 범위에 «분류 사전» 줄(어느 회사 사전 · 회사 항목 수 · 스킬 기본 항목 수)을 적는다. 회사 사전 파일과 합친 사전은 실행 폴더에 두고 공개 저장소에 올리지 않는다.
+
+## 지표와 계산식 · 차트 기준
+
+리포트의 숫자마다 API 응답 값을 그대로 옮긴 것(원값)인지, 집계 · 파생 · 판정으로 가공한 것인지와 산술식을 `references/metrics.json` 에 적었다(형식 `references/metrics-schema.md`).
+렌더러가 부록에 «지표와 계산식» 표를 싣고, 어느 지표에도 맞지 않는 숫자가 있으면 렌더하지 않는다. 계산을 고치면 이 파일을 같이 고친다.
+
+```bash
+python3 scripts/metrics_check.py table references/metrics.json
+```
+
+차트의 고정 기준(메타 7종 · 절대 변화량 · 예측 점선 · 원수치 · 결측 표시)은 끌 수 없다. 회사가 정하는 것은 색 · 글꼴(`assets/report-style.css`)과
+맥락 파일 `report.charts`(강조할 이름 · % 소수 자리 · 달 표기)뿐이다. 정본 `references/report-contract.md` §4 · §4-1.
 
 ## 사전 확인
 

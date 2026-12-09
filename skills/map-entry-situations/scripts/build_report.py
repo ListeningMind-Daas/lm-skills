@@ -187,12 +187,19 @@ def prepare(doc, calls):
     # ── 품목(맥락) · 운영 사실
     cb, cc = sums(core) if core else (None, None)
     cy = pct(core["yoy_12m"]) if core and core.get("yoy_12m") not in ("", None) else None
+    # 계산 설명에 함께 적는 조건 — 순위 기간 합의 대체값 · 증감률 계산 기준 · 검색이 많은 달의 조건
+    win_txt = (f"{W['cur12']} 월 합(빈 달이 있으면 기준월을 넣은 12개월 검색량으로 대신)" if W.get("cur12")
+               else "기준월을 넣은 12개월 검색량")
+    yoy_txt = (f"월 합 {W.get('cur12')} ÷ {W.get('prev12')} − 1, ×100 · 빈 달이 있는 대표 검색어 제외 · "
+               f"작년 합이 {m['gates']['trend_12m']:,}건 미만이면 계산하지 않음")
+    peak_txt = (f"계절 지수(달 평균 ÷ 전체 월평균)가 가장 큰 달 · 지수 {m['gates'].get('peak', 1.3)} 이상인 달이 있을 때만 · "
+                "최근 36개월 중 24개월 이상, 달마다 2번 이상 관측된 경우만")
     if core:
-        F("C_VOL", core["window_volume_lo"], "건", LBL_EST, f"«{kw}» 대표 검색어 묶음 하한 합 · {m.get('rank_window')}", src_vol)
-        F("C_YOY", cy, "%", LBL_REAL, f"«{kw}» 대표 검색어 월 합 {W.get('cur12')} ÷ {W.get('prev12')} − 1", src_all, signed=True)
+        F("C_VOL", core["window_volume_lo"], "건", LBL_EST, f"«{kw}» 대표 검색어 묶음 하한 합 · {win_txt}", src_vol)
+        F("C_YOY", cy, "%", LBL_REAL, f"«{kw}» 대표 검색어 {yoy_txt}", src_all, signed=True)
         if cb is not None:
             F("C_ABS", cc - cb, "건", LBL_REAL, f"«{kw}» 대표 검색어 월 합 {W.get('cur12')} − {W.get('prev12')}", src_all, signed=True)
-        F("C_PEAK", peak_of(core), "월", LBL_EST, f"«{kw}» 대표 검색어의 계절 지수가 가장 큰 달", src_all)
+        F("C_PEAK", peak_of(core), "월", LBL_EST, f"«{kw}» 대표 검색어의 {peak_txt}", src_all)
     F("T_SIT", m["situation_volume_lo"], "건", LBL_EST, f"구매 상황 묶음 하한 합(12개월 · {KW} 함께 든 검색어)", src_vol)
     F("T_NB", m["situation_nonbrand_lo"], "건", LBL_EST, "그중 브랜드명이 없는 검색어(하한)", src_vol)
     t_bshare = pct(1 - float(m["situation_nonbrand_share_lo"])) if m.get("situation_nonbrand_share_lo") not in ("", None) else None
@@ -233,26 +240,26 @@ def prepare(doc, calls):
     p_n = sum(paths.get(c["cep"], {}).get("n", 0) for c in ranked)
     p_b = sum(paths.get(c["cep"], {}).get("b", 0) for c in ranked)
     F("P_N", p_n, "건", LBL_REAL, "순위 상황의 검색어가 나온 경로 수 합(상황마다 따로 센 합)", src_path)
-    F("P_B", p_b, "건", LBL_REAL, "그중 자사 또는 경쟁 브랜드 검색이 같은 경로에 나온 경로 수", src_path)
+    F("P_B", p_b, "건", LBL_REAL, "순위 상황마다 가장 많이 함께 나온 브랜드 하나의 경로 수를 더한 값", src_path)
     p_rate = round(p_b / p_n * 100, 1) if p_n else None
-    F("P_RATE", p_rate, "%", LBL_EST, "브랜드 검색이 함께 나온 경로 ÷ 순위 상황 경로", src_path, small_base=p_n)
+    F("P_RATE", p_rate, "%", LBL_EST, "상황마다 가장 많이 함께 나온 브랜드 하나의 경로 수 합 ÷ 순위 상황 경로 수 합, ×100", src_path, small_base=p_n)
 
     S = []
     for i, (c, b, cu) in enumerate(base, 1):
         k, q = f"S{i}", f"«{name(c)}»"
-        F(f"{k}_NB", c["window_nonbrand_lo"], "건", LBL_EST, f"{q} 브랜드명이 없는 검색어 묶음 하한 합 · {c['rank_window']}", src_vol)
-        F(f"{k}_ALL", c["window_volume_lo"], "건", LBL_EST, f"{q} 검색어 묶음 하한 합(브랜드명이 든 검색 포함) · {c['rank_window']}", src_vol)
-        F(f"{k}_KW", c["keywords"], "개", LBL_REAL, f"{q} 상황으로 분류된 받은 검색어 수(표기가 다른 것은 따로 셈)", src_vol)
+        F(f"{k}_NB", c["window_nonbrand_lo"], "건", LBL_EST, f"{q} 브랜드명이 없는 검색어 묶음 하한 합 · {win_txt}", src_vol)
+        F(f"{k}_ALL", c["window_volume_lo"], "건", LBL_EST, f"{q} 검색어 묶음 하한 합(브랜드명이 든 검색 포함) · {win_txt}", src_vol)
+        F(f"{k}_KW", c["keywords"], "개", LBL_REAL, f"{q} 상황으로 분류된 검색어 행 수(검색량을 받지 못한 검색어와 같은 검색의 중복 행 포함 · 표기가 다른 것은 따로 셈)", src_vol)
         F(f"{k}_GRP", c["canonical_groups"], "개", LBL_EST, f"{q} 상황 검색어를 같은 표기끼리 묶은 묶음 수", src_vol)
         sy = pct(c["yoy_12m"]) if c["yoy_12m"] != "" else None
-        F(f"{k}_YOY", sy, "%", LBL_REAL, f"{q} 대표 검색어 월 합 {W.get('cur12')} ÷ {W.get('prev12')} − 1", src_all, signed=True)
+        F(f"{k}_YOY", sy, "%", LBL_REAL, f"{q} 대표 검색어 {yoy_txt}", src_all, signed=True)
         if b is not None and sy is not None:
             F(f"{k}_ABS", cu - b, "건", LBL_REAL, f"{q} 대표 검색어 월 합 {W.get('cur12')} − {W.get('prev12')}", src_all, signed=True)
         nb_b, nb_c = sums_nb(c)
         nby = round((nb_c / nb_b - 1) * 100, 1) if nb_b and nb_b >= m["gates"]["trend_12m"] else None
         if nby is not None:
             part_nb = "" if c.get("series_nonbrand_groups") == c.get("nonbrand_groups") else " · 월별 검색량을 받은 묶음만"
-            F(f"{k}_NBYOY", nby, "%", LBL_REAL, f"{q} 브랜드명이 없는 대표 검색어 월 합 {W.get('cur12')} ÷ {W.get('prev12')} − 1{part_nb}", src_all, signed=True)
+            F(f"{k}_NBYOY", nby, "%", LBL_REAL, f"{q} 브랜드명이 없는 대표 검색어 {yoy_txt}{part_nb}", src_all, signed=True)
             F(f"{k}_NBABS", nb_c - nb_b, "건", LBL_REAL, f"{q} 브랜드명이 없는 대표 검색어 월 합 {W.get('cur12')} − {W.get('prev12')}{part_nb}", src_all, signed=True)
         nb_call = call_of(nby) if nby is not None else ""
         gap = None if sy is None or cy is None else round(sy - cy, 1)
@@ -275,12 +282,12 @@ def prepare(doc, calls):
         tc = c.get("top_competitor") if c.get("top_competitor_share") not in ("", None) and float(c["top_competitor_share"]) > 0 else ""
         if tc:
             F(f"{k}_COMP", pct(c["top_competitor_share"]), "%", LBL_EST, f"{q} 검색어 중 경쟁 브랜드 {j('«' + tc + '»', '이가')} 든 검색어 하한 ÷ 상황 하한", src_vol)
-        F(f"{k}_PEAK", peak_of(c), "월", LBL_EST, f"{q} 계절 지수가 가장 큰 달", src_all)
+        F(f"{k}_PEAK", peak_of(c), "월", LBL_EST, f"{q} {peak_txt}", src_all)
         pp = paths.get(c["cep"], {"n": 0, "b": 0, "brand": ""})
         F(f"{k}_PATH_N", pp["n"], "건", LBL_REAL, f"{q} 검색어가 나온 경로 수", src_path)
-        F(f"{k}_PATH_B", pp["b"], "건", LBL_REAL, f"{q} 경로 중 브랜드 검색" + (f"(«{pp['brand']}»)" if pp["brand"] else "") + "이 같은 경로에 나온 수", src_path)
+        F(f"{k}_PATH_B", pp["b"], "건", LBL_REAL, f"{q} 경로 중 가장 많이 함께 나온 브랜드 하나" + (f"(«{ {'기타 브랜드': '자사 · 경쟁 밖 브랜드 전체'}.get(pp['brand'], pp['brand'])}»)" if pp["brand"] else "") + "의 검색이 같은 경로에 나온 수", src_path)
         prate = round(pp["b"] / pp["n"] * 100, 1) if pp["n"] else None
-        F(f"{k}_PATH_RATE", prate, "%", LBL_EST, f"{q} 브랜드 검색이 함께 나온 경로 ÷ 상황 경로", src_path, small_base=pp["n"])
+        F(f"{k}_PATH_RATE", prate, "%", LBL_EST, f"{q} 가장 많이 함께 나온 브랜드 하나의 경로 수 ÷ 상황 경로 수, ×100", src_path, small_base=pp["n"])
         weak_all = [x for x in ("사전 낱말이 더 긴 낱말의 앞부분에 걸린 검색어 비중이 큼(잘못 분류됐을 가능성)"
                                 if c.get("partial_token_share") not in ("", None) and float(c["partial_token_share"]) >= PARTIAL_MAX else "",
                                 "기준월을 넣으면 순위가 달라짐" if c.get("rank_shift_incl_last") else "") if x]

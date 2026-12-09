@@ -52,6 +52,8 @@ v1.5의 태스크 스킬 12종은 이전에 카드로 공개했던 카탈로그 
 
 `shared/`에는 모든 스킬이 공유하는 데이터 계약(`lm-data-contract.md`)과 스크립트, 그리고 리포트를 내는 스킬이 쓰는 렌더링 계약(`references/report-contract.md`)과 공통 렌더러(`scripts/render_report.py`), 우리 회사 맥락으로 도는 스킬이 쓰는 맥락 파일 스키마(`references/context-schema.md`)가 있습니다. 회사 맥락이 담긴 스킬 폴더와 `work/` 실행 결과는 공개 키트에 올리지 않습니다. 각 스킬 폴더에는 그 스킬이 쓰는 것의 사본이 들어 있습니다(에이전트는 스킬 폴더 밖을 읽지 않습니다). 처음 실린 12종은 데이터 계약과 스크립트만 씁니다. 리포트를 내는 스킬은 렌더링 계약과 공통 렌더러 사본을 함께 싣고, 한 장의 문장을 해석 · 검토 · 조립으로 내는 스킬은 공통 검사(`scripts/analysis_gate.py`) 사본도 싣습니다. 새 스킬에는 `lm-skill-creator`의 `--report` · `--context`가 이 자산을 복사합니다. `shared/verify_shared.py`가 사본이 낡지 않았는지 해시로 검사합니다.
 
+HTML 리포트를 내는 스킬 7종은 회사에 맞추는 자리 세 개를 같은 방식으로 받습니다. 회사 분류 사전(엑셀 · CSV · JSON)은 `scripts/client_dict.py`로 스킬 사전에 합칩니다. 같은 항목은 회사 사전을 따르고, 리포트 데이터 범위에 출처가 적힙니다(`references/themes-schema.md`). 업종 표현 규칙은 맥락 파일 `assets/context.json`의 `guardrails`에 둡니다. 그러면 해석 검토의 기준에 실립니다(`report-contract.md` §7-1, 검색 맥락 스킬은 제외). 회사 색 · 글꼴은 `assets/report-style.css`에 둡니다(`report-contract.md` §8).
+
 `lm-skill-creator`만은 예외로 **저장소 전체(클론)에서 실행**합니다 — 새 스킬 골격을 루트의 `shared/` 정본에서 복사해 만들기 때문입니다.
 
 ## 버전과 변경 이력

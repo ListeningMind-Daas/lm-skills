@@ -224,40 +224,40 @@ def prepare(R):
 
     # ── 여정 전체(맥락 — 숫자 칩으로 나간다)
     F("T_BASE", base, "개", LBL_REAL, "진행 경로 · 분석 키워드 뒤에 한 걸음 이상 이어진 경로(분석 키워드가 없거나 끝인 경로 제외)")
-    F("T_USED", tot["used_paths"], "개", LBL_REAL, "분석에 쓴 호출의 받은 경로(두 걸음 이상)")
+    F("T_USED", tot["used_paths"], "개", LBL_REAL, "분석에 쓴 호출의 받은 경로 가운데 표기만 다른 같은 검색을 하나로 접은 뒤 검색이 둘 이상인 경로")
     F("T_COMP", comp_paths, "개", LBL_EST, "분석 키워드 다음 처음 닿은 브랜드가 경쟁 브랜드인 경로(규칙 분류)")
-    F("T_COMP_PCT", pct(c_share) if base else None, "%", LBL_EST, "경쟁 먼저 ÷ 진행 경로(브랜드 없이 끝난 경로 포함 분모)", small_base=base)
-    F("T_COMP_BR", pct(comp_paths / branded) if branded else None, "%", LBL_EST, "경쟁 먼저 ÷ 브랜드에 닿은 경로", small_base=branded)
+    F("T_COMP_PCT", pct(c_share) if base else None, "%", LBL_EST, "경쟁 먼저 ÷ 진행 경로(브랜드 없이 끝난 경로 포함 분모) × 100", small_base=base)
+    F("T_COMP_BR", pct(comp_paths / branded) if branded else None, "%", LBL_EST, "경쟁 먼저 ÷ 브랜드에 닿은 경로(진행 경로 − 브랜드 없이 끝난 경로 · 브랜드 비교 검색 경로 포함) × 100", small_base=branded)
     if my_row:
         F("T_MY", my_paths, "개", LBL_EST, "분석 키워드 다음 처음 닿은 브랜드가 자사인 경로")
-        F("T_MY_PCT", pct(my_row["share_all_paths"]), "%", LBL_EST, "자사 먼저 ÷ 진행 경로", small_base=base)
-        F("T_MY_BR", pct(my_row["share_branded_paths"]), "%", LBL_EST, "자사 먼저 ÷ 브랜드에 닿은 경로", small_base=branded)
+        F("T_MY_PCT", pct(my_row["share_all_paths"]), "%", LBL_EST, "자사 먼저 ÷ 진행 경로 × 100", small_base=base)
+        F("T_MY_BR", pct(my_row["share_branded_paths"]), "%", LBL_EST, "자사 먼저 ÷ 브랜드에 닿은 경로(진행 경로 − 브랜드 없이 끝난 경로 · 브랜드 비교 검색 경로 포함) × 100", small_base=branded)
     F("T_NB", nb["paths"], "개", LBL_EST, "받은 경로 안에서 어떤 등록 브랜드에도 닿지 않은 진행 경로")
-    F("T_NB_PCT", pct(nb["share_all_paths"]), "%", LBL_EST, "브랜드 없이 끝난 경로 ÷ 진행 경로", small_base=base)
-    F("T_VS", vs_paths, "개", LBL_EST, "처음 닿은 검색이 두 브랜드 이상을 함께 쓴 비교 검색인 경로 · 어느 쪽에도 넣지 않음")
+    F("T_NB_PCT", pct(nb["share_all_paths"]), "%", LBL_EST, "브랜드 없이 끝난 경로 ÷ 진행 경로 × 100", small_base=base)
+    F("T_VS", vs_paths, "개", LBL_EST, "분석 키워드 다음 처음 닿은 브랜드 검색이 두 브랜드 이상을 함께 쓴 비교 검색인 경로 · 경쟁 · 자사 어느 쪽에도 넣지 않음")
     brands = []
     for j, s in enumerate(sorted(comp_rows, key=lambda s: -s["paths"]), 1):
         F(f"B{j}_N", s["paths"], "개", LBL_EST, f"처음 닿은 브랜드가 {s['brand']}인 경로")
         brands.append({"code": f"B{j}", "name": s["brand"], "paths": s["paths"]})
-    F("T_TRUNC", tot["truncated_calls"], "건", LBL_REAL, "돌아온 경로 수가 요청한 수에 닿은 분석 호출")
+    F("T_TRUNC", tot["truncated_calls"], "건", LBL_REAL, "분석에 쓴 호출(분석 키워드마다 요청 수가 가장 큰 호출 하나) 가운데 돌아온 경로 수가 요청한 수 이상인 호출")
     F("T_OFF", tot["off_seed"], "개", LBL_GAP, "분석 키워드가 없는 경로 · 분모 제외")
     F("T_TERM", tot["seed_terminal"], "개", LBL_GAP, "분석 키워드가 경로 끝 · 뒤 검색 없음 · 분모 제외")
     F("T_LOOP", tot["variant_loops"], "건", LBL_REAL, "표기만 다른 같은 검색이 붙은 이음 · 이음 집계에서 제외")
-    F("T_UNM", pct(tot["unmatched_share_of_appearances"]), "%", LBL_EST, "진행 경로에 나온 검색 중 사전에 걸리지 않은 비중")
-    F("T_CAND", len(R["candidates"]), "개", LBL_EST, "브랜드가 아닌 검색에서 반복되는 미등록 말(브랜드 후보)")
+    F("T_UNM", pct(tot["unmatched_share_of_appearances"]), "%", LBL_EST, "진행 경로마다 분석 키워드 뒤에 나온 검색을 한 번씩 센 등장 수 가운데 사전에 걸리지 않은 검색의 비중 × 100")
+    F("T_CAND", len(R["candidates"]), "개", LBL_EST, "일반 · 순위 비교 · 커뮤니티 · 사전 밖 검색의 낱말 가운데 두 검색 이상에 나오고 한 번 이상 맨 앞에 온 낱말 수(두 글자 이상 · 숫자와 분석 키워드 · 카테고리어 · 단계어 · 등록 별칭에 걸리는 낱말 제외 · 많이 나온 순 30개까지)")
     am = R.get("alias_misses") or []
     if am:
-        F("T_ALIAS", len(am), "개", LBL_EST, "선언 브랜드 별칭이 글자로 들어 있는데 그 브랜드로 분류되지 않은 검색(별칭 누락 의심)")
-    F("T_COST", R["cost_total"], "크레딧", LBL_REAL, "호출 기록의 비용 합(응답에 적힌 호출별 비용)", "·".join(c["id"] for c in R["calls"]))
+        F("T_ALIAS", len(am), "개", LBL_EST, "받은 경로의 검색 가운데 선언 브랜드 별칭이 글자로 들어 있는데 그 브랜드로 분류되지 않은 경우의 수(검색과 브랜드 한 쌍마다 하나 · 별칭 누락 의심)")
+    F("T_COST", R["cost_total"], "크레딧", LBL_REAL, "호출 기록의 호출별 비용 합(분석에 쓰지 않은 호출과 검색량 호출 포함 · 응답에 비용이 없으면 경로 호출은 단가 식, 검색량 호출은 요청 키워드 수 · 저장 응답을 다시 쓴 호출은 0)", "·".join(c["id"] for c in R["calls"]))
     F("T_MINP", R["min_paths"], "개", LBL_ASM, "다음 검색 몫을 판정하는 최소 경로 수", "분류 사전 · 실행 설정")
-    F("TH_G1", 10.0, "%", LBL_ASM, "«브랜드 없이 끝남 위주» 임계 · (자사 + 경쟁) ÷ 그 검색을 지난 경로", "journey_leaks.py 규칙")
-    F("TH_G2", 70.0, "%", LBL_ASM, "우세 임계 · 한쪽 ÷ 브랜드에 닿은 경로", "journey_leaks.py 규칙")
-    F("TH_LEAK", LEAK_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 경쟁 먼저 몫이 여정 전체보다 이만큼 이상 크면 «경쟁으로 먼저 간다»", "build_leak_report.py")
-    F("TH_HOLD", HOLD_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 자사 먼저 몫이 여정 전체보다 이만큼 이상 크면 «자사로 먼저 간다»", "build_leak_report.py")
-    F("TH_NB", NOBRAND_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 브랜드 없이 끝난 몫이 여정 전체보다 이만큼 이상 크면 «브랜드 없이 끝난다»", "build_leak_report.py")
-    F("TH_NBMIN", NOBRAND_MIN, "개", LBL_ASM, "후보 기준 · «브랜드 없이 끝난다» 후보의 최소 경로 수", "build_leak_report.py")
-    F("TH_DIRECT", round(DIRECT_SHARE * 100, 1), "%", LBL_ASM, "후보 기준 · 경쟁으로 바로 넘어간 이음 가운데 분석 키워드 바로 다음 몫", "build_leak_report.py")
-    F("TH_SMALL", SMALL, "개", LBL_ASM, "지난 경로가 이보다 작은 자리는 비율로 쓰지 않고 근거 강도를 낮음으로 둠", "analysis_gate.py")
+    F("TH_G1", 10.0, "%", LBL_ASM, "«브랜드 없이 끝남 위주» 임계 · (자사 먼저 + 경쟁 먼저) ÷ 그 검색을 지난 경로가 이 값 미만", "스킬 기본 판정 기준")
+    F("TH_G2", 70.0, "%", LBL_ASM, "우세 임계 · 자사 먼저 또는 경쟁 먼저 ÷ (자사 먼저 + 경쟁 먼저)가 이 값 이상(브랜드 비교 검색 경로 제외)", "스킬 기본 판정 기준")
+    F("TH_LEAK", LEAK_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 경쟁 먼저 경로가 1개 이상이고 그 몫이 여정 전체보다 이만큼 이상 크면 «경쟁으로 먼저 간다»", "스킬 기본 판정 기준")
+    F("TH_HOLD", HOLD_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 자사 먼저 경로가 1개 이상이고 그 몫이 여정 전체보다 이만큼 이상 크면 «자사로 먼저 간다»", "스킬 기본 판정 기준")
+    F("TH_NB", NOBRAND_PP, "%p", LBL_ASM, "후보 기준 · 자리 뒤 브랜드 없이 끝난 몫이 여정 전체보다 이만큼 이상 크면 «브랜드 없이 끝난다»", "스킬 기본 판정 기준")
+    F("TH_NBMIN", NOBRAND_MIN, "개", LBL_ASM, "후보 기준 · «브랜드 없이 끝난다» 후보의 최소 경로 수", "스킬 기본 판정 기준")
+    F("TH_DIRECT", round(DIRECT_SHARE * 100, 1), "%", LBL_ASM, "후보 기준 · 경쟁으로 바로 넘어간 이음 가운데 분석 키워드 바로 다음 몫이 이 값 이상이면 후보", "스킬 기본 판정 기준")
+    F("TH_SMALL", SMALL, "개", LBL_ASM, "지난 경로가 이보다 작은 자리는 비율로 쓰지 않고 근거 강도를 낮음으로 둠", "스킬 공통 판정 기준")
 
     # ── 이음(이웃한 두 검색)
     leak_edges = [e for e in R["edges"] if e["edge_type"] in ("leak", "switch")]
@@ -265,12 +265,12 @@ def prepare(R):
     l_all = sum(e["path_count"] for e in R["edges"] if e["edge_type"] == "leak")
     d_comp = sum(e["path_count"] for e in R["edges"] if e["edge_type"] == "leak" and e["from_class"] == "seed")
     d_my = sum(e["path_count"] for e in R["edges"] if e["edge_type"] == "capture" and e["from_class"] == "seed")
-    F("L_ALL", l_all, "개", LBL_REAL, "브랜드가 아닌 검색 바로 다음이 경쟁 브랜드 검색인 이음(경로 수 합)")
-    F("D_COMP", d_comp, "개", LBL_REAL, "분석 키워드 바로 다음이 경쟁 브랜드 검색인 이음(경로 수 합)")
-    F("D_COMP_OF", of(l_all, d_comp) if l_all else None, "", LBL_REAL, "경쟁으로 바로 넘어간 이음 가운데 분석 키워드 바로 다음인 것")
+    F("L_ALL", l_all, "개", LBL_REAL, "브랜드가 아닌 검색(분석 키워드 포함) 바로 다음이 경쟁 브랜드 검색인 이음(경로 수 합 · 모든 이음 가운데 경로 수 상위 40개 안에서 더함)")
+    F("D_COMP", d_comp, "개", LBL_REAL, "분석 키워드 바로 다음이 경쟁 브랜드 검색인 이음(경로 수 합 · 모든 이음 가운데 경로 수 상위 40개 안에서 더함)")
+    F("D_COMP_OF", of(l_all, d_comp) if l_all else None, "", LBL_REAL, "경쟁으로 바로 넘어간 이음 가운데 분석 키워드 바로 다음인 것(모든 이음 가운데 경로 수 상위 40개 안)")
     if my:
-        F("D_MY", d_my, "개", LBL_REAL, "분석 키워드 바로 다음이 자사 검색인 이음(경로 수 합)")
-        F("SW_N", sum(e["path_count"] for e in switch), "개", LBL_REAL, "자사 검색 바로 다음이 경쟁 브랜드 검색인 이음(경로 수 합)")
+        F("D_MY", d_my, "개", LBL_REAL, "분석 키워드 바로 다음이 자사 검색인 이음(경로 수 합 · 모든 이음 가운데 경로 수 상위 40개 안에서 더함)")
+        F("SW_N", sum(e["path_count"] for e in switch), "개", LBL_REAL, "자사 검색 바로 다음이 경쟁 브랜드 검색인 이음(경로 수 합 · 모든 이음 가운데 경로 수 상위 40개 안에서 더함)")
 
     # ── 다음 검색 자리(주인공)
     P = []
@@ -279,11 +279,11 @@ def prepare(R):
         mine = h["node_class"] == "my_brand"
         after = "자사 검색 " if mine else ""
         if has_digit(name):
-            F(f"{k}_NAME", name, "", LBL_REAL, "path_finder 응답의 검색어 표기")
-        F(f"{k}_N", n, "개", LBL_REAL, f"«{name}» 검색을 지난 진행 경로")
+            F(f"{k}_NAME", name, "", LBL_REAL, "경로 응답의 검색어 표기 그대로(같은 검색의 표기 가운데 가장 많이 나온 것)")
+        F(f"{k}_N", n, "개", LBL_REAL, f"«{name}» 검색이 분석 키워드 뒤에 나온 진행 경로(경로마다 한 번)")
         F(f"{k}_COMP", h["competitor_paths"], "개", LBL_EST, f"«{name}» {after}다음 처음 닿은 브랜드가 경쟁인 경로")
         F(f"{k}_COMP_OF", of(n, h["competitor_paths"]), "", LBL_EST, f"«{name}»{jo(name, '을', '를')} 지난 경로 가운데 다음 처음 닿은 브랜드가 경쟁인 경로")
-        F(f"{k}_COMP_PCT", pct(h["competitor_share_all"]), "%", LBL_EST, f"«{name}» 다음 경쟁 먼저 ÷ 지난 경로(브랜드 없이 끝난 경로 포함)", small_base=n)
+        F(f"{k}_COMP_PCT", pct(h["competitor_share_all"]), "%", LBL_EST, f"«{name}» 다음 경쟁 먼저 ÷ 지난 경로(브랜드 없이 끝난 경로 포함) × 100", small_base=n)
         if my and not mine:
             F(f"{k}_MY", h["my_paths"], "개", LBL_EST, f"«{name}» 다음 처음 닿은 브랜드가 자사인 경로")
             F(f"{k}_MY_OF", of(n, h["my_paths"]), "", LBL_EST, f"«{name}»{jo(name, '을', '를')} 지난 경로 가운데 다음 처음 닿은 브랜드가 자사인 경로")
@@ -297,7 +297,7 @@ def prepare(R):
                            "요청한 수만큼 돌아온 호출이 있어 받은 경로 밖 미관측" if hold and "기준" in (h.get("verdict_note") or "") else "") if x]
         P.append({"code": k, "name": name, "raw": h, "mine": mine, "n": n, "strength": "낮음" if why else "중간", "why_weak": " · ".join(why),
                   "label": ref_(f"{k}_NAME") if has_digit(name) else f"«{name}»"})
-    F("T_PTS", len(P), "개", LBL_EST, "브랜드가 아닌 다음 검색과 자사 검색 가운데 진행 경로가 지난 자리 수")
+    F("T_PTS", len(P), "개", LBL_EST, "브랜드가 아닌 다음 검색과 자사 검색 가운데 견준 자리 수(판정 갈래 순으로 남긴 60개 안에서 지난 경로가 많은 15개까지)")
     F("T_SMALLPTS", sum(1 for p in P if p["n"] < SMALL), "개", LBL_EST, "지난 경로가 비율 기준 미만인 자리 수")
 
     # ── 여정 전체와 다르게 움직이는 자리 후보
@@ -358,7 +358,7 @@ def prepare(R):
     point_tbl = {"type": "table", "caption": "다음 검색 자리별 처음 닿은 브랜드(경로 수)",
                  "columns": [{"key": "k", "label": "검색"}, {"key": "c", "label": "종류"}, {"key": "n", "label": "지난 경로"},
                              {"key": "my", "label": "자사 먼저"}, {"key": "cp", "label": "경쟁 먼저"}, {"key": "vs", "label": "비교 검색"},
-                             {"key": "nb", "label": "브랜드 없이 끝남"}, {"key": "tc", "label": "가장 많은 경쟁"}, {"key": "g", "label": "몫 판정(브랜드에 닿은 경로 기준)"},
+                             {"key": "nb", "label": "브랜드 없이 끝남"}, {"key": "tc", "label": "가장 많은 경쟁"}, {"key": "g", "label": "몫 판정(자사 먼저 + 경쟁 먼저 기준 · 브랜드 비교 검색 제외)"},
                              {"key": "lo", "label": "월 검색량 하한"}, {"key": "hi", "label": "월 검색량 상한"}],
                  "rows": [{"k": p["name"], "c": CLASS_KO.get(p["raw"]["node_class"]), "n": p["n"],
                            "my": None if p["mine"] else p["raw"]["my_paths"], "cp": p["raw"]["competitor_paths"], "vs": p["raw"]["vs_paths"],

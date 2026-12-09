@@ -1,0 +1,631 @@
+{
+ "schema": "lm-metrics/v1",
+ "skill": "forecast-season-demand",
+ "metrics": [
+  {
+   "id": "vol_month",
+   "name": "월 검색량",
+   "kind": "원값",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "응답 값 그대로 (한국은 구글 · 네이버 합)",
+   "unit": "건",
+   "note": "값이 없는 달은 0으로 채우지 않음 · 계산 기간에 빈 달이 있는 검색어는 모든 합에서 제외",
+   "facts": []
+  },
+  {
+   "id": "pool_total",
+   "name": "측정된 검색어 전체 검색량 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=ads_metrics) → ads_metrics.volume_total",
+   "formula": "측정된 검색어마다 최근 12개월 검색량의 합 (같은 검색은 한 번만)",
+   "unit": "건",
+   "facts": []
+  },
+  {
+   "id": "passed_total",
+   "name": "월별 검색량 조회분 검색량 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=ads_metrics) → ads_metrics.volume_total",
+   "formula": "검색량 기준을 넘어 월별 검색량을 조회한 검색어의 최근 12개월 검색량 합",
+   "unit": "건",
+   "note": "기준은 최근 12개월 검색량 하한과 조회 개수 상한(설정 값)",
+   "facts": []
+  },
+  {
+   "id": "seg_ly",
+   "name": "전년 같은 달 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "예측 기간 각 달의 12개월 전 월 검색량을 세그먼트 검색어마다 더한 합 · 품목은 세그먼트 값의 합",
+   "unit": "건",
+   "note": "같은 검색은 한 번만 · 표기만 다른 검색어는 가장 큰 표기 하나만",
+   "facts": [
+    "C_LY",
+    "S#_LY"
+   ]
+  },
+  {
+   "id": "seg_ly2",
+   "name": "첫 두 달 전년 같은 달 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "예측 기간 첫 두 달의 12개월 전 월 검색량을 세그먼트 검색어마다 더한 합",
+   "unit": "건",
+   "facts": [
+    "S#_LY#"
+   ]
+  },
+  {
+   "id": "seg_recent",
+   "name": "세그먼트 최근 비교 기간 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "비교 기간(기본 3개월) 월 검색량을 세그먼트 검색어마다 더한 합",
+   "unit": "건",
+   "note": "비교 기간은 기본 설정에서 데이터 기준월 직전 달로 끝남(마지막 달 제외)",
+   "facts": []
+  },
+  {
+   "id": "seg_prior",
+   "name": "세그먼트 전년 같은 비교 기간 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "비교 기간 각 달의 12개월 전 월 검색량을 세그먼트 검색어마다 더한 합",
+   "unit": "건",
+   "facts": []
+  },
+  {
+   "id": "kw_recent",
+   "name": "검색어 최근 비교 기간 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "한 검색어의 비교 기간(기본 3개월) 월 검색량 합",
+   "unit": "건",
+   "facts": []
+  },
+  {
+   "id": "kw_prior",
+   "name": "검색어 전년 같은 비교 기간 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "한 검색어의 비교 기간 각 달의 12개월 전 월 검색량 합",
+   "unit": "건",
+   "facts": [
+    "S#_KW#_LY"
+   ]
+  },
+  {
+   "id": "kw_prior2",
+   "name": "검색어 첫 두 달 전년 같은 달 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "한 검색어의 예측 기간 첫 두 달의 12개월 전 월 검색량 합",
+   "unit": "건",
+   "facts": [
+    "S#_KW#_LY#"
+   ]
+  },
+  {
+   "id": "th_gate",
+   "name": "비율 적용 하한",
+   "kind": "기준값",
+   "formula": "세그먼트 비율을 쓰는 전년 같은 비교 기간 합의 하한 (설정 값)",
+   "unit": "건",
+   "threshold": "기본 3000 · 12개월 비율은 3000 × 12 ÷ 비교 기간 달 수",
+   "facts": [
+    "GATE"
+   ]
+  },
+  {
+   "id": "th_ratio",
+   "name": "비율 상하한",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 범위를 벗어난 비율은 가까운 끝으로 자름",
+   "unit": "배",
+   "threshold": "0.5 ~ 2.0",
+   "facts": []
+  },
+  {
+   "id": "th_qerr",
+   "name": "점검 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 과거 점검 오차의 크기가 이를 넘으면 «참고»",
+   "unit": "%",
+   "threshold": 25,
+   "facts": [
+    "TH_QERR"
+   ]
+  },
+  {
+   "id": "th_conc",
+   "name": "몰림 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 한 검색어의 몫이 이 이상이고 반대로 움직인 검색어가 있으면 몰림",
+   "unit": "%",
+   "threshold": 50,
+   "facts": [
+    "TH_CONC"
+   ]
+  },
+  {
+   "id": "th_conc_m",
+   "name": "한 달 몰림 기준",
+   "kind": "기준값",
+   "formula": "2 ÷ 3 × 100 (고르게 나뉜 몫의 두 배)",
+   "unit": "%",
+   "threshold": 66.7,
+   "facts": [
+    "TH_CONC_M"
+   ]
+  },
+  {
+   "id": "th_fast",
+   "name": "빠른 증가 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 세그먼트 증감률이 품목보다 이만큼 이상 높으면 후보",
+   "unit": "%p",
+   "threshold": 10,
+   "facts": [
+    "TH_FAST"
+   ]
+  },
+  {
+   "id": "th_share",
+   "name": "비중 변화 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 품목 안 비중이 이만큼 이상 달라지면 후보",
+   "unit": "%p",
+   "threshold": 2,
+   "facts": [
+    "TH_SHARE"
+   ]
+  },
+  {
+   "id": "th_ramp",
+   "name": "상승 판정 지수",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 계절 지수가 이 이상인 달을 상승 구간으로 봄",
+   "unit": "배",
+   "threshold": 1.0,
+   "facts": []
+  },
+  {
+   "id": "th_prep",
+   "name": "준비 앞당김",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값 · 상승 시작보다 이만큼 앞서 준비",
+   "unit": "개월",
+   "threshold": 2,
+   "facts": []
+  },
+  {
+   "id": "th_susp",
+   "name": "마지막 달 의심 기준",
+   "kind": "기준값",
+   "formula": "스킬이 정한 고정 값",
+   "unit": "%p",
+   "threshold": "마지막 달 전월 대비 감소이고 전년 같은 구간 전월 대비보다 30%p 넘게 낮음",
+   "facts": []
+  },
+  {
+   "id": "ratio",
+   "name": "최근 전년비 비율",
+   "kind": "파생",
+   "inputs": [
+    "seg_recent",
+    "seg_prior",
+    "th_gate",
+    "th_ratio"
+   ],
+   "formula": "세그먼트 최근 비교 기간 합 ÷ 전년 같은 비교 기간 합 · 상하한으로 자름 · 전년 합이 하한 미만이거나 0이면 1",
+   "unit": "배",
+   "facts": []
+  },
+  {
+   "id": "seg_next",
+   "name": "예측 합",
+   "kind": "파생",
+   "inputs": [
+    "vol_month",
+    "ratio"
+   ],
+   "formula": "예측 기간 각 달의 전년 같은 달 검색량 × 최근 전년비 비율의 합 · 품목은 세그먼트 예측 합의 합",
+   "unit": "건",
+   "note": "최근 전년비가 이어진다는 가정 하나에 기댐",
+   "facts": [
+    "C_NEXT",
+    "S#_NEXT"
+   ]
+  },
+  {
+   "id": "seg_yoy",
+   "name": "예측 증감률",
+   "kind": "파생",
+   "inputs": [
+    "seg_next",
+    "seg_ly"
+   ],
+   "formula": "(예측 합 ÷ 전년 같은 달 합 − 1) × 100",
+   "unit": "%",
+   "facts": [
+    "C_YOY",
+    "S#_YOY"
+   ]
+  },
+  {
+   "id": "seg_abs",
+   "name": "예측 절대 증감",
+   "kind": "파생",
+   "inputs": [
+    "seg_next",
+    "seg_ly"
+   ],
+   "formula": "예측 합 − 전년 같은 달 합",
+   "unit": "건",
+   "facts": [
+    "C_ABS",
+    "S#_ABS"
+   ]
+  },
+  {
+   "id": "yoy12",
+   "name": "최근 12개월 전년비",
+   "kind": "파생",
+   "inputs": [
+    "vol_month",
+    "th_gate",
+    "th_ratio"
+   ],
+   "formula": "(최근 12개월 합 ÷ 그 전 12개월 합 − 1) × 100 · 비율은 상하한으로 자르고 그 전 12개월 합이 하한 미만이면 0",
+   "unit": "%",
+   "note": "12개월은 비교 기간과 같은 달로 끝남",
+   "facts": [
+    "C_YOY#",
+    "S#_YOY#"
+   ]
+  },
+  {
+   "id": "seg_lo",
+   "name": "예측 범위 하단",
+   "kind": "파생",
+   "inputs": [
+    "seg_ly",
+    "ratio",
+    "yoy12"
+   ],
+   "formula": "전년 같은 달 합 × 비율 후보 셋(마지막 달 제외 비율 · 마지막 달 포함 비율 · 12개월 비율) 중 최소 · 품목은 세그먼트 하단의 합",
+   "unit": "건",
+   "note": "확률 구간이 아님",
+   "facts": [
+    "C_LO",
+    "S#_LO"
+   ]
+  },
+  {
+   "id": "seg_hi",
+   "name": "예측 범위 상단",
+   "kind": "파생",
+   "inputs": [
+    "seg_ly",
+    "ratio",
+    "yoy12"
+   ],
+   "formula": "전년 같은 달 합 × 비율 후보 셋 중 최대 · 품목은 세그먼트 상단의 합",
+   "unit": "건",
+   "note": "확률 구간이 아님",
+   "facts": [
+    "C_HI",
+    "S#_HI"
+   ]
+  },
+  {
+   "id": "head2_range",
+   "name": "첫 두 달 예측 범위",
+   "kind": "파생",
+   "inputs": [
+    "seg_ly2",
+    "seg_ly",
+    "seg_lo",
+    "seg_hi"
+   ],
+   "formula": "세그먼트마다 첫 두 달 전년 같은 달 합 × 범위 하단(상단) ÷ 전년 같은 달 합을 더한 값 · 전년 같은 달 합이 0인 세그먼트는 첫 두 달 예측 합",
+   "unit": "건",
+   "facts": [
+    "C_LO#",
+    "C_HI#"
+   ]
+  },
+  {
+   "id": "backtest",
+   "name": "과거 점검 오차",
+   "kind": "파생",
+   "inputs": [
+    "vol_month",
+    "ratio"
+   ],
+   "formula": "(점검 예측 합 ÷ 점검 실측 합 − 1) × 100 · 점검은 비교 기간 끝을 예측 기간 길이만큼 앞당겨 같은 규칙으로 예측한 뒤 그다음 달들의 실측과 비교 · 품목은 모든 세그먼트가 점검되면 세그먼트 점검 예측 합의 합 ÷ 실측 합의 합 − 1, 아니면 품목 합계 검색량에 같은 규칙을 적용",
+   "unit": "%",
+   "note": "점검 실측 합이 0이면 내지 않음",
+   "facts": [
+    "C_BT",
+    "S#_BT"
+   ]
+  },
+  {
+   "id": "seg_share",
+   "name": "품목 안 예측 비중",
+   "kind": "파생",
+   "inputs": [
+    "seg_next"
+   ],
+   "formula": "세그먼트 예측 합 ÷ 품목 예측 합 × 100",
+   "unit": "%",
+   "facts": [
+    "S#_SHARE"
+   ]
+  },
+  {
+   "id": "seg_share_ly",
+   "name": "품목 안 전년 비중",
+   "kind": "파생",
+   "inputs": [
+    "seg_ly"
+   ],
+   "formula": "세그먼트 전년 같은 달 합 ÷ 품목 전년 같은 달 합 × 100",
+   "unit": "%",
+   "facts": [
+    "S#_SHARE_LY"
+   ]
+  },
+  {
+   "id": "seg_dshare",
+   "name": "비중 변화",
+   "kind": "파생",
+   "inputs": [
+    "seg_share",
+    "seg_share_ly"
+   ],
+   "formula": "품목 안 예측 비중 − 품목 안 전년 비중 (소수 한 자리로 반올림한 두 값의 차)",
+   "unit": "%p",
+   "facts": [
+    "S#_DSHARE"
+   ]
+  },
+  {
+   "id": "seg_gap",
+   "name": "품목과의 증감률 차이",
+   "kind": "파생",
+   "inputs": [
+    "seg_yoy",
+    "th_gate"
+   ],
+   "formula": "세그먼트 예측 증감률 − 품목 예측 증감률",
+   "unit": "%p",
+   "note": "비율을 쓰지 않은 세그먼트(전년 합이 하한 미만)는 내지 않음",
+   "facts": [
+    "S#_GAP"
+   ]
+  },
+  {
+   "id": "seg_drive",
+   "name": "품목 증감 가운데 몫",
+   "kind": "파생",
+   "inputs": [
+    "seg_abs",
+    "th_gate"
+   ],
+   "formula": "세그먼트 예측 절대 증감 ÷ 품목 예측 절대 증감 × 100",
+   "unit": "%",
+   "note": "두 증감의 방향이 같을 때만 · 비율을 쓰지 않은 세그먼트는 내지 않음 · 줄어드는 세그먼트가 있으면 몫의 합이 100%를 넘음",
+   "facts": [
+    "S#_DRIVE"
+   ]
+  },
+  {
+   "id": "seg_recent_yoy",
+   "name": "최근 비교 기간 전년비",
+   "kind": "파생",
+   "inputs": [
+    "seg_recent",
+    "seg_prior",
+    "th_gate"
+   ],
+   "formula": "(세그먼트 최근 비교 기간 합 ÷ 전년 같은 비교 기간 합 − 1) × 100",
+   "unit": "%",
+   "note": "상하한으로 자르지 않은 값 · 비율을 쓰지 않은 세그먼트는 내지 않음",
+   "facts": [
+    "S#_RECENT"
+   ]
+  },
+  {
+   "id": "kw_change",
+   "name": "검색어 최근 증감",
+   "kind": "파생",
+   "inputs": [
+    "kw_recent",
+    "kw_prior"
+   ],
+   "formula": "검색어 최근 비교 기간 합 − 전년 같은 비교 기간 합",
+   "unit": "건",
+   "facts": [
+    "S#_KW#_CHG"
+   ]
+  },
+  {
+   "id": "rest_change",
+   "name": "나머지 검색어의 증감 합",
+   "kind": "파생",
+   "inputs": [
+    "seg_recent",
+    "seg_prior",
+    "kw_change"
+   ],
+   "formula": "(세그먼트 최근 비교 기간 합 − 전년 같은 비교 기간 합) − 가장 크게 움직인 검색어의 증감",
+   "unit": "건",
+   "facts": [
+    "S#_REST_CHG"
+   ]
+  },
+  {
+   "id": "top_kw_share",
+   "name": "가장 크게 움직인 검색어의 몫",
+   "kind": "파생",
+   "inputs": [
+    "kw_change",
+    "seg_recent",
+    "seg_prior"
+   ],
+   "formula": "세그먼트 증감과 같은 방향으로 움직인 검색어 중 증감이 가장 큰 검색어의 증감 ÷ (세그먼트 최근 비교 기간 합 − 전년 같은 비교 기간 합) × 100",
+   "unit": "%",
+   "note": "몫이 100%를 넘으면(반대로 움직인 검색어가 덜어 낸 경우) 내지 않음",
+   "facts": [
+    "S#_TOPKW"
+   ]
+  },
+  {
+   "id": "top_month_share",
+   "name": "가장 크게 움직인 달의 몫",
+   "kind": "파생",
+   "inputs": [
+    "vol_month",
+    "seg_recent",
+    "seg_prior"
+   ],
+   "formula": "비교 기간 달마다 (그 달 합 − 12개월 전 같은 달 합) 중 세그먼트 증감과 같은 방향으로 가장 큰 값 ÷ (세그먼트 최근 비교 기간 합 − 전년 같은 비교 기간 합) × 100",
+   "unit": "%",
+   "note": "몫이 100%를 넘으면 내지 않음",
+   "facts": [
+    "S#_TOPMONTH"
+   ]
+  },
+  {
+   "id": "season_index",
+   "name": "계절 지수",
+   "kind": "파생",
+   "inputs": [
+    "vol_month"
+   ],
+   "formula": "비교 기간 끝에서 거꾸로 자른 12개월 묶음 셋마다 (그 달 검색량 ÷ 묶음 월평균)을 구한 뒤 세 값의 평균",
+   "unit": "배",
+   "facts": []
+  },
+  {
+   "id": "share_screened",
+   "name": "예측에 들어간 검색량 비중",
+   "kind": "파생",
+   "inputs": [
+    "passed_total",
+    "pool_total"
+   ],
+   "formula": "월별 검색량 조회분 검색량 합 ÷ 측정된 검색어 전체 검색량 합 × 100",
+   "unit": "%",
+   "facts": [
+    "SHARE"
+   ]
+  },
+  {
+   "id": "n_keywords",
+   "name": "예측에 들어간 검색어 수",
+   "kind": "판정",
+   "inputs": [
+    "vol_month"
+   ],
+   "formula": "계산 기간(기준월로 끝나는 37개월)에 빈 달이 없고 같은 검색 · 표기만 다른 검색어의 대표인 검색어 수 · 범위 밖 · 요청하지 않은 검색어 제외",
+   "unit": "개",
+   "facts": [
+    "C_N",
+    "S#_N"
+   ]
+  },
+  {
+   "id": "peak",
+   "name": "정점 달",
+   "kind": "판정",
+   "inputs": [
+    "season_index"
+   ],
+   "formula": "계절 지수가 가장 큰 달 (같으면 이른 달)",
+   "unit": "월",
+   "facts": [
+    "C_PEAK",
+    "S#_PEAK"
+   ]
+  },
+  {
+   "id": "peak_last",
+   "name": "최근 시즌 정점 달",
+   "kind": "판정",
+   "inputs": [
+    "vol_month"
+   ],
+   "formula": "비교 기간 끝으로 끝나는 가장 최근 12개월 묶음에서 검색량 합이 가장 큰 달 (같으면 늦은 달)",
+   "unit": "월",
+   "facts": [
+    "C_PEAK_LAST",
+    "S#_PEAK_LAST"
+   ]
+  },
+  {
+   "id": "lead",
+   "name": "준비 기간",
+   "kind": "판정",
+   "inputs": [
+    "season_index",
+    "peak",
+    "th_ramp",
+    "th_prep"
+   ],
+   "formula": "정점 달 − 준비 시작 달 = (정점 달 − 상승 시작 달) + 준비 앞당김 · 상승 시작은 정점에서 거꾸로 계절 지수 ≥ 상승 판정 지수가 이어지는 첫 달(정점 혼자면 정점 − 1)",
+   "unit": "개월",
+   "note": "계절형 · 불규칙 세그먼트만",
+   "facts": [
+    "C_LEAD",
+    "S#_LEAD"
+   ]
+  },
+  {
+   "id": "prep_m",
+   "name": "준비 시작 달",
+   "kind": "판정",
+   "inputs": [
+    "peak",
+    "lead"
+   ],
+   "formula": "상승 시작 달 − 준비 앞당김 (달력 달)",
+   "unit": "월",
+   "facts": [
+    "S#_PREP_M"
+   ]
+  },
+  {
+   "id": "prep_last_m",
+   "name": "최근 시즌 기준 준비 시작 달",
+   "kind": "판정",
+   "inputs": [
+    "peak_last",
+    "lead"
+   ],
+   "formula": "최근 시즌 정점 달 − 준비 기간 (달력 달, 12개월 순환)",
+   "unit": "월",
+   "note": "최근 시즌 정점 달이 평균 정점 달과 다를 때만",
+   "facts": [
+    "S#_PREP_LAST_M"
+   ]
+  },
+  {
+   "id": "suspect_rows",
+   "name": "마지막 달 의심 행",
+   "kind": "판정",
+   "inputs": [
+    "vol_month",
+    "th_susp"
+   ],
+   "formula": "마지막 달 전월 대비 증감률 < 0 이고 (마지막 달 전월 대비 증감률 − 전년 같은 달 전월 대비 증감률) < −30%p 인 검색어 수",
+   "unit": "행",
+   "note": "네 달 값이 모두 있는 검색어만 검사",
+   "facts": [
+    "SUSP"
+   ]
+  }
+ ]
+}

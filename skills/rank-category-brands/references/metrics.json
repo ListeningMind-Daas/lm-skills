@@ -1,0 +1,730 @@
+{
+ "schema": "lm-metrics/v1",
+ "skill": "rank-category-brands",
+ "metrics": [
+  {
+   "id": "month_vol",
+   "name": "검색어 월 검색량",
+   "kind": "원값",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "응답 값 그대로 (빈 달은 0이 아니라 빈 값)",
+   "unit": "건",
+   "note": "아래 모든 기간 합의 바탕 · 리포트에 낱개로 싣지 않음",
+   "facts": []
+  },
+  {
+   "id": "cat_vol",
+   "name": "품목 12개월 검색량",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "브랜드 · 여러 브랜드를 함께 찾는 검색 · 브랜드 없는 검색 묶음의 최근 12개월 합을 모두 더함 (묶음마다 표기만 다른 검색어 중 가장 큰 값 하나)",
+   "unit": "건",
+   "note": "12개월 중 빈 달이 있는 묶음 제외 · 같은 검색의 중복은 한 번만",
+   "facts": [
+    "C_VOL"
+   ]
+  },
+  {
+   "id": "brand_vol",
+   "name": "브랜드 12개월 검색량(보수 기준)",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "브랜드 묶음마다 표기만 다른 검색어 중 최근 12개월 합이 가장 큰 값 하나를 골라 더함",
+   "unit": "건",
+   "note": "12개월 중 빈 달이 있는 묶음 제외",
+   "facts": [
+    "B#_VOL"
+   ]
+  },
+  {
+   "id": "brand_vol_hi",
+   "name": "브랜드 12개월 검색량(표기 합산)",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "브랜드 묶음마다 표기만 다른 검색어의 최근 12개월 합을 모두 더함",
+   "unit": "건",
+   "note": "보수 기준과 순위가 다른 브랜드에만 표시",
+   "facts": [
+    "B#_HI"
+   ]
+  },
+  {
+   "id": "brandset_vol",
+   "name": "사전 브랜드 검색량 합",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "사전 브랜드의 12개월 검색량(보수 기준) 합",
+   "unit": "건",
+   "facts": [
+    "BR_VOL"
+   ]
+  },
+  {
+   "id": "nb_vol",
+   "name": "브랜드 없는 검색 12개월 검색량",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "브랜드 없는 검색 묶음의 최근 12개월 합의 합 (묶음마다 가장 큰 값 하나)",
+   "unit": "건",
+   "facts": [
+    "NB_VOL"
+   ]
+  },
+  {
+   "id": "vol_ly",
+   "name": "전년 12개월 검색량",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "두 해 모두 빈 달이 없는 묶음의 전년 12개월 합의 합",
+   "unit": "건",
+   "note": "품목은 브랜드 · 여러 브랜드 · 브랜드 없는 검색 모두",
+   "facts": [
+    "C_LY",
+    "B#_LY"
+   ]
+  },
+  {
+   "id": "vol_now",
+   "name": "최근 12개월 검색량(전년과 같은 검색어끼리)",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "두 해 모두 빈 달이 없는 묶음의 최근 12개월 합의 합",
+   "unit": "건",
+   "note": "품목은 브랜드 · 여러 브랜드 · 브랜드 없는 검색 모두",
+   "facts": [
+    "C_NOW",
+    "B#_NOW"
+   ]
+  },
+  {
+   "id": "sum3_ly",
+   "name": "전년 같은 3개월 검색량",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "두 기간 모두 빈 달이 없는 묶음의 전년 같은 3개월 합의 합",
+   "unit": "건",
+   "note": "3개월 증감률의 입력 · 리포트에 따로 싣지 않음",
+   "facts": []
+  },
+  {
+   "id": "sum3_now",
+   "name": "최근 3개월 검색량",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "두 기간 모두 빈 달이 없는 묶음의 최근 3개월 합의 합",
+   "unit": "건",
+   "note": "3개월 증감률의 입력 · 리포트에 따로 싣지 않음",
+   "facts": []
+  },
+  {
+   "id": "vol_y2",
+   "name": "2년 전 12개월 검색량(세 해 같은 검색어끼리)",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "세 해 모두 빈 달이 없는 묶음의 2년 전 12개월 합의 합",
+   "unit": "건",
+   "note": "세 해 흐름의 입력 · 리포트에 따로 싣지 않음",
+   "facts": []
+  },
+  {
+   "id": "vol_y0",
+   "name": "최근 12개월 검색량(세 해 같은 검색어끼리)",
+   "kind": "집계",
+   "source": "keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "세 해 모두 빈 달이 없는 묶음의 최근 12개월 합의 합",
+   "unit": "건",
+   "note": "세 해 흐름의 입력 · 리포트에 따로 싣지 않음",
+   "facts": []
+  },
+  {
+   "id": "brand_alone",
+   "name": "브랜드명만 검색한 12개월 검색량",
+   "kind": "집계",
+   "source": "keyword_info(data_type=ads_metrics) → ads_metrics.volume_total",
+   "formula": "브랜드명만으로 된 검색어의 12개월 검색량 합 (같은 검색의 중복은 한 번만)",
+   "unit": "건",
+   "note": "다른 품목 수요가 섞여 순위 · 비중 밖",
+   "facts": [
+    "B#_ALONE"
+   ]
+  },
+  {
+   "id": "sus_vol",
+   "name": "별칭 누락 의심 검색량",
+   "kind": "집계",
+   "inputs": [
+    "sus_n"
+   ],
+   "source": "keyword_info(data_type=ads_metrics) → ads_metrics.volume_total · 없으면 keyword_info(data_type=all) → monthly_volume[].total",
+   "formula": "별칭 누락 의심 검색어의 12개월 검색량 합 (1차 선별 값 우선 · 없으면 최근 12개월 합)",
+   "unit": "건",
+   "facts": [
+    "SUS_VOL"
+   ]
+  },
+  {
+   "id": "vol_abs",
+   "name": "전년 대비 절대 증감",
+   "kind": "파생",
+   "inputs": [
+    "vol_now",
+    "vol_ly"
+   ],
+   "formula": "최근 12개월 − 전년 12개월 (두 해 모두 값이 있는 검색어끼리)",
+   "unit": "건",
+   "facts": [
+    "C_ABS",
+    "B#_ABS",
+    "NB_ABS"
+   ]
+  },
+  {
+   "id": "cat_yoy",
+   "name": "품목 전년 대비 증감률",
+   "kind": "파생",
+   "inputs": [
+    "vol_now",
+    "vol_ly"
+   ],
+   "formula": "(최근 12개월 ÷ 전년 12개월 − 1) × 100",
+   "unit": "%",
+   "note": "기저 하한을 적용하지 않음",
+   "facts": [
+    "C_YOY"
+   ]
+  },
+  {
+   "id": "yoy12",
+   "name": "전년 대비 증감률",
+   "kind": "파생",
+   "inputs": [
+    "vol_now",
+    "vol_ly",
+    "gate"
+   ],
+   "formula": "(최근 12개월 ÷ 전년 12개월 − 1) × 100",
+   "unit": "%",
+   "note": "전년 12개월이 기저 하한 미만이면 비움",
+   "facts": [
+    "B#_YOY",
+    "NB_YOY"
+   ]
+  },
+  {
+   "id": "yoy3",
+   "name": "최근 3개월 전년 대비 증감률",
+   "kind": "파생",
+   "inputs": [
+    "sum3_now",
+    "sum3_ly",
+    "gate"
+   ],
+   "formula": "(최근 3개월 ÷ 전년 같은 3개월 − 1) × 100",
+   "unit": "%",
+   "note": "전년 같은 3개월이 기저 하한 ÷ 4 미만이면 비움 · 브랜드는 전년 12개월이 기저 하한 미만이어도 비움",
+   "facts": [
+    "C_3M",
+    "B#_3M",
+    "NB_3M"
+   ]
+  },
+  {
+   "id": "gap12",
+   "name": "품목과의 증감률 차이",
+   "kind": "파생",
+   "inputs": [
+    "yoy12",
+    "cat_yoy"
+   ],
+   "formula": "브랜드 증감률 − 품목 증감률",
+   "unit": "%p",
+   "facts": [
+    "B#_GAP"
+   ]
+  },
+  {
+   "id": "gap3",
+   "name": "품목과의 최근 3개월 증감률 차이",
+   "kind": "파생",
+   "inputs": [
+    "yoy3"
+   ],
+   "formula": "브랜드 최근 3개월 증감률 − 품목 최근 3개월 증감률",
+   "unit": "%p",
+   "facts": [
+    "B#_GAP3"
+   ]
+  },
+  {
+   "id": "share_cat",
+   "name": "품목 안 검색량 기준 비중",
+   "kind": "파생",
+   "inputs": [
+    "brand_vol",
+    "nb_vol",
+    "cat_vol"
+   ],
+   "formula": "12개월 검색량(보수 기준) ÷ 품목 12개월 검색량 × 100",
+   "unit": "%",
+   "note": "판매 비중 아님",
+   "facts": [
+    "B#_SHARE",
+    "NB_SHARE"
+   ]
+  },
+  {
+   "id": "share_brandset",
+   "name": "브랜드 검색 안 검색량 기준 비중",
+   "kind": "파생",
+   "inputs": [
+    "brand_vol",
+    "brandset_vol"
+   ],
+   "formula": "브랜드 12개월 검색량(보수 기준) ÷ 사전 브랜드 검색량 합 × 100",
+   "unit": "%",
+   "facts": [
+    "B#_BSHARE"
+   ]
+  },
+  {
+   "id": "share_ly",
+   "name": "전년 품목 안 비중",
+   "kind": "파생",
+   "inputs": [
+    "vol_ly"
+   ],
+   "formula": "전년 12개월 ÷ 품목 전년 12개월 × 100 (두 해 모두 값이 있는 검색어끼리)",
+   "unit": "%",
+   "facts": [
+    "B#_SH_LY",
+    "NB_SH_LY"
+   ]
+  },
+  {
+   "id": "share_now",
+   "name": "최근 품목 안 비중",
+   "kind": "파생",
+   "inputs": [
+    "vol_now"
+   ],
+   "formula": "최근 12개월 ÷ 품목 최근 12개월 × 100 (두 해 모두 값이 있는 검색어끼리)",
+   "unit": "%",
+   "facts": [
+    "B#_SH_NOW",
+    "NB_SH_NOW"
+   ]
+  },
+  {
+   "id": "share_chg",
+   "name": "품목 안 비중 변화",
+   "kind": "파생",
+   "inputs": [
+    "share_now",
+    "share_ly"
+   ],
+   "formula": "최근 품목 안 비중 − 전년 품목 안 비중",
+   "unit": "%p",
+   "facts": [
+    "B#_DSH"
+   ]
+  },
+  {
+   "id": "drive",
+   "name": "품목 증감 가운데 브랜드 몫",
+   "kind": "파생",
+   "inputs": [
+    "vol_abs",
+    "gate"
+   ],
+   "formula": "브랜드 절대 증감 ÷ 품목 절대 증감 × 100",
+   "unit": "%",
+   "note": "같은 방향일 때만 · 전년 12개월이 기저 하한 미만인 브랜드 제외 · 몫의 합이 100%를 넘을 수 있음",
+   "facts": [
+    "B#_DRIVE"
+   ]
+  },
+  {
+   "id": "chg3y",
+   "name": "2년 전 대비 증감률",
+   "kind": "파생",
+   "inputs": [
+    "vol_y0",
+    "vol_y2",
+    "gate"
+   ],
+   "formula": "(최근 12개월 ÷ 2년 전 12개월 − 1) × 100 (세 해 모두 값이 있는 검색어끼리)",
+   "unit": "%",
+   "note": "2년 전 12개월이 기저 하한 미만이면 비움",
+   "facts": [
+    "B#_Y3"
+   ]
+  },
+  {
+   "id": "abs3y",
+   "name": "2년 전 대비 절대 증감",
+   "kind": "파생",
+   "inputs": [
+    "vol_y0",
+    "vol_y2",
+    "gate"
+   ],
+   "formula": "최근 12개월 − 2년 전 12개월 (세 해 모두 값이 있는 검색어끼리)",
+   "unit": "건",
+   "note": "2년 전 12개월이 기저 하한 미만이면 싣지 않음",
+   "facts": [
+    "B#_Y3ABS"
+   ]
+  },
+  {
+   "id": "up_rate",
+   "name": "늘어난 브랜드 비율",
+   "kind": "파생",
+   "inputs": [
+    "n_up",
+    "n_br"
+   ],
+   "formula": "전년보다 늘어난 브랜드 수 ÷ 증감률을 낸 브랜드 수 × 100",
+   "unit": "%",
+   "note": "분모가 작아 개수와 함께 읽음",
+   "facts": [
+    "UP_RATE"
+   ]
+  },
+  {
+   "id": "own_gap",
+   "name": "자사와 가장 가까운 경쟁 브랜드의 검색량 차이",
+   "kind": "파생",
+   "inputs": [
+    "brand_vol"
+   ],
+   "formula": "자사 12개월 검색량(보수 기준) − 그 브랜드 12개월 검색량의 절댓값",
+   "unit": "건",
+   "note": "가장 가까운 브랜드 = 12개월 검색량(보수 기준) 차이가 가장 작은 브랜드",
+   "facts": [
+    "OWN_GAP"
+   ]
+  },
+  {
+   "id": "own_gap_hi",
+   "name": "자사와 가장 가까운 경쟁 브랜드의 차이(표기 합산)",
+   "kind": "파생",
+   "inputs": [
+    "brand_vol_hi"
+   ],
+   "formula": "자사 12개월 검색량(표기 합산) − 그 브랜드 12개월 검색량(표기 합산)의 절댓값",
+   "unit": "건",
+   "note": "표기 합산으로 세면 가장 가까운 브랜드가 달라질 때만 표시",
+   "facts": [
+    "OWN_GAP_HI"
+   ]
+  },
+  {
+   "id": "own_gap_ly",
+   "name": "전년 자사와 가장 가까운 경쟁 브랜드의 차이",
+   "kind": "파생",
+   "inputs": [
+    "vol_ly"
+   ],
+   "formula": "자사 전년 12개월 − 그 브랜드 전년 12개월의 절댓값",
+   "unit": "건",
+   "facts": [
+    "OWN_GAP_LY"
+   ]
+  },
+  {
+   "id": "own_gap_now",
+   "name": "최근 자사와 가장 가까운 경쟁 브랜드의 차이",
+   "kind": "파생",
+   "inputs": [
+    "vol_now"
+   ],
+   "formula": "자사 최근 12개월 − 그 브랜드 최근 12개월의 절댓값",
+   "unit": "건",
+   "facts": [
+    "OWN_GAP_NOW"
+   ]
+  },
+  {
+   "id": "own_gap_chg",
+   "name": "자사와 가장 가까운 경쟁 브랜드의 차이 변화",
+   "kind": "파생",
+   "inputs": [
+    "own_gap_now",
+    "own_gap_ly"
+   ],
+   "formula": "최근 차이 − 전년 차이",
+   "unit": "건",
+   "note": "음수면 차이가 좁혀짐",
+   "facts": [
+    "OWN_GAP_CHG"
+   ]
+  },
+  {
+   "id": "rank",
+   "name": "12개월 검색량 순위(보수 기준)",
+   "kind": "판정",
+   "inputs": [
+    "brand_vol"
+   ],
+   "formula": "검색량이 있는 사전 브랜드를 12개월 검색량(보수 기준) 큰 순으로 줄 세운 자리 (같으면 이름순)",
+   "unit": "위",
+   "facts": [
+    "B#_RANK",
+    "OWN_RANK"
+   ]
+  },
+  {
+   "id": "rank_hi",
+   "name": "12개월 검색량 순위(표기 합산)",
+   "kind": "판정",
+   "inputs": [
+    "brand_vol_hi"
+   ],
+   "formula": "검색량이 있는 사전 브랜드를 12개월 검색량(표기 합산) 큰 순으로 줄 세운 자리 (같으면 이름순)",
+   "unit": "위",
+   "facts": [
+    "B#_RANK_HI"
+   ]
+  },
+  {
+   "id": "rank_ly",
+   "name": "전년 12개월 순위",
+   "kind": "판정",
+   "inputs": [
+    "vol_ly"
+   ],
+   "formula": "두 해 모두 값이 있는 브랜드끼리 전년 12개월 큰 순으로 줄 세운 자리",
+   "unit": "위",
+   "facts": [
+    "B#_RANK_LY"
+   ]
+  },
+  {
+   "id": "rank_now",
+   "name": "최근 12개월 순위",
+   "kind": "판정",
+   "inputs": [
+    "vol_now"
+   ],
+   "formula": "두 해 모두 값이 있는 브랜드끼리 최근 12개월 큰 순으로 줄 세운 자리",
+   "unit": "위",
+   "facts": [
+    "B#_RANK_NOW"
+   ]
+  },
+  {
+   "id": "flip_n",
+   "name": "기준에 따라 순위가 다른 브랜드 수",
+   "kind": "판정",
+   "inputs": [
+    "rank",
+    "rank_hi"
+   ],
+   "formula": "보수 기준 순위 ≠ 표기 합산 순위인 브랜드 수",
+   "unit": "개",
+   "facts": [
+    "FLIP_N"
+   ]
+  },
+  {
+   "id": "n_br",
+   "name": "증감률을 낸 브랜드 수",
+   "kind": "판정",
+   "inputs": [
+    "yoy12",
+    "gate"
+   ],
+   "formula": "순위에 오른 브랜드 가운데 전년 12개월이 기저 하한 이상이라 증감률이 있는 브랜드 수",
+   "unit": "개",
+   "facts": [
+    "N_BR"
+   ]
+  },
+  {
+   "id": "n_up",
+   "name": "늘어난 브랜드 수",
+   "kind": "판정",
+   "inputs": [
+    "yoy12"
+   ],
+   "formula": "증감률을 낸 브랜드 가운데 증감률 > 0 인 브랜드 수",
+   "unit": "개",
+   "facts": [
+    "N_UP"
+   ]
+  },
+  {
+   "id": "n_down",
+   "name": "줄어든 브랜드 수",
+   "kind": "판정",
+   "inputs": [
+    "yoy12"
+   ],
+   "formula": "증감률을 낸 브랜드 가운데 증감률 < 0 인 브랜드 수",
+   "unit": "개",
+   "facts": [
+    "N_DOWN"
+   ]
+  },
+  {
+   "id": "n_faster",
+   "name": "품목보다 증감률이 높은 브랜드 수",
+   "kind": "판정",
+   "inputs": [
+    "yoy12",
+    "cat_yoy"
+   ],
+   "formula": "증감률을 낸 브랜드 가운데 브랜드 증감률 > 품목 증감률인 브랜드 수",
+   "unit": "개",
+   "facts": [
+    "N_FASTER"
+   ]
+  },
+  {
+   "id": "sus_n",
+   "name": "별칭 누락 의심 검색어 수",
+   "kind": "판정",
+   "inputs": [
+    "th_suspect"
+   ],
+   "formula": "브랜드 없는 검색으로 판정됐지만 앞부분이 사전 브랜드와 닮고 12개월 검색량이 의심 하한 이상인 검색어 수",
+   "unit": "행",
+   "facts": [
+    "SUS_N"
+   ]
+  },
+  {
+   "id": "susp",
+   "name": "기준월 이상 의심 검색어 수",
+   "kind": "판정",
+   "inputs": [
+    "month_vol"
+   ],
+   "formula": "기준월 전월 대비 < 0 이고 (기준월 전월 대비 − 전년 같은 달 전월 대비) < −30%p 인 검색어 수",
+   "unit": "행",
+   "threshold": "−30%p",
+   "note": "기준월 · 전월 · 전년 같은 달 · 그 전월 네 달 모두 값이 있는 검색어만 봄",
+   "facts": [
+    "SUSP"
+   ]
+  },
+  {
+   "id": "gate",
+   "name": "증감률 기저 하한",
+   "kind": "기준값",
+   "formula": "월평균 1,000건 × 12 (3개월 증감률은 × 3)",
+   "unit": "건",
+   "threshold": 12000,
+   "note": "분석 설정으로 바꿀 수 있음",
+   "facts": [
+    "GATE"
+   ]
+  },
+  {
+   "id": "th_fast",
+   "name": "품목보다 빠른 증가 기준",
+   "kind": "기준값",
+   "formula": "브랜드 증감률 − 품목 증감률이 이 값 이상이고 브랜드 증감률 > 0",
+   "unit": "%p",
+   "threshold": 10,
+   "facts": [
+    "TH_FAST"
+   ]
+  },
+  {
+   "id": "th_opp",
+   "name": "품목과 반대 방향 기준",
+   "kind": "기준값",
+   "formula": "품목과 방향이 반대이고 브랜드 증감률의 크기가 이 값 이상",
+   "unit": "%",
+   "threshold": 3,
+   "facts": [
+    "TH_OPP"
+   ]
+  },
+  {
+   "id": "th_share",
+   "name": "품목 안 비중 변화 기준",
+   "kind": "기준값",
+   "formula": "품목 안 비중 변화의 크기가 이 값 이상",
+   "unit": "%p",
+   "threshold": 1,
+   "facts": [
+    "TH_SHARE"
+   ]
+  },
+  {
+   "id": "th_drive",
+   "name": "품목 증감의 큰 몫 기준",
+   "kind": "기준값",
+   "formula": "품목 증감 가운데 브랜드 몫이 이 값 이상",
+   "unit": "%",
+   "threshold": 30,
+   "facts": [
+    "TH_DRIVE"
+   ]
+  },
+  {
+   "id": "th_recent",
+   "name": "최근 흐름 위험 기준",
+   "kind": "기준값",
+   "formula": "품목의 최근 3개월 증감률과 12개월 증감률의 차이가 이 값 이상",
+   "unit": "%p",
+   "threshold": 10,
+   "facts": [
+    "TH_RECENT"
+   ]
+  },
+  {
+   "id": "th_own",
+   "name": "자사 차이 변화 기준",
+   "kind": "기준값",
+   "formula": "(최근 차이 − 전년 차이)의 크기 ÷ 전년 차이가 이 값 이상",
+   "unit": "%",
+   "threshold": 10,
+   "facts": [
+    "TH_OWN"
+   ]
+  },
+  {
+   "id": "th_suspect",
+   "name": "별칭 누락 의심 하한",
+   "kind": "기준값",
+   "formula": "12개월 검색량이 이 값 이상인 검색어만 봄",
+   "unit": "건",
+   "threshold": 600,
+   "note": "분석 설정으로 바꿀 수 있음",
+   "facts": []
+  },
+  {
+   "id": "dict_brands",
+   "name": "사전 브랜드 수",
+   "kind": "기준값",
+   "formula": "브랜드 사전에 넣은 브랜드 수 (순위의 대상)",
+   "unit": "개",
+   "facts": [
+    "N_DICT_BR"
+   ]
+  },
+  {
+   "id": "dict_models_min",
+   "name": "브랜드별 모델 이름 수 가장 적은 값",
+   "kind": "기준값",
+   "formula": "브랜드 사전의 브랜드마다 넣은 모델 이름 수 가운데 가장 적은 값",
+   "unit": "개",
+   "facts": [
+    "N_MODEL_MIN"
+   ]
+  },
+  {
+   "id": "dict_models_max",
+   "name": "브랜드별 모델 이름 수 가장 많은 값",
+   "kind": "기준값",
+   "formula": "브랜드 사전의 브랜드마다 넣은 모델 이름 수 가운데 가장 많은 값",
+   "unit": "개",
+   "facts": [
+    "N_MODEL_MAX"
+   ]
+  }
+ ]
+}

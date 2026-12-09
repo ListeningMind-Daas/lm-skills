@@ -33,6 +33,7 @@ version: 1.0
 | `internal_metrics` | | 함께 볼 내부 지표 **이름**. 값 · 수치를 넣지 않는다 |
 | `guardrails` | ✅ | 업종 표현 규칙 — 리포트 문구 검토 기준 |
 | `request_examples` | ✅ | 이 스킬을 켜는 요청 예시 — description · eval 과 맞춘다 |
+| `report.charts` | | 회사 차트 기준 — `highlight`(강조할 이름 · 기본 `brands.ours`) · `percent_digits`(1 · 2) · `month_label`(`YYYY-MM` · `YY.MM` · `YYYY년 M월` · `M월`). 보이는 방식만 바꾸고 고정 기준은 끌 수 없다(`report-contract.md` §4-1) |
 
 `⬜`가 남은 칸은 미작성이다. 감사기가 P0로 막는다.
 

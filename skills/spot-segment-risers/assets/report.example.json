@@ -3,7 +3,7 @@
   "title": "KR 선크림·쿠션 · 20대 여성 검색에서 품목 합계와 다르게 움직이는 세그먼트 후보",
   "subtitle": "실측 예시 · 데이터 기준월 2026-10 · 조회일 2026-12-08 · 마지막 달 제외",
   "skill": "spot-segment-risers",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "layout": "consulting",
   "unit": "품목",
   "exhibit_level": "세그먼트 후보",
@@ -47,56 +47,56 @@
    "value": 3000,
    "unit": "건",
    "label": "[가정]",
-   "source": "SKILL.md STEP 7 기본값",
-   "calc": "전체 검색량 최소 기준(작년 같은 창)"
+   "source": "실행 설정 값(기본값 SKILL.md STEP 7)",
+   "calc": "검색어 전체 검색량 최소 기준(급등 판정은 작년 같은 창 · 비중 배수 순위는 최근 창)"
   },
   "SGATE": {
    "value": 1000,
    "unit": "건",
    "label": "[가정]",
-   "source": "SKILL.md STEP 7 기본값",
+   "source": "실행 설정 값(기본값 SKILL.md STEP 7)",
    "calc": "고객층 검색량 최소 기준"
   },
   "MIN_GROWTH": {
    "value": 30.0,
    "unit": "%",
    "label": "[가정]",
-   "source": "SKILL.md STEP 7 기본값",
-   "calc": "검색어를 급등으로 볼 최소 전년비"
+   "source": "실행 설정 값(기본값 SKILL.md STEP 7)",
+   "calc": "검색어를 급등으로 볼 최소 전년비(설정 비율 × 100)"
   },
   "MIN_IDX": {
    "value": 1.2,
    "unit": "배",
    "label": "[가정]",
-   "source": "SKILL.md STEP 7 기본값",
+   "source": "실행 설정 값(기본값 SKILL.md STEP 7)",
    "calc": "고객층 비중 배수의 최소값(이 이상이면 평균보다 크다고 본다)"
   },
   "TH_FAST": {
    "value": 10.0,
    "unit": "%p",
    "label": "[가정]",
-   "source": "build_report.py",
-   "calc": "후보 기준 · 증감률이 합계보다 이만큼 이상 높으면 «빠르게 는다»"
+   "source": "스킬 기본 판정 기준",
+   "calc": "후보 기준 · 증감률이 0보다 크고 합계보다 이만큼 이상 높으면 «빠르게 는다»"
   },
   "TH_OPP": {
    "value": 3.0,
    "unit": "%",
    "label": "[가정]",
-   "source": "build_report.py",
+   "source": "스킬 기본 판정 기준",
    "calc": "후보 기준 · 합계와 방향이 반대이고 증감률 크기가 이 이상이면 «반대로 움직인다»"
   },
   "TH_SHARE": {
    "value": 2.0,
    "unit": "%p",
    "label": "[가정]",
-   "source": "build_report.py",
+   "source": "스킬 기본 판정 기준",
    "calc": "후보 기준 · 합계 안 비중이 이만큼 이상 달라지면 «비중이 달라진다»"
   },
   "TH_KW": {
    "value": 2,
    "unit": "개",
    "label": "[가정]",
-   "source": "build_report.py",
+   "source": "스킬 기본 판정 기준",
    "calc": "증감률 근거를 중간으로 보는 최소 검색어 수 · 이보다 적은 묶음의 증감률은 근거 강도 낮음"
   },
   "N_KW": {
@@ -111,28 +111,28 @@
    "unit": "개",
    "label": "[실제 데이터]",
    "source": "C6 · segment_keywords_KR_선크림·쿠션.csv",
-   "calc": "최소 기준을 넘어 판정한 검색어 수"
+   "calc": "작년 같은 창의 전체 · 고객층 검색량이 모두 최소 기준 이상인 대표 검색어 수(새로 나타난 검색어와 결측 월이 있는 검색어 제외)"
   },
   "BASE": {
    "value": 14.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_keywords_KR_선크림·쿠션.csv",
-   "calc": "함께 본 검색어의 20대 여성 비중(검색량 가중 평균)"
+   "calc": "함께 본 검색어의 20대 여성 평균 비중 · 대표 검색어의 비중을 최근 창 검색량으로 가중 평균 × 100 · 범위 미확인 제외 · 검색어 5개 이상일 때만"
   },
   "N_ENT": {
    "value": 78,
    "unit": "개",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "낱말 규칙으로 묶은 세그먼트 후보 수(범위 미확인 제외)"
+   "calc": "낱말 규칙으로 묶은 세그먼트 후보 수(범위 미확인 검색어가 든 후보 제외)"
   },
   "N_CMP": {
    "value": 70,
    "unit": "개",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "작년 값이 최소 기준을 넘어 작년과 견줄 수 있는 세그먼트 후보 수"
+   "calc": "최근 창과 작년 같은 창이 모두 고객층 최소 기준 이상이라 작년과 견줄 수 있는 세그먼트 후보 수"
   },
   "N_UP": {
    "value": 23,
@@ -146,7 +146,7 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "견줄 수 있는 세그먼트 후보의 20대 여성 검색량 합 · 최근 창(2026-07~2026-09)"
+   "calc": "견줄 수 있는 세그먼트 후보의 20대 여성 검색량 합 · 최근 창(2026-07~2026-09) · 작년 값이 없는 검색어 포함"
   },
   "P_PREV": {
    "value": 560823,
@@ -168,7 +168,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "합계 최근 창 ÷ 합계 작년 같은 창 − 1",
+   "calc": "(합계 최근 창 ÷ 합계 작년 같은 창 − 1) × 100",
    "signed": true
   },
   "E1_N": {
@@ -190,14 +190,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "다이소 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E1_ABS": {
    "value": 8499,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 선크림 최근 창 − 작년 같은 창",
+   "calc": "다이소 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E1_YOY": {
@@ -205,7 +205,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "다이소 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E1_IDX": {
@@ -229,14 +229,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "다이소 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E1_SHARE_PREV": {
    "value": 1.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "다이소 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E1_DSHARE": {
    "value": 2.02,
@@ -266,14 +266,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "디올 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "디올 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E2_ABS": {
    "value": 3563,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "디올 쿠션 최근 창 − 작년 같은 창",
+   "calc": "디올 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E2_YOY": {
@@ -281,7 +281,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "디올 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "디올 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E2_IDX": {
@@ -304,14 +304,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "디올 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "디올 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E2_SHARE_PREV": {
    "value": 2.2,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "디올 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "디올 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E2_DSHARE": {
    "value": 1.1,
@@ -340,14 +340,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비디비치 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "비디비치 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E3_ABS": {
    "value": 2875,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비디비치 쿠션 최근 창 − 작년 같은 창",
+   "calc": "비디비치 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E3_YOY": {
@@ -355,7 +355,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비디비치 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "비디비치 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E3_IDX": {
@@ -378,14 +378,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비디비치 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "비디비치 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E3_SHARE_PREV": {
    "value": 2.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비디비치 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "비디비치 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E3_DSHARE": {
    "value": 1.0,
@@ -414,14 +414,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E4_ABS": {
    "value": 2064,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "선크림 최근 창 − 작년 같은 창",
+   "calc": "선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E4_YOY": {
@@ -429,7 +429,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E4_IDX": {
@@ -452,14 +452,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E4_SHARE_PREV": {
    "value": 1.9,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E4_DSHARE": {
    "value": 0.8,
@@ -488,14 +488,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이프릴스킨 히어로 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "에이프릴스킨 히어로 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E5_ABS": {
    "value": 1653,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이프릴스킨 히어로 쿠션 최근 창 − 작년 같은 창",
+   "calc": "에이프릴스킨 히어로 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E5_YOY": {
@@ -503,7 +503,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이프릴스킨 히어로 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "에이프릴스킨 히어로 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E5_IDX": {
@@ -526,14 +526,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이프릴스킨 히어로 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "에이프릴스킨 히어로 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E5_SHARE_PREV": {
    "value": 1.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이프릴스킨 히어로 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "에이프릴스킨 히어로 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E5_DSHARE": {
    "value": 0.5,
@@ -562,14 +562,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "퓌 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "퓌 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E6_ABS": {
    "value": 1565,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "퓌 쿠션 최근 창 − 작년 같은 창",
+   "calc": "퓌 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E6_YOY": {
@@ -577,7 +577,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "퓌 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "퓌 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E6_IDX": {
@@ -600,14 +600,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "퓌 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "퓌 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E6_SHARE_PREV": {
    "value": 1.4,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "퓌 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "퓌 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E6_DSHARE": {
    "value": 0.5,
@@ -636,14 +636,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "프라다 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "프라다 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E7_ABS": {
    "value": 1389,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "프라다 쿠션 최근 창 − 작년 같은 창",
+   "calc": "프라다 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E7_YOY": {
@@ -651,7 +651,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "프라다 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "프라다 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E7_IDX": {
@@ -674,14 +674,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "프라다 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "프라다 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E7_SHARE_PREV": {
    "value": 1.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "프라다 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "프라다 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E7_DSHARE": {
    "value": 0.5,
@@ -710,14 +710,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "수부지 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "수부지 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E8_ABS": {
    "value": 1352,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "수부지 쿠션 최근 창 − 작년 같은 창",
+   "calc": "수부지 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E8_YOY": {
@@ -725,7 +725,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "수부지 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "수부지 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E8_IDX": {
@@ -748,14 +748,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "수부지 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "수부지 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E8_SHARE_PREV": {
    "value": 0.7,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "수부지 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "수부지 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E8_DSHARE": {
    "value": 0.4,
@@ -784,14 +784,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스티로더 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "에스티로더 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E9_ABS": {
    "value": 1199,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스티로더 쿠션 최근 창 − 작년 같은 창",
+   "calc": "에스티로더 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E9_YOY": {
@@ -799,7 +799,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스티로더 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "에스티로더 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E9_IDX": {
@@ -822,14 +822,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스티로더 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "에스티로더 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E9_SHARE_PREV": {
    "value": 0.4,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스티로더 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "에스티로더 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E9_DSHARE": {
    "value": 0.4,
@@ -858,14 +858,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 스킨 누더 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "정샘물 스킨 누더 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E10_ABS": {
    "value": 1174,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 스킨 누더 쿠션 최근 창 − 작년 같은 창",
+   "calc": "정샘물 스킨 누더 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E10_YOY": {
@@ -873,7 +873,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 스킨 누더 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "정샘물 스킨 누더 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E10_IDX": {
@@ -896,14 +896,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 스킨 누더 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "정샘물 스킨 누더 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E10_SHARE_PREV": {
    "value": 0.6,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 스킨 누더 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "정샘물 스킨 누더 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E10_DSHARE": {
    "value": 0.4,
@@ -932,14 +932,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "건성 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "건성 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E11_ABS": {
    "value": 951,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "건성 쿠션 최근 창 − 작년 같은 창",
+   "calc": "건성 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E11_YOY": {
@@ -947,7 +947,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "건성 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "건성 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E11_IDX": {
@@ -970,14 +970,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "건성 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "건성 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E11_SHARE_PREV": {
    "value": 0.7,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "건성 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "건성 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E11_DSHARE": {
    "value": 0.4,
@@ -1006,14 +1006,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "조선미녀 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "조선미녀 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E12_ABS": {
    "value": 825,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "조선미녀 선크림 최근 창 − 작년 같은 창",
+   "calc": "조선미녀 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E12_YOY": {
@@ -1021,7 +1021,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "조선미녀 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "조선미녀 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E12_IDX": {
@@ -1044,14 +1044,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "조선미녀 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "조선미녀 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E12_SHARE_PREV": {
    "value": 1.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "조선미녀 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "조선미녀 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E12_DSHARE": {
    "value": 0.4,
@@ -1080,14 +1080,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "제로이드 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "제로이드 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E13_ABS": {
    "value": 589,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "제로이드 선크림 최근 창 − 작년 같은 창",
+   "calc": "제로이드 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E13_YOY": {
@@ -1095,7 +1095,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "제로이드 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "제로이드 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E13_IDX": {
@@ -1118,14 +1118,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "제로이드 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "제로이드 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E13_SHARE_PREV": {
    "value": 0.4,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "제로이드 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "제로이드 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E13_DSHARE": {
    "value": 0.2,
@@ -1154,14 +1154,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "지베르니 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "지베르니 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E14_ABS": {
    "value": 461,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "지베르니 쿠션 최근 창 − 작년 같은 창",
+   "calc": "지베르니 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E14_YOY": {
@@ -1169,7 +1169,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "지베르니 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "지베르니 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E14_IDX": {
@@ -1192,14 +1192,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "지베르니 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "지베르니 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E14_SHARE_PREV": {
    "value": 0.9,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "지베르니 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "지베르니 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E14_DSHARE": {
    "value": 0.2,
@@ -1228,14 +1228,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스트라 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "에스트라 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E15_ABS": {
    "value": 443,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스트라 선크림 최근 창 − 작년 같은 창",
+   "calc": "에스트라 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E15_YOY": {
@@ -1243,7 +1243,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스트라 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "에스트라 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E15_IDX": {
@@ -1266,14 +1266,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스트라 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "에스트라 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E15_SHARE_PREV": {
    "value": 0.6,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스트라 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "에스트라 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E15_DSHARE": {
    "value": 0.1,
@@ -1302,14 +1302,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "에스쁘아 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E16_ABS": {
    "value": 434,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 선크림 최근 창 − 작년 같은 창",
+   "calc": "에스쁘아 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E16_YOY": {
@@ -1317,7 +1317,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "에스쁘아 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E16_IDX": {
@@ -1340,14 +1340,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "에스쁘아 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E16_SHARE_PREV": {
    "value": 0.4,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "에스쁘아 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E16_DSHARE": {
    "value": 0.1,
@@ -1376,14 +1376,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "아넷사 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "아넷사 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E17_ABS": {
    "value": 351,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "아넷사 선크림 최근 창 − 작년 같은 창",
+   "calc": "아넷사 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E17_YOY": {
@@ -1391,7 +1391,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "아넷사 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "아넷사 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E17_IDX": {
@@ -1414,14 +1414,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "아넷사 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "아넷사 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E17_SHARE_PREV": {
    "value": 0.3,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "아넷사 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "아넷사 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E17_DSHARE": {
    "value": 0.1,
@@ -1450,14 +1450,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 톤업 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "헤라 톤업 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E18_ABS": {
    "value": 235,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 톤업 선크림 최근 창 − 작년 같은 창",
+   "calc": "헤라 톤업 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E18_YOY": {
@@ -1465,7 +1465,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 톤업 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "헤라 톤업 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E18_IDX": {
@@ -1488,14 +1488,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 톤업 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "헤라 톤업 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E18_SHARE_PREV": {
    "value": 0.2,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 톤업 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "헤라 톤업 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E18_DSHARE": {
    "value": 0.1,
@@ -1524,14 +1524,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 팩트 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "쿠션 팩트 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E19_ABS": {
    "value": 204,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 팩트 최근 창 − 작년 같은 창",
+   "calc": "쿠션 팩트 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E19_YOY": {
@@ -1539,7 +1539,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 팩트 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "쿠션 팩트 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E19_IDX": {
@@ -1562,14 +1562,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 팩트 최근 창 ÷ 합계 최근 창"
+   "calc": "쿠션 팩트 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E19_SHARE_PREV": {
    "value": 0.2,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 팩트 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "쿠션 팩트 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E19_DSHARE": {
    "value": 0.1,
@@ -1598,14 +1598,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E20_ABS": {
    "value": 194,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 최근 창 − 작년 같은 창",
+   "calc": "쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E20_YOY": {
@@ -1613,7 +1613,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E20_IDX": {
@@ -1636,14 +1636,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E20_SHARE_PREV": {
    "value": 4.6,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E20_DSHARE": {
    "value": 0.8,
@@ -1672,14 +1672,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이지투웨니스 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "에이지투웨니스 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E21_ABS": {
    "value": 185,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이지투웨니스 쿠션 최근 창 − 작년 같은 창",
+   "calc": "에이지투웨니스 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E21_YOY": {
@@ -1687,7 +1687,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이지투웨니스 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "에이지투웨니스 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E21_IDX": {
@@ -1710,14 +1710,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이지투웨니스 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "에이지투웨니스 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E21_SHARE_PREV": {
    "value": 0.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에이지투웨니스 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "에이지투웨니스 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E21_DSHARE": {
    "value": 0.1,
@@ -1746,14 +1746,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "무기자차 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "무기자차 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E22_ABS": {
    "value": 146,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "무기자차 선크림 최근 창 − 작년 같은 창",
+   "calc": "무기자차 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E22_YOY": {
@@ -1761,7 +1761,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "무기자차 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "무기자차 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E22_IDX": {
@@ -1784,14 +1784,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "무기자차 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "무기자차 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E22_SHARE_PREV": {
    "value": 1.3,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "무기자차 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "무기자차 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E22_DSHARE": {
    "value": 0.2,
@@ -1820,14 +1820,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 에센셜 스킨 누더 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "정샘물 에센셜 스킨 누더 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E23_ABS": {
    "value": 7,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 에센셜 스킨 누더 쿠션 최근 창 − 작년 같은 창",
+   "calc": "정샘물 에센셜 스킨 누더 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E23_YOY": {
@@ -1835,7 +1835,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 에센셜 스킨 누더 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "정샘물 에센셜 스킨 누더 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E23_IDX": {
@@ -1858,14 +1858,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 에센셜 스킨 누더 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "정샘물 에센셜 스킨 누더 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E23_SHARE_PREV": {
    "value": 0.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 에센셜 스킨 누더 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "정샘물 에센셜 스킨 누더 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E23_DSHARE": {
    "value": 0.1,
@@ -1894,14 +1894,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 톤업 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "달바 톤업 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E24_ABS": {
    "value": -3,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 톤업 선크림 최근 창 − 작년 같은 창",
+   "calc": "달바 톤업 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E24_YOY": {
@@ -1909,7 +1909,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 톤업 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "달바 톤업 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E24_IDX": {
@@ -1932,14 +1932,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 톤업 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "달바 톤업 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E24_SHARE_PREV": {
    "value": 0.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 톤업 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "달바 톤업 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E24_DSHARE": {
    "value": 0.1,
@@ -1954,7 +1954,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 톤업 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "달바 톤업 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E25_N": {
    "value": 1,
@@ -1975,14 +1975,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라로슈포제 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "라로슈포제 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E25_ABS": {
    "value": -107,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라로슈포제 선크림 최근 창 − 작년 같은 창",
+   "calc": "라로슈포제 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E25_YOY": {
@@ -1990,7 +1990,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라로슈포제 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "라로슈포제 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E25_IDX": {
@@ -2013,14 +2013,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라로슈포제 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "라로슈포제 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E25_SHARE_PREV": {
    "value": 0.2,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라로슈포제 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "라로슈포제 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E25_DSHARE": {
    "value": 0.0,
@@ -2035,7 +2035,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라로슈포제 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "라로슈포제 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E26_N": {
    "value": 1,
@@ -2056,14 +2056,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "맥 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "맥 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E26_ABS": {
    "value": -119,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "맥 쿠션 최근 창 − 작년 같은 창",
+   "calc": "맥 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E26_YOY": {
@@ -2071,7 +2071,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "맥 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "맥 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E26_IDX": {
@@ -2094,14 +2094,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "맥 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "맥 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E26_SHARE_PREV": {
    "value": 0.7,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "맥 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "맥 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E26_DSHARE": {
    "value": 0.1,
@@ -2116,7 +2116,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "맥 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "맥 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E27_N": {
    "value": 1,
@@ -2137,14 +2137,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 썬크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "헤라 썬크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E27_ABS": {
    "value": -218,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 썬크림 최근 창 − 작년 같은 창",
+   "calc": "헤라 썬크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E27_YOY": {
@@ -2152,7 +2152,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 썬크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "헤라 썬크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E27_IDX": {
@@ -2175,14 +2175,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 썬크림 최근 창 ÷ 합계 최근 창"
+   "calc": "헤라 썬크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E27_SHARE_PREV": {
    "value": 0.3,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 썬크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "헤라 썬크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E27_DSHARE": {
    "value": 0.0,
@@ -2197,7 +2197,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 썬크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "헤라 썬크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E28_N": {
    "value": 1,
@@ -2218,14 +2218,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "구달 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "구달 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E28_ABS": {
    "value": -234,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "구달 선크림 최근 창 − 작년 같은 창",
+   "calc": "구달 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E28_YOY": {
@@ -2233,7 +2233,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "구달 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "구달 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E28_IDX": {
@@ -2256,14 +2256,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "구달 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "구달 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E28_SHARE_PREV": {
    "value": 1.4,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "구달 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "구달 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E28_DSHARE": {
    "value": 0.2,
@@ -2278,7 +2278,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "구달 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "구달 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E29_N": {
    "value": 1,
@@ -2299,14 +2299,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비오레 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "비오레 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E29_ABS": {
    "value": -273,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비오레 선크림 최근 창 − 작년 같은 창",
+   "calc": "비오레 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E29_YOY": {
@@ -2314,7 +2314,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비오레 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "비오레 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E29_IDX": {
@@ -2337,14 +2337,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비오레 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "비오레 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E29_SHARE_PREV": {
    "value": 1.3,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비오레 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "비오레 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E29_DSHARE": {
    "value": 0.2,
@@ -2359,7 +2359,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "비오레 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "비오레 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E30_N": {
    "value": 1,
@@ -2380,14 +2380,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "미바 왕쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "미바 왕쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E30_ABS": {
    "value": -278,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "미바 왕쿠션 최근 창 − 작년 같은 창",
+   "calc": "미바 왕쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E30_YOY": {
@@ -2395,7 +2395,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "미바 왕쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "미바 왕쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E30_IDX": {
@@ -2418,14 +2418,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "미바 왕쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "미바 왕쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E30_SHARE_PREV": {
    "value": 0.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "미바 왕쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "미바 왕쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E30_DSHARE": {
    "value": 0.0,
@@ -2440,7 +2440,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "미바 왕쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "미바 왕쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E31_N": {
    "value": 1,
@@ -2461,14 +2461,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "랑콤 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "랑콤 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E31_ABS": {
    "value": -369,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "랑콤 선크림 최근 창 − 작년 같은 창",
+   "calc": "랑콤 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E31_YOY": {
@@ -2476,7 +2476,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "랑콤 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "랑콤 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E31_IDX": {
@@ -2499,14 +2499,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "랑콤 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "랑콤 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E31_SHARE_PREV": {
    "value": 0.3,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "랑콤 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "랑콤 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E31_DSHARE": {
    "value": -0.1,
@@ -2521,7 +2521,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "랑콤 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "랑콤 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E32_N": {
    "value": 1,
@@ -2542,14 +2542,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "톤업 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "톤업 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E32_ABS": {
    "value": -372,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "톤업 선크림 최근 창 − 작년 같은 창",
+   "calc": "톤업 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E32_YOY": {
@@ -2557,7 +2557,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "톤업 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "톤업 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E32_IDX": {
@@ -2580,14 +2580,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "톤업 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "톤업 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E32_SHARE_PREV": {
    "value": 0.8,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "톤업 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "톤업 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E32_DSHARE": {
    "value": 0.0,
@@ -2602,7 +2602,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "톤업 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "톤업 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E33_N": {
    "value": 1,
@@ -2623,14 +2623,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이니스프리 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "이니스프리 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E33_ABS": {
    "value": -531,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이니스프리 선크림 최근 창 − 작년 같은 창",
+   "calc": "이니스프리 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E33_YOY": {
@@ -2638,7 +2638,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이니스프리 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "이니스프리 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E33_IDX": {
@@ -2661,14 +2661,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이니스프리 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "이니스프리 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E33_SHARE_PREV": {
    "value": 0.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이니스프리 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "이니스프리 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E33_DSHARE": {
    "value": 0.0,
@@ -2683,7 +2683,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이니스프리 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "이니스프리 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E34_N": {
    "value": 1,
@@ -2704,14 +2704,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "다이소 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E34_ABS": {
    "value": -536,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 쿠션 최근 창 − 작년 같은 창",
+   "calc": "다이소 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E34_YOY": {
@@ -2719,7 +2719,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "다이소 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E34_IDX": {
@@ -2742,14 +2742,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "다이소 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E34_SHARE_PREV": {
    "value": 1.1,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "다이소 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E34_DSHARE": {
    "value": 0.1,
@@ -2764,7 +2764,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "다이소 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "다이소 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E35_N": {
    "value": 1,
@@ -2785,14 +2785,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "ahc 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "ahc 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E35_ABS": {
    "value": -613,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "ahc 선크림 최근 창 − 작년 같은 창",
+   "calc": "ahc 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E35_YOY": {
@@ -2800,7 +2800,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "ahc 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "ahc 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E35_IDX": {
@@ -2823,14 +2823,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "ahc 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "ahc 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E35_SHARE_PREV": {
    "value": 0.7,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "ahc 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "ahc 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E35_DSHARE": {
    "value": 0.0,
@@ -2845,7 +2845,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "ahc 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "ahc 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E36_N": {
    "value": 1,
@@ -2866,14 +2866,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 비글로우 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "에스쁘아 비글로우 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E36_ABS": {
    "value": -663,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 비글로우 쿠션 최근 창 − 작년 같은 창",
+   "calc": "에스쁘아 비글로우 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E36_YOY": {
@@ -2881,7 +2881,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 비글로우 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "에스쁘아 비글로우 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E36_IDX": {
@@ -2904,14 +2904,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 비글로우 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "에스쁘아 비글로우 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E36_SHARE_PREV": {
    "value": 0.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 비글로우 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "에스쁘아 비글로우 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E36_DSHARE": {
    "value": -0.1,
@@ -2926,7 +2926,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 비글로우 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "에스쁘아 비글로우 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E37_N": {
    "value": 1,
@@ -2947,14 +2947,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "식물나라 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "식물나라 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E37_ABS": {
    "value": -773,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "식물나라 선크림 최근 창 − 작년 같은 창",
+   "calc": "식물나라 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E37_YOY": {
@@ -2962,7 +2962,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "식물나라 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "식물나라 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E37_IDX": {
@@ -2985,14 +2985,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "식물나라 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "식물나라 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E37_SHARE_PREV": {
    "value": 1.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "식물나라 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "식물나라 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E37_DSHARE": {
    "value": 0.0,
@@ -3007,7 +3007,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "식물나라 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "식물나라 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E38_N": {
    "value": 1,
@@ -3028,14 +3028,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파데프리 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "파데프리 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E38_ABS": {
    "value": -787,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파데프리 선크림 최근 창 − 작년 같은 창",
+   "calc": "파데프리 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E38_YOY": {
@@ -3043,7 +3043,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파데프리 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "파데프리 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E38_IDX": {
@@ -3066,14 +3066,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파데프리 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "파데프리 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E38_SHARE_PREV": {
    "value": 0.6,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파데프리 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "파데프리 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E38_DSHARE": {
    "value": 0.0,
@@ -3088,7 +3088,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파데프리 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "파데프리 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E39_N": {
    "value": 1,
@@ -3109,14 +3109,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "샤넬 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "샤넬 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E39_ABS": {
    "value": -820,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "샤넬 쿠션 최근 창 − 작년 같은 창",
+   "calc": "샤넬 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E39_YOY": {
@@ -3124,7 +3124,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "샤넬 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "샤넬 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E39_IDX": {
@@ -3147,14 +3147,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "샤넬 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "샤넬 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E39_SHARE_PREV": {
    "value": 1.1,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "샤넬 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "샤넬 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E39_DSHARE": {
    "value": 0.0,
@@ -3169,7 +3169,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "샤넬 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "샤넬 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E40_N": {
    "value": 1,
@@ -3190,14 +3190,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라네즈 네오쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "라네즈 네오쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E40_ABS": {
    "value": -1023,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라네즈 네오쿠션 최근 창 − 작년 같은 창",
+   "calc": "라네즈 네오쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E40_YOY": {
@@ -3205,7 +3205,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라네즈 네오쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "라네즈 네오쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E40_IDX": {
@@ -3228,14 +3228,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라네즈 네오쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "라네즈 네오쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E40_SHARE_PREV": {
    "value": 1.2,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라네즈 네오쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "라네즈 네오쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E40_DSHARE": {
    "value": 0.0,
@@ -3250,7 +3250,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "라네즈 네오쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "라네즈 네오쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E41_N": {
    "value": 1,
@@ -3271,14 +3271,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "워터프루프 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "워터프루프 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E41_ABS": {
    "value": -1076,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "워터프루프 선크림 최근 창 − 작년 같은 창",
+   "calc": "워터프루프 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E41_YOY": {
@@ -3286,7 +3286,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "워터프루프 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "워터프루프 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E41_IDX": {
@@ -3309,14 +3309,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "워터프루프 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "워터프루프 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E41_SHARE_PREV": {
    "value": 1.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "워터프루프 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "워터프루프 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E41_DSHARE": {
    "value": 0.0,
@@ -3331,7 +3331,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "워터프루프 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "워터프루프 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E42_N": {
    "value": 1,
@@ -3352,14 +3352,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "에스쁘아 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E42_ABS": {
    "value": -1106,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 쿠션 최근 창 − 작년 같은 창",
+   "calc": "에스쁘아 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E42_YOY": {
@@ -3367,7 +3367,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "에스쁘아 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E42_IDX": {
@@ -3390,14 +3390,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "에스쁘아 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E42_SHARE_PREV": {
    "value": 1.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "에스쁘아 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E42_DSHARE": {
    "value": -0.1,
@@ -3412,7 +3412,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "에스쁘아 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "에스쁘아 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E43_N": {
    "value": 1,
@@ -3433,14 +3433,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "나스 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "나스 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E43_ABS": {
    "value": -1194,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "나스 쿠션 최근 창 − 작년 같은 창",
+   "calc": "나스 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E43_YOY": {
@@ -3448,7 +3448,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "나스 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "나스 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E43_IDX": {
@@ -3471,14 +3471,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "나스 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "나스 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E43_SHARE_PREV": {
    "value": 0.7,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "나스 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "나스 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E43_DSHARE": {
    "value": -0.2,
@@ -3493,7 +3493,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "나스 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "나스 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E44_N": {
    "value": 1,
@@ -3514,14 +3514,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 리필 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "헤라 블랙 쿠션 리필 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E44_ABS": {
    "value": -1205,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 리필 최근 창 − 작년 같은 창",
+   "calc": "헤라 블랙 쿠션 리필 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E44_YOY": {
@@ -3529,7 +3529,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 리필 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "헤라 블랙 쿠션 리필 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E44_IDX": {
@@ -3552,14 +3552,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 리필 최근 창 ÷ 합계 최근 창"
+   "calc": "헤라 블랙 쿠션 리필 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E44_SHARE_PREV": {
    "value": 1.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 리필 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "헤라 블랙 쿠션 리필 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E44_DSHARE": {
    "value": -0.1,
@@ -3574,7 +3574,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 리필 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "헤라 블랙 쿠션 리필 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E45_N": {
    "value": 1,
@@ -3595,14 +3595,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "설화수 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E45_ABS": {
    "value": -1276,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 쿠션 최근 창 − 작년 같은 창",
+   "calc": "설화수 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E45_YOY": {
@@ -3610,7 +3610,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "설화수 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E45_IDX": {
@@ -3633,14 +3633,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "설화수 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E45_SHARE_PREV": {
    "value": 0.9,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "설화수 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E45_DSHARE": {
    "value": -0.1,
@@ -3655,7 +3655,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "설화수 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E46_N": {
    "value": 1,
@@ -3676,14 +3676,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 수분 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "자작나무 수분 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E46_ABS": {
    "value": -1318,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 수분 선크림 최근 창 − 작년 같은 창",
+   "calc": "자작나무 수분 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E46_YOY": {
@@ -3691,7 +3691,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 수분 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "자작나무 수분 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E46_IDX": {
@@ -3714,14 +3714,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 수분 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "자작나무 수분 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E46_SHARE_PREV": {
    "value": 1.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 수분 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "자작나무 수분 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E46_DSHARE": {
    "value": -0.1,
@@ -3736,7 +3736,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 수분 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "자작나무 수분 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E47_N": {
    "value": 1,
@@ -3757,14 +3757,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 킬커버 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "클리오 킬커버 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E47_ABS": {
    "value": -1416,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 킬커버 쿠션 최근 창 − 작년 같은 창",
+   "calc": "클리오 킬커버 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E47_YOY": {
@@ -3772,7 +3772,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 킬커버 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "클리오 킬커버 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E47_IDX": {
@@ -3795,14 +3795,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 킬커버 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "클리오 킬커버 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E47_SHARE_PREV": {
    "value": 1.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 킬커버 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "클리오 킬커버 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E47_DSHARE": {
    "value": -0.1,
@@ -3817,7 +3817,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 킬커버 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "클리오 킬커버 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E48_N": {
    "value": 1,
@@ -3838,14 +3838,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "자작나무 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E48_ABS": {
    "value": -1532,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 선크림 최근 창 − 작년 같은 창",
+   "calc": "자작나무 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E48_YOY": {
@@ -3853,7 +3853,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "자작나무 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E48_IDX": {
@@ -3876,14 +3876,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "자작나무 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E48_SHARE_PREV": {
    "value": 1.1,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "자작나무 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E48_DSHARE": {
    "value": -0.2,
@@ -3898,7 +3898,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자작나무 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "자작나무 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E49_N": {
    "value": 1,
@@ -3919,14 +3919,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "헤라 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E49_ABS": {
    "value": -1604,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 쿠션 최근 창 − 작년 같은 창",
+   "calc": "헤라 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E49_YOY": {
@@ -3934,7 +3934,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "헤라 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E49_IDX": {
@@ -3957,14 +3957,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "헤라 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E49_SHARE_PREV": {
    "value": 1.4,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "헤라 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E49_DSHARE": {
    "value": -0.1,
@@ -3979,7 +3979,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "헤라 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E50_N": {
    "value": 1,
@@ -4000,14 +4000,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 퍼펙팅 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "설화수 퍼펙팅 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E50_ABS": {
    "value": -1712,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 퍼펙팅 쿠션 최근 창 − 작년 같은 창",
+   "calc": "설화수 퍼펙팅 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E50_YOY": {
@@ -4015,7 +4015,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 퍼펙팅 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "설화수 퍼펙팅 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E50_IDX": {
@@ -4038,14 +4038,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 퍼펙팅 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "설화수 퍼펙팅 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E50_SHARE_PREV": {
    "value": 0.6,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 퍼펙팅 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "설화수 퍼펙팅 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E50_DSHARE": {
    "value": -0.3,
@@ -4060,7 +4060,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "설화수 퍼펙팅 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "설화수 퍼펙팅 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E51_N": {
    "value": 1,
@@ -4081,14 +4081,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "클리오 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E51_ABS": {
    "value": -1771,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 쿠션 최근 창 − 작년 같은 창",
+   "calc": "클리오 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E51_YOY": {
@@ -4096,7 +4096,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "클리오 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E51_IDX": {
@@ -4119,14 +4119,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "클리오 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E51_SHARE_PREV": {
    "value": 1.4,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "클리오 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E51_DSHARE": {
    "value": -0.2,
@@ -4141,7 +4141,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "클리오 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "클리오 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E52_N": {
    "value": 1,
@@ -4162,14 +4162,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 레이어드 핏 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "네이밍 레이어드 핏 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E52_ABS": {
    "value": -1785,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 레이어드 핏 쿠션 최근 창 − 작년 같은 창",
+   "calc": "네이밍 레이어드 핏 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E52_YOY": {
@@ -4177,7 +4177,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 레이어드 핏 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "네이밍 레이어드 핏 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E52_IDX": {
@@ -4200,14 +4200,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 레이어드 핏 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "네이밍 레이어드 핏 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E52_SHARE_PREV": {
    "value": 1.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 레이어드 핏 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "네이밍 레이어드 핏 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E52_DSHARE": {
    "value": -0.1,
@@ -4222,7 +4222,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 레이어드 핏 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "네이밍 레이어드 핏 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E53_N": {
    "value": 1,
@@ -4243,14 +4243,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "정샘물 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E53_ABS": {
    "value": -1796,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 쿠션 최근 창 − 작년 같은 창",
+   "calc": "정샘물 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E53_YOY": {
@@ -4258,7 +4258,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "정샘물 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E53_IDX": {
@@ -4281,14 +4281,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "정샘물 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E53_SHARE_PREV": {
    "value": 5.2,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "정샘물 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E53_DSHARE": {
    "value": 0.5,
@@ -4303,7 +4303,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "정샘물 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "정샘물 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E54_N": {
    "value": 1,
@@ -4324,14 +4324,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "올리브영 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "올리브영 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E54_ABS": {
    "value": -1809,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "올리브영 쿠션 최근 창 − 작년 같은 창",
+   "calc": "올리브영 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E54_YOY": {
@@ -4339,7 +4339,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "올리브영 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "올리브영 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E54_IDX": {
@@ -4362,14 +4362,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "올리브영 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "올리브영 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E54_SHARE_PREV": {
    "value": 1.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "올리브영 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "올리브영 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E54_DSHARE": {
    "value": -0.2,
@@ -4384,7 +4384,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "올리브영 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "올리브영 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E55_N": {
    "value": 1,
@@ -4405,14 +4405,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이지듀 기미 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "이지듀 기미 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E55_ABS": {
    "value": -2228,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이지듀 기미 쿠션 최근 창 − 작년 같은 창",
+   "calc": "이지듀 기미 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E55_YOY": {
@@ -4420,7 +4420,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이지듀 기미 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "이지듀 기미 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E55_IDX": {
@@ -4443,14 +4443,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이지듀 기미 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "이지듀 기미 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E55_SHARE_PREV": {
    "value": 0.8,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이지듀 기미 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "이지듀 기미 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E55_DSHARE": {
    "value": -0.4,
@@ -4465,7 +4465,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "이지듀 기미 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "이지듀 기미 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E56_N": {
    "value": 1,
@@ -4486,14 +4486,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "닥터지 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "닥터지 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E56_ABS": {
    "value": -2746,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "닥터지 선크림 최근 창 − 작년 같은 창",
+   "calc": "닥터지 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E56_YOY": {
@@ -4501,7 +4501,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "닥터지 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "닥터지 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E56_IDX": {
@@ -4524,14 +4524,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "닥터지 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "닥터지 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E56_SHARE_PREV": {
    "value": 2.2,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "닥터지 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "닥터지 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E56_DSHARE": {
    "value": -0.2,
@@ -4546,7 +4546,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "닥터지 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "닥터지 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E57_N": {
    "value": 1,
@@ -4567,14 +4567,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "바닐라코 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "바닐라코 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E57_ABS": {
    "value": -2760,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "바닐라코 쿠션 최근 창 − 작년 같은 창",
+   "calc": "바닐라코 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E57_YOY": {
@@ -4582,7 +4582,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "바닐라코 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "바닐라코 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E57_IDX": {
@@ -4605,14 +4605,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "바닐라코 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "바닐라코 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E57_SHARE_PREV": {
    "value": 1.9,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "바닐라코 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "바닐라코 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E57_DSHARE": {
    "value": -0.3,
@@ -4627,7 +4627,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "바닐라코 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "바닐라코 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E58_N": {
    "value": 1,
@@ -4648,14 +4648,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "네이밍 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E58_ABS": {
    "value": -3194,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 쿠션 최근 창 − 작년 같은 창",
+   "calc": "네이밍 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E58_YOY": {
@@ -4663,7 +4663,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "네이밍 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E58_IDX": {
@@ -4686,14 +4686,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "네이밍 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E58_SHARE_PREV": {
    "value": 3.7,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "네이밍 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E58_DSHARE": {
    "value": 0.0,
@@ -4708,7 +4708,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "네이밍 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "네이밍 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E59_N": {
    "value": 1,
@@ -4729,14 +4729,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "달바 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E59_ABS": {
    "value": -3404,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 선크림 최근 창 − 작년 같은 창",
+   "calc": "달바 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E59_YOY": {
@@ -4744,7 +4744,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "달바 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E59_IDX": {
@@ -4767,14 +4767,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "달바 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E59_SHARE_PREV": {
    "value": 1.4,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "달바 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E59_DSHARE": {
    "value": -0.4,
@@ -4789,7 +4789,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "달바 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "달바 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E60_N": {
    "value": 1,
@@ -4810,14 +4810,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "힌스 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "힌스 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E60_ABS": {
    "value": -3409,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "힌스 쿠션 최근 창 − 작년 같은 창",
+   "calc": "힌스 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E60_YOY": {
@@ -4825,7 +4825,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "힌스 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "힌스 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E60_IDX": {
@@ -4848,14 +4848,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "힌스 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "힌스 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E60_SHARE_PREV": {
    "value": 1.6,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "힌스 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "힌스 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E60_DSHARE": {
    "value": -0.4,
@@ -4870,7 +4870,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "힌스 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "힌스 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E61_N": {
    "value": 1,
@@ -4891,14 +4891,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "티르티르 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "티르티르 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E61_ABS": {
    "value": -3506,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "티르티르 쿠션 최근 창 − 작년 같은 창",
+   "calc": "티르티르 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E61_YOY": {
@@ -4906,7 +4906,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "티르티르 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "티르티르 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E61_IDX": {
@@ -4929,14 +4929,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "티르티르 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "티르티르 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E61_SHARE_PREV": {
    "value": 2.5,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "티르티르 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "티르티르 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E61_DSHARE": {
    "value": -0.3,
@@ -4951,7 +4951,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "티르티르 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "티르티르 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E62_N": {
    "value": 1,
@@ -4972,14 +4972,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "셀퓨전씨 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "셀퓨전씨 선크림 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E62_ABS": {
    "value": -3741,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "셀퓨전씨 선크림 최근 창 − 작년 같은 창",
+   "calc": "셀퓨전씨 선크림 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E62_YOY": {
@@ -4987,7 +4987,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "셀퓨전씨 선크림 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "셀퓨전씨 선크림 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E62_IDX": {
@@ -5010,14 +5010,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "셀퓨전씨 선크림 최근 창 ÷ 합계 최근 창"
+   "calc": "셀퓨전씨 선크림 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E62_SHARE_PREV": {
    "value": 1.6,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "셀퓨전씨 선크림 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "셀퓨전씨 선크림 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E62_DSHARE": {
    "value": -0.5,
@@ -5032,7 +5032,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "셀퓨전씨 선크림 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "셀퓨전씨 선크림 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E63_N": {
    "value": 1,
@@ -5053,14 +5053,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어뮤즈 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "어뮤즈 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E63_ABS": {
    "value": -4796,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어뮤즈 쿠션 최근 창 − 작년 같은 창",
+   "calc": "어뮤즈 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E63_YOY": {
@@ -5068,7 +5068,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어뮤즈 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "어뮤즈 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E63_IDX": {
@@ -5091,14 +5091,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어뮤즈 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "어뮤즈 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E63_SHARE_PREV": {
    "value": 2.0,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어뮤즈 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "어뮤즈 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E63_DSHARE": {
    "value": -0.6,
@@ -5113,7 +5113,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어뮤즈 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "어뮤즈 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E64_N": {
    "value": 1,
@@ -5134,14 +5134,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파넬 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "파넬 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E64_ABS": {
    "value": -4850,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파넬 쿠션 최근 창 − 작년 같은 창",
+   "calc": "파넬 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E64_YOY": {
@@ -5149,7 +5149,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파넬 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "파넬 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E64_IDX": {
@@ -5172,14 +5172,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파넬 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "파넬 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E64_SHARE_PREV": {
    "value": 1.9,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파넬 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "파넬 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E64_DSHARE": {
    "value": -0.7,
@@ -5194,7 +5194,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "파넬 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "파넬 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E65_N": {
    "value": 1,
@@ -5215,14 +5215,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "블랑디바 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "블랑디바 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E65_ABS": {
    "value": -5605,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "블랑디바 쿠션 최근 창 − 작년 같은 창",
+   "calc": "블랑디바 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E65_YOY": {
@@ -5230,7 +5230,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "블랑디바 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "블랑디바 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E65_IDX": {
@@ -5253,14 +5253,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "블랑디바 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "블랑디바 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E65_SHARE_PREV": {
    "value": 2.9,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "블랑디바 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "블랑디바 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E65_DSHARE": {
    "value": -0.7,
@@ -5275,7 +5275,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "블랑디바 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "블랑디바 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E66_N": {
    "value": 1,
@@ -5296,14 +5296,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "입생로랑 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "입생로랑 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E66_ABS": {
    "value": -5996,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "입생로랑 쿠션 최근 창 − 작년 같은 창",
+   "calc": "입생로랑 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E66_YOY": {
@@ -5311,7 +5311,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "입생로랑 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "입생로랑 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E66_IDX": {
@@ -5334,14 +5334,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "입생로랑 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "입생로랑 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E66_SHARE_PREV": {
    "value": 3.8,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "입생로랑 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "입생로랑 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E66_DSHARE": {
    "value": -0.6,
@@ -5356,7 +5356,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "입생로랑 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "입생로랑 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E67_N": {
    "value": 1,
@@ -5377,14 +5377,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자빈드서울 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "자빈드서울 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E67_ABS": {
    "value": -7189,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자빈드서울 쿠션 최근 창 − 작년 같은 창",
+   "calc": "자빈드서울 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E67_YOY": {
@@ -5392,7 +5392,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자빈드서울 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "자빈드서울 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E67_IDX": {
@@ -5415,14 +5415,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자빈드서울 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "자빈드서울 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E67_SHARE_PREV": {
    "value": 3.3,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자빈드서울 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "자빈드서울 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E67_DSHARE": {
    "value": -1.0,
@@ -5437,7 +5437,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "자빈드서울 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "자빈드서울 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E68_N": {
    "value": 1,
@@ -5458,14 +5458,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "헤라 블랙 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E68_ABS": {
    "value": -7605,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 최근 창 − 작년 같은 창",
+   "calc": "헤라 블랙 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E68_YOY": {
@@ -5473,7 +5473,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "헤라 블랙 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E68_IDX": {
@@ -5496,14 +5496,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "헤라 블랙 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E68_SHARE_PREV": {
    "value": 5.1,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "헤라 블랙 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E68_DSHARE": {
    "value": -0.7,
@@ -5518,7 +5518,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "헤라 블랙 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "헤라 블랙 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E69_N": {
    "value": 1,
@@ -5539,14 +5539,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "vdl 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "vdl 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E69_ABS": {
    "value": -10271,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "vdl 쿠션 최근 창 − 작년 같은 창",
+   "calc": "vdl 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E69_YOY": {
@@ -5554,7 +5554,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "vdl 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "vdl 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E69_IDX": {
@@ -5577,14 +5577,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "vdl 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "vdl 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E69_SHARE_PREV": {
    "value": 3.8,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "vdl 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "vdl 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E69_DSHARE": {
    "value": -1.6,
@@ -5599,7 +5599,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "vdl 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "vdl 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E70_N": {
    "value": 1,
@@ -5620,14 +5620,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어바웃톤 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "어바웃톤 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E70_ABS": {
    "value": -12395,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어바웃톤 쿠션 최근 창 − 작년 같은 창",
+   "calc": "어바웃톤 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E70_YOY": {
@@ -5635,7 +5635,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어바웃톤 쿠션 최근 창 ÷ 작년 같은 창 − 1",
+   "calc": "어바웃톤 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E70_IDX": {
@@ -5658,14 +5658,14 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어바웃톤 쿠션 최근 창 ÷ 합계 최근 창"
+   "calc": "어바웃톤 쿠션 최근 창 ÷ 합계 최근 창 × 100"
   },
   "E70_SHARE_PREV": {
    "value": 4.3,
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어바웃톤 쿠션 작년 같은 창 ÷ 합계 작년 같은 창"
+   "calc": "어바웃톤 쿠션 작년 같은 창 ÷ 합계 작년 같은 창 × 100"
   },
   "E70_DSHARE": {
    "value": -1.9,
@@ -5680,7 +5680,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "어바웃톤 쿠션 증감 ÷ 합계 증감(같은 방향일 때만 · 줄어든 후보가 있으면 몫의 합이 100%를 넘는다)"
+   "calc": "어바웃톤 쿠션 증감 ÷ 합계 증감 × 100(같은 방향일 때만 · 몫의 합은 100%와 다를 수 있음)"
   },
   "E71_N": {
    "value": 1,
@@ -5785,14 +5785,14 @@
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "연작 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09)"
+   "calc": "연작 쿠션 20대 여성 검색량 · 작년 같은 창(2025-07~2025-09) · 작년 값이 있는 검색어만"
   },
   "E75_ABS": {
    "value": 4129,
    "unit": "건",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "연작 쿠션 최근 창 − 작년 같은 창",
+   "calc": "연작 쿠션 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만",
    "signed": true
   },
   "E75_YOY": {
@@ -5800,7 +5800,7 @@
    "unit": "%",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "연작 쿠션 최근 창 ÷ 작년 같은 창 − 1 · 작년 값이 최소 기준 미만",
+   "calc": "연작 쿠션 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만 · 최근 창이나 작년 같은 창이 고객층 최소 기준 미만",
    "signed": true
   },
   "E75_IDX": {
@@ -5878,28 +5878,28 @@
    "unit": "개",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "검색어 2개 미만으로 된 세그먼트 후보 수(순위에 든 후보 가운데)"
+   "calc": "검색어 2개 미만으로 된 세그먼트 후보 수(최소 기준을 넘은 후보 가운데)"
   },
   "N_SMALL": {
    "value": 3,
    "unit": "개",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "작년 값이 최소 기준 미만이라 순위에서 뺀 세그먼트 후보 수"
+   "calc": "최근 창이나 작년 같은 창이 고객층 최소 기준 미만이라 순위에서 뺀 세그먼트 후보 수"
   },
   "N_PROV": {
    "value": 7,
    "unit": "개",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "마지막 달 처리에 따라 급등 기준을 넘나드는 검색어가 든 세그먼트 후보 수"
+   "calc": "마지막 달 처리에 따라 급등 기준을 넘나드는 검색어가 든 세그먼트 후보 수(최소 기준을 넘은 후보 가운데)"
   },
   "N_NEW": {
    "value": 5,
    "unit": "개",
    "label": "[추정]",
    "source": "C6 · segment_entities_KR_선크림·쿠션.csv",
-   "calc": "작년 같은 창에 값이 없고 최근에 나타난 세그먼트 후보 수"
+   "calc": "작년 값이 있는 검색어가 없고 새로 나타난 검색어가 든 세그먼트 후보 수(최근 창이 고객층 최소 기준 이상)"
   }
  },
  "sections": [
@@ -5914,7 +5914,7 @@
       "period": "2026-07~2026-09 vs 2025-07~2025-09 (기준월 2026-10)",
       "unit": "% · 건",
       "source": "월별 검색량 · 성 · 연령 조회 (C6)",
-      "limits": "고객층 검색량은 현재 성·연령 비율을 씌운 추정 · 검색은 구매가 아님 · 작년 값이 작아 순위에서 뺀 후보는 받침 자료의 표에만 있음",
+      "limits": "고객층 검색량은 현재 성·연령 비율을 씌운 추정 · 검색은 구매가 아님 · 고객층 검색량이 최소 기준 미만이라 순위에서 뺀 후보는 받침 자료의 표에만 있음",
       "title": "세그먼트 후보별 20대 여성 검색 전년비와 절대 증감",
       "takeaway": "막대 하나가 세그먼트 후보 하나 · 맨 아래 줄이 견줄 수 있는 후보의 합계 · 결측은 작년 값이 없는 새 후보",
       "method": "최근 창 합 ÷ 작년 같은 창 합 − 1(마지막 달 제외) · 낱말 규칙 묶음 · 표기만 다른 검색은 한 번만"
@@ -6699,7 +6699,7 @@
       "20대 여성 검색량은 지금 시점의 성·연령 비율 하나를 작년 창에도 씌운 추정입니다. 그래서 검색어 하나의 고객층 증감률은 전체 증감률과 같고, 고객층 비중이 바뀐 이동은 이 자료로 알 수 없습니다.",
       "세그먼트 후보는 낱말 규칙으로 묶은 판정 전 묶음입니다. 실제로 경쟁 구도가 다른 세그먼트인지는 판정하지 않았습니다.",
       "검색어 {{TH_KW}} 미만으로 된 세그먼트 후보 {{N_FEW}}의 증감률은 검색어 하나의 움직임이라 근거가 약합니다. 해당 후보는 받침 자료의 세그먼트 후보 표에 검색어 수로 표시했습니다.",
-      "작년 값이 작아 증가율이 부푼 세그먼트 후보는 순위 문장에 쓰지 않고 표에만 두었습니다: 연작 쿠션, 네리티아 선세럼 쿠션, 라니 쥬 밤 쿠션.",
+      "최근 창이나 작년 같은 창의 고객층 검색량이 최소 기준 미만인 세그먼트 후보는 순위 문장에 쓰지 않고 표에만 두었습니다: 연작 쿠션, 네리티아 선세럼 쿠션, 라니 쥬 밤 쿠션.",
       "마지막 달 처리를 바꾸면 급등 기준을 넘나드는 검색어가 든 세그먼트 후보는 잠정입니다: 선크림, 에이프릴스킨 히어로 쿠션, 퓌 쿠션, 수부지 쿠션, 제로이드 선크림 등 {{N_PROV}}.",
       "이슈가 계산 창보다 뒤에 처음 잡힌 검색어는 이 창 증감의 원인 근거로 쓰지 않았습니다: 건성 쿠션 추천, ahc 선크림, ahc 썬크림.",
       "평균은 이번에 함께 본 검색어 기준이며 시장 전체가 아닙니다. 월 단위 자료라 주간 변화는 보지 못합니다.",
@@ -7858,7 +7858,7 @@
        "p": 3266.2,
        "sh": null,
        "i": 1.132,
-       "note": "작년 값이 작아 순위 제외 · 검색어 1개"
+       "note": "최소 기준 미만이라 순위 제외 · 검색어 1개"
       },
       {
        "e": "네리 티아 쿠션",
@@ -7880,7 +7880,7 @@
        "p": null,
        "sh": null,
        "i": 0.3,
-       "note": "작년 값이 작아 순위 제외 · 검색어 1개"
+       "note": "최소 기준 미만이라 순위 제외 · 검색어 1개"
       },
       {
        "e": "라니 쥬 밤 쿠션",
@@ -7891,7 +7891,7 @@
        "p": null,
        "sh": null,
        "i": 0.119,
-       "note": "작년 값이 작아 순위 제외 · 검색어 1개"
+       "note": "최소 기준 미만이라 순위 제외 · 검색어 1개"
       }
      ],
      "meta": {

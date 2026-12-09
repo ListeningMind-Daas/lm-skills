@@ -260,7 +260,7 @@ def main():
             if not example.is_file():
                 fails.append(("render_report", "공유 견본 assets/report.sample.json 이 없다 — 렌더 계약을 시험할 수 없다", ""))
             else:
-                rc, out = run([f"{S}/render_report.py", str(example), "-o", "report.html"], tmp)
+                rc, out = run([f"{S}/render_report.py", str(example), "-o", "report.html", "--no-metrics", "--no-chart-settings"], tmp)
                 page = (tmp / "report.html").read_text(encoding="utf-8") if (tmp / "report.html").is_file() else ""
                 if rc or 'class="boundary"' not in page or "{{" in page:
                     fails.append(("render_report", "견본 입력이 렌더되지 않았다", out[-300:]))
@@ -273,7 +273,7 @@ def main():
                                 if col.get("role") in ("base", "abs_change"):
                                     col.pop("role")
                 (tmp / "bad.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
-                rc, out = run([f"{S}/render_report.py", "bad.json", "--check"], tmp)
+                rc, out = run([f"{S}/render_report.py", "bad.json", "--check", "--no-metrics", "--no-chart-settings"], tmp)
                 if rc != 1 or "boundary" not in out or "증감률 열만" not in out:
                     fails.append(("render_report", "계약 위반(경계 문장 없음 · 증감률만 있는 표)을 거부하지 못했다", out[-300:]))
 

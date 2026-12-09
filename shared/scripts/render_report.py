@@ -21,7 +21,8 @@ KIND_LABEL = {"summary": "분석 요약", "scope": "데이터 범위", "trend": 
               "structure": "관심 구조", "action": "기회와 실행", "appendix": "근거 부록"}
 SCOPE_FIELDS = ["collected_at", "latest_month", "gl", "selection", "missing", "excluded", "windows"]
 SCOPE_LABEL = {"collected_at": "수집일", "latest_month": "최신 관측 월", "gl": "국가", "selection": "검색어 선정",
-               "missing": "누락", "excluded": "제외", "windows": "비교 기간"}
+               "missing": "누락", "excluded": "제외", "windows": "비교 기간", "dictionary": "분류 사전"}
+SCOPE_OPTIONAL = ["dictionary"]                       # 있으면 데이터 범위에 줄을 더한다(회사 사전 · client_dict.py stamp)
 CHART_META = ["title", "takeaway", "period", "unit", "method", "source", "limits"]
 META_LABEL = {"period": "기간", "unit": "단위", "method": "계산법", "source": "출처", "limits": "한계"}
 FINDING = ["id", "evidence", "observed", "interpretation", "alternatives", "limits"]
@@ -107,6 +108,26 @@ def esc(s) -> str:
     return html.escape("" if s is None else str(s), quote=True)
 
 
+# 회사 차트 설정 — 맥락 파일 report.charts (계약 §4-1). 보이는 방식만 바꾸고 숫자 · 계산 · 고정 규칙은 바꾸지 않는다.
+CHART_OPT = {"highlight": [], "percent_digits": 1, "month_label": "YYYY-MM"}
+MONTH_LABELS = ("YYYY-MM", "YY.MM", "YYYY년 M월", "M월")
+
+
+def xlab(v):
+    """달 라벨(YYYY-MM)을 회사 설정 모양으로. 달이 아니면 그대로."""
+    m = re.fullmatch(r"(\d{4})-(\d{2})", str(v))
+    style = CHART_OPT.get("month_label")
+    if not m or style == "YYYY-MM":
+        return str(v)
+    y, mo = m.group(1), int(m.group(2))
+    return {"YY.MM": f"{y[2:]}.{mo:02d}", "YYYY년 M월": f"{y}년 {mo}월", "M월": f"{mo}월"}[style]
+
+
+def is_own(name) -> bool:
+    n = str(name or "").casefold().replace(" ", "")
+    return any(h and h in n for h in (str(x).casefold().replace(" ", "") for x in CHART_OPT.get("highlight") or []))
+
+
 def fmt(v, unit="", digits=None):
     """값을 화면 글자로. 단위가 % · %p 면 소수 한 자리 고정, digits 를 주면 그 자리수. 문자열은 그대로 둔다."""
     if v is None or (isinstance(v, float) and math.isnan(v)):
@@ -116,7 +137,7 @@ def fmt(v, unit="", digits=None):
     if isinstance(v, (int, float)) and isinstance(digits, int) and not isinstance(digits, bool) and digits >= 0:
         s = f"{v:,.{digits}f}"
     elif isinstance(v, (int, float)) and str(unit or "").strip() in ("%", "%p"):
-        s = f"{v:,.1f}"
+        s = f"{v:,.{CHART_OPT.get('percent_digits', 1)}f}"
     elif isinstance(v, int) or (isinstance(v, float) and v.is_integer() and abs(v) >= 100):
         s = f"{int(v):,}"
     elif isinstance(v, float):
@@ -414,6 +435,11 @@ def validate(r: dict) -> Check:
     if not str(r.get("lede_html") or "").strip():
         c.err("lede_html", "요약이 없다")
     check_text(c, "boundary", r.get("boundary"), facts)
+    if r.get("metrics") is not None:                     # 지표 정의서가 붙었으면 사실마다 지표가 있어야 한다(계약 §9)
+        mids = {m.get("id") for m in r.get("metrics") or []}
+        for k, f in facts.items():
+            if f.get("metric") not in mids:
+                c.err("metrics", f"사실 {k}: 지표가 없다 — references/metrics.json 의 facts 모양에 넣는다")
     check_text(c, "lede_html", r.get("lede_html"), facts)
     lay = (r.get("meta") or {}).get("layout", "report")
     c.strict = lay in ("dashboard", "consulting")
@@ -578,13 +604,14 @@ def svg_line(d):
                    f'<text x="{L - 6}" y="{sy(v) + 4:.1f}" class="tick" text-anchor="end">{fmt(round(v, 2))}</text>')
     step = max(1, len(x) // 8)
     for i in range(0, len(x), step):
-        out.append(f'<text x="{sx(i):.1f}" y="{H - B + 18}" class="tick" text-anchor="middle">{esc(x[i])}</text>')
+        out.append(f'<text x="{sx(i):.1f}" y="{H - B + 18}" class="tick" text-anchor="middle">{esc(xlab(x[i]))}</text>')
     fi = x.index(d["forecast_from"]) if d.get("forecast_from") in x else None
     if fi is not None:                                    # 예측 구간 — 세로 점선과 표시
         fx = (sx(fi - 1) + sx(fi)) / 2 if fi > 0 else sx(0)
         out.append(f'<line x1="{fx:.1f}" x2="{fx:.1f}" y1="{T}" y2="{H - B}" class="axis" stroke-dasharray="4 4"/>'
                    f'<text x="{fx + 5:.1f}" y="{T + 11}" class="tick">예측 →</text>')
     for k, s in enumerate(series):
+        own = " own" if is_own(s.get("name")) else ""
         segs, cur = [], []
         for i, v in enumerate(s.get("values") or []):
             if v is None:
@@ -596,9 +623,9 @@ def svg_line(d):
             solid = [pt for i, pt in sg if fi is None or i < fi]
             dash = [pt for i, pt in sg if fi is not None and i >= fi - 1]      # 실측 마지막 점에서 이어 그린다
             if len(solid) >= 1 and (fi is None or len(solid) > 1 or not dash):
-                out.append(f'<polyline points="{" ".join(solid)}" class="ln s{k % 6}"/>')
+                out.append(f'<polyline points="{" ".join(solid)}" class="ln s{k % 6}{own}"/>')
             if len(dash) > 1:
-                out.append(f'<polyline points="{" ".join(dash)}" class="ln s{k % 6}" stroke-dasharray="6 4"/>')
+                out.append(f'<polyline points="{" ".join(dash)}" class="ln s{k % 6}{own}" stroke-dasharray="6 4"/>')
     ys, prev = {}, None                                   # 끝 라벨끼리 겹치지 않게 아래로 민다(16px 간격)
     for k, i, v, t in sorted(ends, key=lambda e: sy(e[2])):
         y = sy(v) + 4
@@ -607,7 +634,7 @@ def svg_line(d):
         ys[k], prev = y, y
     for k, i, v, t in ends:
         x0 = sx(i) + 6 if sx(i) + 6 + text_w(t) <= W - 2 else W - 2 - text_w(t)
-        out.append(f'<text x="{x0:.1f}" y="{ys[k]:.1f}" class="lab s{k % 6}">{esc(t)}</text>')
+        out.append(f'<text x="{x0:.1f}" y="{ys[k]:.1f}" class="lab s{k % 6}{" own" if is_own(series[k].get("name")) else ""}">{esc(t)}</text>')
     return f'<svg viewBox="0 0 {W} {H}" class="chart" role="img">{"".join(out)}</svg>'
 
 
@@ -635,13 +662,14 @@ def svg_bar(d):
         short = str(lab)
         while len(short) > 1 and text_w(short) > L - 16:                          # 한도를 넘는 이름만 줄인다
             short = short[:-2] + "…"
-        out.append(f'<text x="{L - 8}" y="{y + 17}" class="tick" text-anchor="end"><title>{esc(lab)}</title>{esc(short)}</text>')
+        own = " own" if is_own(lab) else ""
+        out.append(f'<text x="{L - 8}" y="{y + 17}" class="tick{own}" text-anchor="end"><title>{esc(lab)}</title>{esc(short)}</text>')
         if v is None:
             out.append(f'<text x="{W - LW}" y="{y + 17}" class="tick">결측</text>'); continue
         w = abs(v) / m * span
         x0 = zero if v >= 0 else zero - w
         a = f" · 절대 {'+' if (absv[i] or 0) > 0 else ''}{fmt(absv[i])}" if i < len(absv) and absv[i] is not None else ""
-        out.append(f'<rect x="{x0:.1f}" y="{y + 4}" width="{max(w, 1):.1f}" height="{rowh - 10}" class="bar{" neg" if v < 0 else ""}"/>'
+        out.append(f'<rect x="{x0:.1f}" y="{y + 4}" width="{max(w, 1):.1f}" height="{rowh - 10}" class="bar{" neg" if v < 0 else ""}{own}"/>'
                    f'<text x="{W - LW}" y="{y + 17}" class="lab">'
                    f'{"+" if v > 0 and unit in ("%", "%p") else ""}{esc(fmt(v, unit))}{a}</text>')
     out.append(f'<line x1="{zero:.1f}" x2="{zero:.1f}" y1="6" y2="{10 + len(labels) * rowh}" class="axis"/>')
@@ -652,7 +680,7 @@ def heatmap(d):
     rows, cols, vals, raw = d.get("rows") or [], d.get("cols") or [], d.get("values") or [], d.get("raw") or []
     flat = [v for r in vals for v in r if v is not None]
     lo, hi = (min(flat), max(flat)) if flat else (0, 1)
-    head = "".join(f'<th scope="col">{esc(c)}</th>' for c in cols)
+    head = "".join(f'<th scope="col">{esc(xlab(c))}</th>' for c in cols)
     body = []
     dg, rdg = col_digits(flat), col_digits([v for r in raw for v in r])
     for i, r in enumerate(rows):
@@ -942,19 +970,46 @@ def scope_html(sc):
         if isinstance(v, dict):
             return " · ".join(f"{esc(a)} {esc(b)}" for a, b in v.items())
         return esc(gl_label(v)) if k == "gl" else esc(screen_words(v))
-    rows = "".join(f'<tr><th scope="row">{SCOPE_LABEL[k]}</th><td>{val(k)}</td></tr>' for k in SCOPE_FIELDS)
+    rows = "".join(f'<tr><th scope="row">{SCOPE_LABEL[k]}</th><td>{val(k)}</td></tr>' for k in SCOPE_FIELDS + [k for k in SCOPE_OPTIONAL if sc.get(k)])
     return f'<div class="tbl"><table class="kv"><tbody>{rows}</tbody></table></div>'
 
 
-def facts_html(facts):
+def facts_html(facts, metrics=None):
     if not facts:
         return ""
-    rows = "".join(f'<tr id="fact-{esc(k)}"><th scope="row">{esc(k)}</th><td class="num">{fact_text(f)}</td>'
+    by = {m.get("id"): m for m in metrics or []}
+
+    def mcell(f):
+        m = by.get(f.get("metric"))
+        if not m:
+            return ""
+        return f'<td><a href="#metric-{esc(m["id"])}">{esc(screen_words(m.get("name")))}</a></td><td>{esc(m.get("kind"))}</td>'
+    mhead = '<th scope="col">지표</th><th scope="col">구분</th>' if by else ""
+    rows = "".join(f'<tr id="fact-{esc(k)}"><th scope="row">{esc(k)}</th><td class="num">{fact_text(f)}</td>' + mcell(f) +
                    f'<td>{esc(f.get("label"))}</td><td>{esc(screen_words(f.get("calc")))}</td>'
                    f'<td>{re.sub(r"\b(C\d+)\b", lambda m: f"<a href=\"#call-{m.group(1)}\">{m.group(1)}</a>", esc(screen_words(f.get("source"))))}</td></tr>'
                    for k, f in facts.items())
-    return ('<h3>사실 목록</h3><div class="tbl wide"><table><thead><tr><th scope="col">ID</th><th scope="col" class="num">값</th>'
+    return ('<h3>사실 목록</h3><div class="tbl wide"><table><thead><tr><th scope="col">ID</th><th scope="col" class="num">값</th>' + mhead +
             f'<th scope="col">라벨</th><th scope="col">계산</th><th scope="col">출처</th></tr></thead><tbody>{rows}</tbody></table></div>')
+
+
+def metrics_html(metrics):
+    """지표와 계산식 — 원값(API 값 그대로)과 가공한 값을 가르고, 가공한 값은 산술식과 입력을 보인다."""
+    if not metrics:
+        return ""
+    names = {m.get("id"): m.get("name") for m in metrics}
+    rows = ""
+    for m in metrics:
+        ins = " · ".join(f'<a href="#metric-{esc(i)}">{esc(screen_words(names.get(i, i)))}</a>' for i in m.get("inputs") or [])
+        src = esc(screen_words(m.get("source"))) if m.get("source") else ""
+        th = m.get("threshold")
+        rows += (f'<tr id="metric-{esc(m.get("id"))}"><th scope="row">{esc(screen_words(m.get("name")))}</th><td>{esc(m.get("kind"))}</td>'
+                 f'<td>{" · ".join(x for x in (src, ins) if x)}</td><td>{esc(screen_words(m.get("formula")))}'
+                 + (f' (기준 {esc(screen_words(str(th)))})' if th not in (None, "") else "") +
+                 f'</td><td>{esc(m.get("unit"))}</td></tr>')
+    return ('<h3>지표와 계산식</h3><p>원값은 API 응답 값을 그대로 옮긴 것이고, 집계 · 파생 · 판정은 아래 식으로 가공한 값입니다.</p>'
+            '<div class="tbl wide"><table><thead><tr><th scope="col">지표</th><th scope="col">구분</th><th scope="col">출처 · 입력</th>'
+            f'<th scope="col">산술식</th><th scope="col">단위</th></tr></thead><tbody>{rows}</tbody></table></div>')
 
 
 def cost_summary(pv):
@@ -1042,7 +1097,7 @@ table.heat td.hm b{display:block}table.heat td.hm small{color:var(--body)}table.
 .scroll{overflow-x:auto}.chart{width:100%;min-width:640px;height:auto;display:block}
 .chart .grid{stroke:var(--line)}.chart .axis{stroke:var(--mute);stroke-width:1.2}.chart .tick{fill:var(--mute);font-size:12px}
 .chart .lab{fill:var(--fg);font-size:12.5px;font-weight:600}.chart .ln{fill:none;stroke-width:2.4}
-.chart .bar{fill:var(--pos)}.chart .bar.neg{fill:var(--neg)}.chart .pt{fill:color-mix(in srgb,var(--pri) 35%,transparent);stroke:var(--pri)}
+.chart .bar{fill:var(--pos)}.chart .bar.neg{fill:var(--neg)}.chart .ln.own{stroke-width:4}.chart .bar.own{stroke:var(--fg);stroke-width:2}.chart .own{font-weight:800}.chart .pt{fill:color-mix(in srgb,var(--pri) 35%,transparent);stroke:var(--pri)}
 .chart .pt.legend{fill:none}
 .chart.flow{min-width:900px}.flow .fl{fill:none;stroke:var(--line);stroke-opacity:1}.flow .fl.on{stroke-opacity:.6}
 .flow .fn rect{fill:var(--card);stroke:var(--line);stroke-width:1}.flow .fn.on rect{fill:var(--card);stroke-width:2}
@@ -1140,7 +1195,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('button.kw'
 def section_inner(r, s, facts, acts, last):
     inner = scope_html(r.get("scope") or {}) if s.get("_scope") else "".join(block_html(b, facts, acts) for b in s.get("blocks") or [])
     if s.get("kind") == "appendix" and last:
-        inner += facts_html(facts) + provenance_html(r.get("provenance") or {}, (r.get("scope") or {}).get("gl"))
+        inner += facts_html(facts, r.get("metrics")) + metrics_html(r.get("metrics")) + provenance_html(r.get("provenance") or {}, (r.get("scope") or {}).get("gl"))
     return inner
 
 
@@ -1201,7 +1256,7 @@ def render_consulting(r, facts, meta, secs, acts, title) -> str:
     for n, s, keep in rest:
         inner = scope_html(r.get("scope") or {}) if s.get("_scope") else "".join(block_html(b, facts, acts) for b in keep)
         if s.get("kind") == "appendix" and n == len(secs):
-            inner += facts_html(facts) + provenance_html(r.get("provenance") or {}, (r.get("scope") or {}).get("gl"))
+            inner += facts_html(facts, r.get("metrics")) + metrics_html(r.get("metrics")) + provenance_html(r.get("provenance") or {}, (r.get("scope") or {}).get("gl"))
         if inner.strip():
             head = "한 장의 근거: 핵심 발견 · 주의할 점" if s.get("kind") == "summary" else sub_facts(s.get("title"), facts)
             back.append(f'<details class="box fold" id="s{n}"><summary><h2>{head}</h2></summary>{inner}</details>')
@@ -1259,6 +1314,65 @@ def render(r: dict) -> str:
 </main></div><script>{JS}</script></body></html>"""
 
 
+# 지표 정의서 — 스킬 폴더 references/metrics.json. 있으면 사실마다 지표(구분 · 산술식)를 붙이고 부록에 «지표와 계산식»을 낸다.
+METRICS_FILE = pathlib.Path(__file__).resolve().parent.parent / "references" / "metrics.json"
+
+
+def attach_metrics(r: dict, arg: str | None, off: bool) -> list[str]:
+    if off or r.get("metrics") is not None:
+        return []
+    f = pathlib.Path(arg).expanduser() if arg else METRICS_FILE
+    if not f.is_file():
+        return [f"지표 정의서가 없다: {f}"] if arg else []
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import metrics_check
+    return metrics_check.attach(r, json.loads(f.read_text(encoding="utf-8")))
+
+
+# 회사 차트 설정 — 맥락 파일(--context → LM_SKILL_CONTEXT → 스킬 폴더 assets/context.json)의 report.charts.
+CONTEXT_FILE = pathlib.Path(__file__).resolve().parent.parent / "assets" / "context.json"
+CHART_KEYS = {"highlight": "강조할 이름 목록(없으면 brands.ours)", "percent_digits": "% · %p 소수 자리 1 · 2",
+              "month_label": " · ".join(MONTH_LABELS)}
+
+
+def chart_settings(arg: str | None, off: bool) -> dict:
+    import os
+    opt = {"highlight": [], "percent_digits": 1, "month_label": "YYYY-MM"}
+    if off:
+        return opt
+    p = arg or os.environ.get("LM_SKILL_CONTEXT", "").strip()
+    f = pathlib.Path(p).expanduser() if p else CONTEXT_FILE
+    if not f.is_file():
+        if p:
+            raise ValueError(f"맥락 파일이 없다: {f}")
+        return opt
+    ctx = json.loads(f.read_text(encoding="utf-8"))
+    blank = lambda v: v in (None, "") or "⬜" in str(v)
+    ch = ((ctx.get("report") or {}).get("charts") or {}) if isinstance(ctx.get("report"), dict) else {}
+    bad = sorted(set(ch) - set(CHART_KEYS) - {k for k in ch if k.startswith("_")})
+    if bad:
+        raise ValueError(f"맥락 파일 report.charts 에 모르는 칸 {bad} — 회사가 정하는 칸은 "
+                         + " · ".join(f"{k}({v})" for k, v in CHART_KEYS.items()) + ". 차트 메타 · 절대 변화량 · 예측 점선 같은 고정 규칙은 끌 수 없다")
+    ours = (ctx.get("brands") or {}).get("ours")
+    hl = ch.get("highlight", ours if isinstance(ours, list) else [ours] if ours else [])
+    if not isinstance(hl, list) or not all(isinstance(x, str) for x in hl):
+        raise ValueError("report.charts.highlight 는 이름 목록")
+    opt["highlight"] = [x for x in hl if not blank(x)]
+    pd = ch.get("percent_digits", 1)
+    if blank(pd):
+        pd = 1
+    if pd not in (1, 2) or isinstance(pd, bool):            # 0 은 작은 변화를 0% 로 보이게 해 막는다
+        raise ValueError("report.charts.percent_digits 는 1 · 2 (0 은 작은 변화를 0% 로 보이게 해 쓰지 않는다)")
+    opt["percent_digits"] = pd
+    ml = ch.get("month_label", "YYYY-MM")
+    if blank(ml):
+        ml = "YYYY-MM"
+    if ml not in MONTH_LABELS:
+        raise ValueError(f"report.charts.month_label 은 {' · '.join(MONTH_LABELS)} 중 하나")
+    opt["month_label"] = ml
+    return opt
+
+
 # 회사 양식 자리 — 기본 CSS 뒤에 덧붙이는 스타일 파일. 같은 report.json 을 회사 색 · 글꼴 · 간격으로 그린다.
 # 찾는 순서: --style → LM_REPORT_STYLE → 스킬 폴더 assets/report-style.css. 단독 HTML 이어야 하므로 바깥 주소를 막는다.
 STYLE_FILE = pathlib.Path(__file__).resolve().parent.parent / "assets" / "report-style.css"
@@ -1314,6 +1428,10 @@ def main():
     ap.add_argument("--schema", action="store_true", help="입력 형식을 출력한다")
     ap.add_argument("--style", help="회사 양식 CSS — 기본 CSS 뒤에 덧붙인다(없으면 LM_REPORT_STYLE · assets/report-style.css 순으로 찾는다)")
     ap.add_argument("--no-style", action="store_true", help="회사 양식을 쓰지 않고 기본 양식으로 그린다")
+    ap.add_argument("--context", help="회사 차트 설정을 읽을 맥락 파일(없으면 LM_SKILL_CONTEXT · assets/context.json)")
+    ap.add_argument("--no-chart-settings", action="store_true", help="회사 차트 설정을 쓰지 않고 기본 표기로 그린다")
+    ap.add_argument("--metrics", help="지표 정의서 JSON(없으면 스킬 폴더 references/metrics.json)")
+    ap.add_argument("--no-metrics", action="store_true", help="지표 정의서를 붙이지 않는다")
     a = ap.parse_args()
     if a.schema:
         print(SCHEMA); return 0
@@ -1326,8 +1444,18 @@ def main():
     try:
         sf = style_path(a.style, a.no_style)
         css = load_style(sf) if sf else ""
+        CHART_OPT.update(chart_settings(a.context, a.no_chart_settings))
     except (OSError, ValueError) as e:
         print(f"입력 오류: {e}", file=sys.stderr); return 2
+    try:
+        merr = attach_metrics(r, a.metrics, a.no_metrics)
+    except (OSError, ValueError) as e:
+        merr = [f"지표 정의서를 읽지 못했다: {e}"]
+    if merr:
+        print(f"지표 정의서 위반 {len(merr)}건 — 렌더하지 않는다")
+        for e in merr[:20]:
+            print(f"  ✗ {e}")
+        return 1
     c = validate(r)
     page = None
     if not c.errors:

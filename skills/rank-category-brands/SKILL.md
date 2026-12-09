@@ -22,7 +22,7 @@ description: |
   "시장 점유율"을 요청받아도 검색량 기준 근사로 고쳐 말하고 진행한다.
 license: MIT
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly,share,report; traps=T1,T2,T3,T4,T5,T6,T8 -->
@@ -101,6 +101,30 @@ metadata:
 | `assets/themes.template.json` | 공유 분류 사전 템플릿 — 브랜드 사전은 이 스키마에 스킬 키를 더한 것 | STEP 1 참고 |
 | `assets/fixtures/` | 자가검증용 합성 자료 · 합성 1단 · 2단 응답 (실측 아님) · 그 해석 `analysis.json` · 검토 기록 `review.json` · 조립 기대 파일 `report.expected.json` | — |
 | `assets/report.example.json` | 이 스킬의 리포트 견본 · 실측 예시(조회일 2026-12-08 · 러닝화 · kr · 자사 설정은 예시) | STEP 7 참고 |
+
+## 회사 분류 사전 (선택 · 0크레딧)
+
+회사가 가진 분류 사전(엑셀 · CSV · JSON — 구분 · 이름 · 별칭 · 메모 네 칸)이 있으면 STEP 1 브랜드 사전 `brands.json`(`brand_aliases` 도 회사 별칭으로 바뀐다)에 합친다.
+같은 항목은 회사 사전을 따르고, 합친 사전의 `_출처` 에 항목마다 회사 · 스킬이 남는다. 형식은 `references/themes-schema.md` «회사 분류 사전».
+
+```bash
+python3 scripts/client_dict.py import company_dict.csv -o client_dict.json    # 오류(짧은 별칭 · 두 브랜드에 겹친 표기 · 모르는 구분)면 멈춘다
+python3 scripts/client_dict.py apply client_dict.json --into brands.json -o brands.json
+```
+
+조립 뒤 · 렌더 전에 `python3 scripts/client_dict.py stamp report.json --client client_dict.json --applied brands.json` 를 돌린다. `stamp` 는 리포트 데이터 범위에 «분류 사전» 줄(어느 회사 사전 · 회사 항목 수 · 스킬 기본 항목 수)을 적는다. 회사 사전 파일과 합친 사전은 실행 폴더에 두고 공개 저장소에 올리지 않는다.
+
+## 지표와 계산식 · 차트 기준
+
+리포트의 숫자마다 API 응답 값을 그대로 옮긴 것(원값)인지, 집계 · 파생 · 판정으로 가공한 것인지와 산술식을 `references/metrics.json` 에 적었다(형식 `references/metrics-schema.md`).
+렌더러가 부록에 «지표와 계산식» 표를 싣고, 어느 지표에도 맞지 않는 숫자가 있으면 렌더하지 않는다. 계산을 고치면 이 파일을 같이 고친다.
+
+```bash
+python3 scripts/metrics_check.py table references/metrics.json
+```
+
+차트의 고정 기준(메타 7종 · 절대 변화량 · 예측 점선 · 원수치 · 결측 표시)은 끌 수 없다. 회사가 정하는 것은 색 · 글꼴(`assets/report-style.css`)과
+맥락 파일 `report.charts`(강조할 이름 · % 소수 자리 · 달 표기)뿐이다. 정본 `references/report-contract.md` §4 · §4-1.
 
 ## 사전 확인
 

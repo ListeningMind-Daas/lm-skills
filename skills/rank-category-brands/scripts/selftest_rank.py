@@ -90,8 +90,10 @@ def y0(kw, end="2026-09"):
 
 def setup(tmp):
     shutil.copy(SKILL / "assets" / "brands.running-shoes-kr.example.json", tmp / "brands.json")
-    for f in ("stage1_ads_metrics.json", "stage2_all.json", "analysis.json"):
+    for f in ("stage1_ads_metrics.json", "stage2_all.json", "analysis.json", "company_dict.csv"):   # 회사 사전 = 예시 사전과 같은 항목(합쳐도 결과가 같아야 한다)
         shutil.copy(FX / f, tmp / f)
+    (tmp / "references").mkdir(exist_ok=True)                 # 문서 예시 «metrics_check.py table references/metrics.json»
+    shutil.copy(SKILL / "references" / "metrics.json", tmp / "references" / "metrics.json")
 
 
 def main():
