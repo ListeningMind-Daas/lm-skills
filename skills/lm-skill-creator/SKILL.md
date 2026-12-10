@@ -16,7 +16,7 @@ description: |
   아니다. 이 스킬은 **단일 목적 태스크 스킬**만 만든다.
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.7.1"
 ---
 
 <!-- lm-skill: kind=meta -->
@@ -121,7 +121,7 @@ python3 skills/lm-skill-creator/scripts/new_skill.py <스킬명> --job "한 줄 
 - 리포트 섹션의 ⬜를 채운다 — 첫 화면(경계 · 결론 한 문장 · 먼저 할 일 · 데이터 모양에 맞는 그림 한 장 · 할 일 · 숫자 칩 · 접기)과 섹션별로 넣을 것.
   화면 말은 업무 말로, 할 일에는 실행 시기 없이 순서로만(계약 §3-9). 견본(`assets/report.example.json`)은 새 기준 골격이니 이 스킬의 결과 모양으로 바꾼다.
   `report.json`의 사실 목록(`facts`)은 스크립트의 저장 계산 결과에서 만들고, 문구 숫자는 `{{ID}}`로만 쓴다.
-  호출 순서 · 호출 로그 · 비용 보고서(`provenance`)는 수집 원장에서 만든다 — 산출물마다 HTML 옆에 `calls.csv` · `cost.json`이 함께 나온다.
+  호출 순서 · 호출 로그 · 비용 보고서(`provenance`)는 수집 원장에서 만든다 — 산출물마다 HTML 옆에 `calls.csv` · `cost.json` · `xlsx`(근거 자료 엑셀)가 함께 나온다.
   `assets/report.example.json`은 공유 견본 사본으로 시작하니 이 스킬의 결과 모양으로 바꾼다(그대로면 감사 P1).
   규칙은 `references/report-contract.md`, 입력 형식은 `python3 scripts/render_report.py --schema`.
   리포트 숫자마다 구분(원값 · 집계 · 파생 · 판정 · 기준값) · 출처 · 산술식을 `references/metrics.json`에 적는다(계약 §6-1 · 형식 `references/metrics-schema.md`). 골격은 견본 사실마다 빈 지표를 두며(⬜로 표시), 남아 있으면 감사 P0 · 견본 사실과 맞지 않으면 P1이다.

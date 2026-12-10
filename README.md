@@ -2,7 +2,7 @@
 
 ListeningMind DaaS 검색 데이터로 시장을 읽는 **에이전트 스킬 모음**입니다. Claude Code·Claude Desktop 등 스킬을 읽는 에이전트 호스트에 그대로 넣어 쓸 수 있습니다.
 
-MIT 라이선스입니다. 분석에 쓸 시장 데이터 묶음은 포함돼 있지 않습니다. 스킬은 여러분의 ListeningMind DaaS API 키로 동작합니다. HTML 리포트를 내는 스킬 7종(`forecast-season-demand` · `find-journey-leaks` · `find-taste-words` · `rank-category-brands` · `map-entry-situations` · `spot-segment-risers` · `read-search-context`)의 리포트 견본(`assets/report.example.json`)은 실측 예시입니다(조회일 2026-12-08). 견본 속 자사 · 경쟁 설정은 예시이고, 검색어와 검색 결과 화면 인용은 받은 응답 그대로입니다. 그 밖의 견본과 자가검증용 픽스처(`assets/fixtures/`)는 합성 값입니다. 또 연결 시험용 응답 견본(`plug-into-your-ai-agents`의 `assets/dryrun/`)에는 실제 응답 원문이 일부 들어 있습니다(검색어 군집과 검색 경로 응답은 계정 사용량만, 검색량 응답은 지표 수치를 가상값으로 바꿨습니다).
+MIT 라이선스입니다. 분석에 쓸 시장 데이터 묶음은 포함돼 있지 않습니다. 스킬은 여러분의 ListeningMind DaaS API 키로 동작합니다. HTML 리포트를 내는 스킬 7종(`forecast-season-demand` · `find-journey-leaks` · `find-taste-words` · `rank-category-brands` · `map-entry-situations` · `spot-segment-risers` · `read-search-context`)의 리포트 견본(`assets/report.example.json`)은 실측 예시입니다(조회일 2026-12-08 · `spot-segment-risers`는 사전 보강 수집만 2026-12-10). 견본 속 자사 · 경쟁 설정은 예시이고, 검색어와 검색 결과 화면 인용은 받은 응답 그대로입니다. 그 밖의 견본과 자가검증용 픽스처(`assets/fixtures/`)는 합성 값입니다. 또 연결 시험용 응답 견본(`plug-into-your-ai-agents`의 `assets/dryrun/`)에는 실제 응답 원문이 일부 들어 있습니다(검색어 군집과 검색 경로 응답은 계정 사용량만, 검색량 응답은 지표 수치를 가상값으로 바꿨습니다).
 
 ## 들어 있는 것
 
@@ -25,7 +25,7 @@ MIT 라이선스입니다. 분석에 쓸 시장 데이터 묶음은 포함돼 �
 | `find-taste-words` | 연관 검색어와 검색결과 화면 문구에서 감각어·감정어를 규칙 사전으로 뽑아 검색량으로 무게를 달고 함께 나오는 말끼리 취향 묶음으로 정리한다 (회피 표현 분리) · HTML 리포트 | intent_finder · keyword_info · serp |
 | `rank-category-brands` | 분야 하나의 브랜드 사전으로 브랜드별 검색량 순위·전년 동기 변화·3년 흐름을 내고, 논브랜드를 분리한 검색 점유(근사)와 한국 성별·연령별 순위를 보여준다 · HTML 리포트 | keyword_info |
 | `map-entry-situations` | 연관 검색어와 앞선 검색 경로에서 진입 상황(CEP)을 규칙 사전으로 뽑아 논브랜드 검색량·전년 동기 추세·계절성·브랜드 연결로 줄 세운 CEP 지도를 낸다 · HTML 리포트 | intent_finder · path_finder · keyword_info |
-| `spot-segment-risers` | 급부상 이슈와 연관 검색어에서 후보를 모아 한국 성별·연령 세그먼트별 급등·신규·과대 지수 대상을 줄 세운다 (일본·미국은 전체 순위만) · HTML 리포트 | trend_finder · intent_finder · keyword_info |
+| `spot-segment-risers` | 품목 아래 세그먼트 후보(사전 한정어 묶음) 가운데 지정한 고객층(한국 성별·연령) 비중이 평균보다 크고 검색이 늘고 있는 것을 줄 세운다 (일본·미국은 고객층 없이 전체 증감만) · HTML 리포트 | trend_finder · intent_finder · keyword_info |
 | `read-search-context` | 시드 검색어 하나의 앞뒤에 붙는 검색을 세션 인접 경로로 세어 갈래로 묶고, 갈래마다 무엇을 하려는 검색인지 검색 결과 화면 근거와 함께 [추정]으로 적는다 — 작년 같은 시기와의 비교는 검색량으로만 · 경로 맵 · HTML 리포트 (예산 게이트 포함) | path_finder · keyword_info · serp |
 | `lm-skill-creator` | 같은 규율을 지키는 새 스킬을 만든다 · 기존 스킬을 감사한다 | — |
 

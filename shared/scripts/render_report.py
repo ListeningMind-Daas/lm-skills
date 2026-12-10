@@ -703,15 +703,21 @@ def svg_scatter(d):
         return '<p class="note">점 없음 · 차트 생략</p>'
     W, H, L, R, T, B = 860, 380, 70, 180, 20, 50
     xs, ys = [p["x"] for p in pts], [p["y"] for p in pts]
-    x0, x1 = min(xs + [0]), max(xs) or 1; y0, y1 = min(ys + [0]), max(ys) or 1
+    xr = d.get("x_ref")                                   # 기준선(예: 비중 배수 1 = 평균) — 있으면 축 범위에 넣고 점선으로 긋는다
+    x0, x1 = min(xs + [0] + ([xr] if xr is not None else [])), max(xs + ([xr] if xr is not None else [])) or 1
+    y0, y1 = min(ys + [0]), max(ys) or 1
     pad = lambda a, b: ((b - a) * 0.08 or 1)
     x0, x1, y0, y1 = x0 - pad(x0, x1), x1 + pad(x0, x1), y0 - pad(y0, y1), y1 + pad(y0, y1)
-    sx = lambda v: L + (v - x0) / (x1 - x0) * (W - L - R)
-    sy = lambda v: T + (1 - (v - y0) / (y1 - y0)) * (H - T - B)
+    # 가장자리 점의 원과 라벨이 그림 밖으로 잘리지 않게 픽셀 여백을 둔다(원 최대 반지름 26 · 라벨 반폭)
+    mx = 26 + min(max(text_w(p.get("label")) for p in pts) / 2, 70); my = 26 + 16
+    sx = lambda v: L + mx + (v - x0) / (x1 - x0) * (W - L - R - 2 * mx)
+    sy = lambda v: T + my + (1 - (v - y0) / (y1 - y0)) * (H - T - B - 2 * my)
     smax = max((p.get("size") or 0) for p in pts) or 1
     rad = lambda s: 4 + 22 * math.sqrt(max(s or 0, 0) / smax)          # 면적 ∝ 값
     out = [f'<line x1="{L}" x2="{W - R}" y1="{sy(0):.1f}" y2="{sy(0):.1f}" class="axis"/>' if y0 < 0 < y1 else "",
            f'<line x1="{sx(0):.1f}" x2="{sx(0):.1f}" y1="{T}" y2="{H - B}" class="axis"/>' if x0 < 0 < x1 else "",
+           (f'<line x1="{sx(xr):.1f}" x2="{sx(xr):.1f}" y1="{T}" y2="{H - B}" class="axis" stroke-dasharray="4 4"/>'
+            f'<text x="{sx(xr):.1f}" y="{H - B + 14}" class="tick" text-anchor="middle">{esc(d.get("x_ref_label") or fmt(xr))}</text>') if xr is not None else "",
            f'<text x="{(L + W - R) / 2}" y="{H - 10}" class="tick" text-anchor="middle">{esc(d.get("x_label"))}</text>',
            f'<text x="16" y="{(T + H - B) / 2}" class="tick" text-anchor="middle" transform="rotate(-90 16 {(T + H - B) / 2})">{esc(d.get("y_label"))}</text>']
     boxes = []                                            # 라벨끼리 겹치면 점 아래로 옮긴다
@@ -1415,6 +1421,237 @@ def post_check(c: Check, page: str):
             c.err("출력", f"미치환 · 오류 문자열 {bad!r} 이 HTML 에 남았다")
 
 
+# ───────────────────────── 엑셀 근거 자료 (report.xlsx)
+# HTML 의 근거 자료를 표 계산기에서 다시 쓰게 같은 report.json 에서 만든다 — 사실 목록 · 지표와 계산식 · 표마다 한 장 ·
+# 그림마다 데이터 한 장 · 호출 로그 · 비용. 값은 화면 글자가 아니라 숫자 그대로 둔다(단위는 머리글에).
+# 표준 라이브러리만 쓴다(zipfile) — 스킬을 쓰는 쪽에 패키지 설치를 요구하지 않는다.
+XLSX_BAD = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def plain(text, facts=None) -> str:
+    """인라인 HTML · {{F1}} 을 표 칸 글자로 — 사실 자리는 화면과 같은 표기로 채우고 태그는 뺀다."""
+    t = "" if text is None else str(text)
+    if facts:
+        t = re.sub(r"\{\{\s*([A-Za-z]\w*)\s*\}\}", lambda m: html.unescape(fact_text(facts.get(m.group(1)))) if m.group(1) in facts else m.group(0), t)
+    t = re.sub(r"<br\s*/?>", " ", t)
+    return html.unescape(re.sub(r"<[^>]+>", "", t)).strip()
+
+
+def _xcell(ref, v, style=0):
+    if v is None or v == "":
+        return ""
+    s = f' s="{style}"' if style else ""
+    if isinstance(v, bool):
+        v = "예" if v else "아니오"
+    if isinstance(v, (int, float)) and not (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
+        if isinstance(v, int) and not style:
+            s = ' s="2"'                                  # 정수는 천 단위 쉼표
+        return f'<c r="{ref}"{s}><v>{v!r}</v></c>' if isinstance(v, float) else f'<c r="{ref}"{s}><v>{v}</v></c>'
+    txt = html.escape(XLSX_BAD.sub("", str(v)), quote=False)
+    return f'<c r="{ref}" t="inlineStr"{s}><is><t xml:space="preserve">{txt}</t></is></c>'
+
+
+def _col(n):
+    s = ""
+    while n:
+        n, r = divmod(n - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def _sheet_xml(rows, head_row=None):
+    """rows: [[값, …], …] · head_row: 굵게 칠할 머리글 줄 번호(1부터). 열 너비는 글자 수로 대강 맞춘다."""
+    width = {}
+    for row in rows:
+        for j, v in enumerate(row, 1):
+            n = len(str(v)) if v is not None else 0
+            width[j] = min(max(width.get(j, 6), n * 1.6 if re.search(r"[가-힣]", str(v or "")) else n + 2), 60)
+    cols = "".join(f'<col min="{j}" max="{j}" width="{w:.0f}" customWidth="1"/>' for j, w in sorted(width.items()))
+    body = []
+    for i, row in enumerate(rows, 1):
+        st = 1 if i == head_row else 0
+        cells = "".join(_xcell(f"{_col(j)}{i}", v, st) for j, v in enumerate(row, 1))
+        body.append(f'<row r="{i}">{cells}</row>')
+    pane = (f'<sheetViews><sheetView workbookViewId="0"><pane ySplit="{head_row}" topLeftCell="A{head_row + 1}" activePane="bottomLeft" state="frozen"/>'
+            '</sheetView></sheetViews>') if head_row else ""
+    return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f'{pane}{"<cols>" + cols + "</cols>" if cols else ""}<sheetData>{"".join(body)}</sheetData></worksheet>')
+
+
+def write_xlsx(path, sheets):
+    """sheets: [(이름, rows, 머리글 줄)] → .xlsx. 이름은 31자 · 금지 글자 없이 · 겹치지 않게 고친다."""
+    import zipfile
+    names, fixed = set(), []
+    for name, rows, head in sheets:
+        n = re.sub(r"[\[\]:*?/\\]", " ", str(name)).strip()[:31] or "표"
+        base, k = n, 2
+        while n.casefold() in names:
+            suf = f" ({k})"; n = base[:31 - len(suf)] + suf; k += 1
+        names.add(n.casefold()); fixed.append((n, rows, head))
+    ct = "".join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+                 for i in range(1, len(fixed) + 1))
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml",
+                   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+                   '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                   '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+                   f'{ct}</Types>')
+        z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+        z.writestr("xl/workbook.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                   'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+                   + "".join(f'<sheet name="{html.escape(n)}" sheetId="{i}" r:id="rId{i}"/>' for i, (n, _, _) in enumerate(fixed, 1))
+                   + "</sheets></workbook>")
+        z.writestr("xl/_rels/workbook.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   + "".join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>'
+                             for i in range(1, len(fixed) + 1))
+                   + f'<Relationship Id="rId{len(fixed) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')
+        z.writestr("xl/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+                   '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+                   '<fill><patternFill patternType="solid"><fgColor rgb="FFEEF2F6"/></patternFill></fill></fills>'
+                   '<borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+                   '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+                   '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+                   '<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
+                   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
+        for i, (_, rows, head) in enumerate(fixed, 1):
+            z.writestr(f"xl/worksheets/sheet{i}.xml", _sheet_xml(rows, head))
+    return [n for n, _, _ in fixed]
+
+
+META_ROWS = (("title", "제목"), ("takeaway", "말하는 것"), ("period", "기간"), ("unit", "단위"), ("method", "방법"), ("source", "출처"), ("limits", "한계"))
+
+
+def _meta_rows(b, facts, gl, where):
+    m = b.get("meta") or {}
+    out = [["위치", where]]
+    if b.get("caption"):
+        out.append(["표 제목", plain(b.get("caption"), facts)])
+    out += [[lab, plain(screen_words(m.get(k), gl), facts)] for k, lab in META_ROWS if m.get(k) not in (None, "")]
+    return out + [[]]
+
+
+def _chart_rows(b):
+    """그림 데이터 → 표. 그림이 그린 값을 그대로(지수 · 원값 둘 다 있으면 둘 다)."""
+    d, kind = b.get("data") or {}, b.get("chart")
+    if kind == "line":
+        series = d.get("series") or []
+        head = ["x"] + [s.get("name") for s in series]
+        rows = [[x] + [(s.get("values") or [None] * len(d.get("x") or []))[i] if i < len(s.get("values") or []) else None for s in series]
+                for i, x in enumerate(d.get("x") or [])]
+        out = [head] + rows
+        raw = d.get("raw")
+        if isinstance(raw, dict) and raw.get("columns") and raw.get("rows"):
+            out += [[], ["원값"], [c.get("label", c.get("key")) for c in raw["columns"]]] + [[r.get(c["key"]) for c in raw["columns"]] for r in raw["rows"]]
+        return out
+    if kind == "bar":
+        absv = d.get("abs") or []
+        head = ["항목", f"값({d.get('value_unit')})" if d.get("value_unit") else "값"] + (["절대량"] if absv else [])
+        return [head] + [[l, (d.get("values") or [None] * 0 + [None])[i] if i < len(d.get("values") or []) else None]
+                         + ([absv[i] if i < len(absv) else None] if absv else []) for i, l in enumerate(d.get("labels") or [])]
+    if kind == "heatmap":
+        cols, vals, raw = d.get("cols") or [], d.get("values") or [], d.get("raw") or []
+        out = [[""] + cols] + [[r] + list(vals[i] if i < len(vals) else []) for i, r in enumerate(d.get("rows") or [])]
+        if raw:
+            out += [[], ["원값"], [""] + cols] + [[r] + list(raw[i] if i < len(raw) else []) for i, r in enumerate(d.get("rows") or [])]
+        return out
+    if kind == "scatter":
+        return [["항목", d.get("x_label") or "x", d.get("y_label") or "y", d.get("size_label") or "크기"]] + \
+               [[p.get("label"), p.get("x"), p.get("y"), p.get("size")] for p in d.get("points") or []]
+    if kind == "flow":
+        stages, nodes = d.get("stages") or [], d.get("nodes") or []
+        lab = {n.get("id"): n.get("label") for n in nodes}
+        head = ["단계", "검색어", d.get("value_label") or "값", d.get("count_label") or "수", "이어지는 앞 검색어", "증감(%)", "증감(절대)", "비고", "묶음"]
+        rows = []
+        for n in nodes:
+            tag = n.get("tag") or {}
+            st = n.get("stage")
+            rows.append([stages[st] if isinstance(st, int) and 0 <= st < len(stages) else st, n.get("label"), n.get("value"), n.get("count"),
+                         lab.get(n.get("parent")), tag.get("pct"), tag.get("abs"), n.get("note") or tag.get("text"), n.get("group")])
+        return [head] + rows
+    return [["그림 데이터"], [json.dumps(d, ensure_ascii=False)[:30000]]]
+
+
+def _walk_blocks(blocks, where):
+    for b in blocks or []:
+        yield b, where
+        if b.get("type") == "details":
+            yield from _walk_blocks(b.get("blocks"), f"{where} › {plain(b.get('summary'))}")
+        if b.get("type") == "message" and isinstance(b.get("chart"), dict):
+            yield {**b["chart"], "type": "chart"}, f"{where} › {plain(b.get('head'))}"
+
+
+def workbook_sheets(r: dict) -> list:
+    """report.json → 시트 목록. HTML 과 같은 사실 · 표 · 그림 · 호출에서 만든다."""
+    facts, meta = r.get("facts") or {}, r.get("meta") or {}
+    sc, pv = r.get("scope") or {}, r.get("provenance") or {}
+    gl = sc.get("gl")
+    by = {m.get("id"): m for m in r.get("metrics") or []}
+    tables, charts = [], []
+    for s in r.get("sections") or []:
+        where = plain(s.get("title"), facts)
+        for b, w in _walk_blocks(s.get("blocks"), where):
+            if b.get("type") == "table":
+                tables.append((b, w))
+            elif b.get("type") == "chart":
+                charts.append((b, w))
+    win = sc.get("windows") or {}
+    guide = [["항목", "내용"], ["제목", plain(meta.get("title"))], ["부제", plain(screen_words(meta.get("subtitle"), gl))],
+             ["스킬", f'{meta.get("skill") or ""} {meta.get("version") or ""}'.strip()], ["경계", plain(r.get("boundary"), facts)],
+             ["조회일", sc.get("collected_at")], ["데이터 마지막 달", sc.get("latest_month")], ["국가", gl_label(gl) if gl else None],
+             ["고른 기준", plain(screen_words(sc.get("selection"), gl))], ["빠진 것", plain(sc.get("missing"))], ["뺀 것", plain(sc.get("excluded"))]]
+    guide += [[f"비교 창 · {k}", v] for k, v in win.items()]
+    guide += [[], ["이 파일", "리포트(HTML)와 같은 입력에서 만든 근거 자료입니다. 값은 숫자 그대로 두고 단위는 머리글에 적었습니다."],
+              ["시트", "사실 목록 · 지표와 계산식 · 표마다 한 장 · 그림마다 데이터 한 장 · 호출 로그 · 비용"]]
+    sheets = [("읽는 법", guide, 1)]
+    frows = [["ID", "값", "단위", "화면 표기"] + (["지표", "구분"] if by else []) + ["라벨", "계산", "출처"]]
+    for k, f in facts.items():
+        m = by.get(f.get("metric")) or {}
+        frows.append([k, f.get("value"), f.get("unit"), html.unescape(fact_text(f))] + ([m.get("name"), m.get("kind")] if by else [])
+                     + [f.get("label"), plain(screen_words(f.get("calc"), gl)), plain(screen_words(f.get("source"), gl))])
+    sheets.append(("사실 목록", frows, 1))
+    if by:
+        names = {m.get("id"): m.get("name") for m in r.get("metrics") or []}
+        mrows = [["지표 ID", "지표", "구분", "출처", "입력", "산술식", "기준", "단위", "사실"]]
+        for m in r.get("metrics") or []:
+            mrows.append([m.get("id"), m.get("name"), m.get("kind"), plain(screen_words(m.get("source"), gl)),
+                          " · ".join(str(names.get(i, i)) for i in m.get("inputs") or []), plain(screen_words(m.get("formula"), gl)),
+                          m.get("threshold"), m.get("unit"), ", ".join(k for k, f in facts.items() if f.get("metric") == m.get("id"))])
+        sheets.append(("지표와 계산식", mrows, 1))
+    for n, (b, w) in enumerate(tables, 1):
+        cols = b.get("columns") or []
+        unit_of = lambda c: "%" if c.get("role") == "pct_change" else c.get("unit", "")
+        head = [f'{plain(c.get("label", c.get("key")))}' + (f"({unit_of(c)})" if unit_of(c) else "") for c in cols]
+        has_note = any(x.get("note") for x in b.get("rows") or [])
+        top = _meta_rows(b, facts, gl, w)
+        rows = [[x.get(c["key"]) if isinstance(x.get(c["key"]), (int, float)) else plain(x.get(c["key"]), facts) for c in cols]
+                + ([plain(x.get("note"), facts)] if has_note else []) for x in b.get("rows") or []]
+        sheets.append((f"표 {n} {plain(b.get('caption') or (b.get('meta') or {}).get('title') or '')}"[:31],
+                       top + [head + (["비고"] if has_note else [])] + rows, len(top) + 1))
+    for n, (b, w) in enumerate(charts, 1):
+        top = _meta_rows(b, facts, gl, w)
+        sheets.append((f"그림 {n} {plain((b.get('meta') or {}).get('title') or '')}"[:31], top + _chart_rows(b), len(top) + 1))
+    ccols = SCREEN_CALL_COLS + [("purpose", "목적"), ("reused_from", "재사용")]
+    crow = lambda cl: [tool_label(cl.get(k)) if k == "tool" else screen_words(cl.get(k), gl) if k == "params" and cl.get(k) is not None
+                       else cl.get(k) for k, _ in ccols]
+    sheets.append(("호출 로그", [[lab for _, lab in ccols]] + [crow(cl) for cl in pv.get("calls") or []], 1))
+    cs = cost_summary(pv)
+    unit = cs["unit"]
+    cost = [["항목", "값", "설명"], ["이번 산출물 소진", cs["total"], f"{unit} · 호출 {cs['calls']}건의 비용 합"], ["재사용 호출", cs["reused"], "건 (비용 0)"],
+            ["견적", cs["estimate"], unit], ["월간 누적", cs["monthly_used"], f"{unit} · 이번 달 계정 전체 사용량(잔여량 아님)"], [],
+            ["도구", "호출", f"비용({unit})"]]
+    tools = {}
+    for k, v in cs["by_tool"].items():
+        x = tools.setdefault(tool_label(k), {"calls": 0, "cost": 0}); x["calls"] += v["calls"]; x["cost"] += v["cost"]
+    cost += [[k, v["calls"], v["cost"]] for k, v in tools.items()]
+    cost += [[], ["단계", "호출", f"비용({unit})"]] + [[k, v["calls"], v["cost"]] for k, v in cs["by_step"].items()]
+    sheets.append(("비용", cost, 1))
+    return sheets
+
+
 def main():
     for s in (sys.stdout, sys.stderr):
         try:
@@ -1432,6 +1669,7 @@ def main():
     ap.add_argument("--no-chart-settings", action="store_true", help="회사 차트 설정을 쓰지 않고 기본 표기로 그린다")
     ap.add_argument("--metrics", help="지표 정의서 JSON(없으면 스킬 폴더 references/metrics.json)")
     ap.add_argument("--no-metrics", action="store_true", help="지표 정의서를 붙이지 않는다")
+    ap.add_argument("--no-xlsx", action="store_true", help="근거 자료 엑셀(<이름>.xlsx)을 쓰지 않는다")
     a = ap.parse_args()
     if a.schema:
         print(SCHEMA); return 0
@@ -1483,9 +1721,15 @@ def main():
         for cl in pv.get("calls") or []:
             w.writerow([cl.get(k) for k, _ in CALL_COLS] + [cl.get("purpose"), cl.get("reused_from")])
     out.with_suffix(".cost.json").write_text(json.dumps(cost_summary(pv), ensure_ascii=False, indent=1), encoding="utf-8")
+    # 근거 자료 엑셀 — 사실 목록 · 지표와 계산식 · 표 · 그림 데이터 · 호출 로그 · 비용을 같은 입력에서
+    xl = None
+    if not a.no_xlsx:
+        xl = out.with_suffix(".xlsx")
+        write_xlsx(xl, workbook_sheets(r))
     cs = cost_summary(r.get("provenance") or {})
     print(f"렌더: {out} · 섹션 {len(r.get('sections') or []) + 1} · 사실 {len(r.get('facts') or {})}"
           f" · 호출 {cs['calls']}건 · 소진 {cs['total']:,} → {out.with_suffix('.calls.csv').name} · {out.with_suffix('.cost.json').name}"
+          + (f" · {xl.name}" if xl else "")
           + (f" · 경고 {len(c.warnings)}" if c.warnings else "") + (f" · 회사 양식 {sf.name}" if css else ""))
     return 0
 

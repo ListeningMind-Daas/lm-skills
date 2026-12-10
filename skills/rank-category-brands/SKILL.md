@@ -22,7 +22,7 @@ description: |
   "시장 점유율"을 요청받아도 검색량 기준 근사로 고쳐 말하고 진행한다.
 license: MIT
 metadata:
-  version: "0.4.1"
+  version: "0.5.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly,share,report; traps=T1,T2,T3,T4,T5,T6,T8 -->
@@ -424,7 +424,7 @@ keyword_map_{category}.csv — 2단 응답 행 + 1단에만 있는 행 (귀속 �
 실측 예시는 러닝화 · kr 을 STEP 2~7대로 돌려 독립 검토를 통과한 해석으로 `build_report.py assemble --require-review`가 만든 것이며, 자사(아식스)는 예시로 둔 설정이다.
 실측 예시에 쓴 브랜드 사전은 `assets/brands.running-shoes-kr.example.json`의 브랜드 9개에 모델 이름을 브랜드마다 2개씩 넣은 것이다(키트 예시 사전은 세 브랜드에 1개씩 · 쓴 범위는 견본의 답 문장 · 위험 줄 · 데이터 범위에 적혀 있다).
 `assets/fixtures/report.expected.json`은 합성 픽스처와 그 해석 · 검토 기록으로 조립한 기대 파일이고, 부제 앞의 «합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님»은 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
-렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
+렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`), 근거 자료 엑셀(`report.xlsx` · 사실 목록 · 지표와 계산식 · 표와 그림 데이터 · 호출 로그 · 비용)이 함께 나온다.
 
 첫 화면 경계 문장(`boundary`): «{분석 월}까지의 {품목} 품목 브랜드 검색 관심 순위입니다. 판매 · 원인 · 기준월 이후 변화는 관측하지 않았습니다.»
 (+ 자사가 예시 설정이면 `assemble --own-example`로 «자사 ○○는 예시로 둔 설정입니다» · 자사 브랜드가 없으면 «자사 관점은 생략했습니다» · 별칭 누락 의심이 있으면 «브랜드 없는 검색의 비중은 판정을 보류했습니다» · 검토 PASS 전이면 초안 표시)

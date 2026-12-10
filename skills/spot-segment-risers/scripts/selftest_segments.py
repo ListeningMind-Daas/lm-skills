@@ -54,8 +54,11 @@ def consulting_faults(rj, html_path):
     if summ.get("kind") != "summary" or summ.get("fold"):
         out.append("첫 섹션이 펼친 요약이 아니다")
     bl = summ.get("blocks") or []
-    if not bl or bl[0].get("type") != "chart" or bl[0].get("chart") != "bar" or len((bl[0].get("data") or {}).get("labels") or []) < 2:
-        out.append("요약 첫 블록이 세그먼트 후보 전체를 같은 축으로 보이는 막대가 아니다")
+    bars = [b for b in bl if b.get("chart") == "bar"]
+    if not bl or bl[0].get("type") != "chart" or not bars or len((bars[0].get("data") or {}).get("labels") or []) < 2:
+        out.append("요약이 그림으로 시작하지 않거나 세그먼트 후보 전체를 같은 축으로 보이는 막대가 없다")
+    if any(b.get("chart") == "scatter" for b in bl) and bl[0].get("chart") != "scatter":
+        out.append("고객층 비중 배수 그림이 있는데 첫 그림이 아니다")
     if any(b.get("chart") == "scatter" and not (b.get("data") or {}).get("size_label") for b in bl):
         out.append("점그림에 크기 범례가 없다")
     cnt = lambda t_: sum(1 for b in bl if b.get("type") == t_)
@@ -92,8 +95,8 @@ def mini_analysis(out_dir, path):
     line = lambda k: f"{k['segment']} 후보의 값은 {{{{{k['facts'][0]}}}}}입니다."
     an = {"lede": "첫 세그먼트 후보부터 기획에 올리기를 권하는 가설입니다.", "headings": {"summary": "시험용 결론 한 줄입니다"},
           "support": [line(k1), line(k2)],
-          "messages": [{"about": [k["id"]], "head": f"{k['segment']} 후보를 다룹니다", "points": [line(k), "시험용 사실 줄입니다."],
-                        "so_what": "기획 후보로 둘 만합니다 (가설)"} for k in (k1, k2)],
+          "messages": [{"about": [k["id"]], "head": f"{k['segment']} 후보를 {w} 다룹니다", "points": [line(k), "시험용 사실 줄입니다."],
+                        "so_what": "기획 후보로 둘 만합니다 (가설)"} for k, w in ((k1, "먼저"), (k2, "다음으로"))],
           "implication": {"html": "첫 후보부터 검토하기를 권합니다.", "unreviewed": ["판매량"]},
           "actions": [{"id": "A1", "title": f"{k1['segment']} 후보에 콘텐츠 배정", "target": k1["segment"], "why": "시험용 근거",
                        "metric": "월 검색량", "expand": "증가 유지", "stop": "증가 중단"}]}
@@ -156,13 +159,15 @@ def g9_fixtures(t):
             row("한도윤", 3000, 30000), row("레더 백팩", 4000, 4100), row("가방 추천", 3500, 3500)]
     kw = {"result": "OK", "request_at": "2026-10-15T00:00:00Z", "cost_detail": {"total_cost": 60},
           "request_detail": {"keywords": [d["keyword"] for d in data], "gl": "kr", "data_type": "all"}, "data": data}
-    for name, o in (("g9_tf.json", tf), ("g9_if.json", ifd), ("g9_kw.json", kw)):
+    th = {"themes": [{"name": "소재", "pattern": "레더|가죽"}, {"name": "부품", "pattern": "스트랩"}], "brands": []}
+    th2 = {"themes": th["themes"] + [{"name": "협업", "pattern": "한도윤"}], "brands": []}     # 승격한 사람은 사전에도 묶음을 더한다
+    for name, o in (("g9_tf.json", tf), ("g9_if.json", ifd), ("g9_kw.json", kw), ("g9_themes.json", th), ("g9_themes2.json", th2)):
         (t / name).write_text(json.dumps(o, ensure_ascii=False), encoding="utf-8")
 
 
 def g9(t, SC, SR, BR, RR, F):
     g9_fixtures(t)
-    seg = ["--gl", "kr", "--gender", "m", "--age", "a50", "--category", "g9"]
+    seg = ["--gl", "kr", "--gender", "m", "--age", "a50", "--category", "g9", "--themes", "g9_themes.json"]
     # ① 기본 — 승격 없음
     rc, out = run([SC, "collect", "--tf", "g9_tf.json", "--intent", "g9_if.json", "-o", "g9_c.json",
                    "--sources-out", "g9_s.csv", "--ledger", "g9_led.json"], t)
@@ -186,9 +191,9 @@ def g9(t, SC, SR, BR, RR, F):
     if rc != 0:
         F.append(("G9", f"segment_risers exit {rc}", out[-300:])); return
     _, rows = read(t / "g9o" / "segment_keywords_g9.csv")
-    _, erows = read(t / "g9o" / "segment_entities_g9.csv")
+    _, erows = read(t / "g9o" / "segment_groups_g9.csv")
     S = json.loads((t / "g9o" / "segment_summary_g9.json").read_text(encoding="utf-8"))
-    R, E = {r["keyword"]: r for r in rows}, {r["entity"]: r for r in erows}
+    R = {r["keyword"]: r for r in rows}
     h = R["한도윤"]
     if h["rank_surge"] or h["rank_overindex"] or not h["tabs"].startswith("범위 미확인"):
         F.append(("G9", "범위 미확인 인명 이슈가 순위에 들어갔거나 표에서 보류 표시가 없다", str(h)[:250]))
@@ -197,12 +202,12 @@ def g9(t, SC, SR, BR, RR, F):
     held = {x["keyword"]: x for x in S.get("scope_held", [])}
     if "급등" not in (held.get("한도윤") or {}).get("would_tabs", []):
         F.append(("G9", "summary.scope_held 에 «급등 기준 충족이지만 보류»가 남지 않았다", str(S.get("scope_held"))[:200]))
-    if E["한도윤"]["headline_ok"] != "아니오" or E["한도윤"]["rank_entity"] or "한도윤" in S["entities_small"]:
-        F.append(("G9", "범위 미확인 대상이 헤드라인 순위에 들어갔거나 «기저 미달»로 잘못 분류됐다", str(E["한도윤"])[:200]))
+    if any("한도윤" in e["keywords"] for e in erows) or "범위 미확인 검색어 1개" not in next((e["note"] for e in erows if e["group"] == "일반어"), ""):
+        F.append(("G9", "범위 미확인 검색어가 묶음 합계에 들어갔거나 뺀 사실이 묶음 메모에 없다", str(erows)[:300]))
     if not h["issue_timing"].startswith("창 이후") or not R["가방 스트랩 교체"]["issue_timing"].startswith("창 안"):
         F.append(("G9", "창 끝보다 뒤 이슈를 «원인 근거 아님»으로 가르지 않았다(P1)",
                   f"{h['issue_timing']} / {R['가방 스트랩 교체']['issue_timing']}"))
-    if R["가방 스트랩 교체"]["over_index"] == "" or S["pool_size"] != 5:
+    if R["가방 스트랩 교체"]["over_index"] == "" or S["pool_size"].get("g9") != 5:
         F.append(("G9", "범위 미확인 행이 과대 지수 기준 풀에 들어갔다", f"pool {S['pool_size']}"))
     base = br_args("g9o/segment_summary_g9.json", "g9_led.json")
     rc, out = run([BR, "brief", *base], t)
@@ -236,7 +241,8 @@ def g9(t, SC, SR, BR, RR, F):
     if not {r["keyword"]: r["scope"] for r in srows2}.get("한도윤", "").startswith("승격")             or (led2.get("scope") or {}).get("promoted") != ["한도윤"] or (led2.get("scope") or {}).get("include") != "한도윤":
         F.append(("G9", "--include 승격이 근거 CSV · 원장에 기록되지 않았다", str(led2.get("scope"))[:200]))
     run([SC, "ledger", "g9_kw.json", "--ledger", "g9_led2.json"], t)
-    run([SR, "g9_kw.json"] + seg + ["--sources", "g9_s2.csv", "-d", "g9p"], t)
+    seg2 = [x if x != "g9_themes.json" else "g9_themes2.json" for x in seg]
+    run([SR, "g9_kw.json"] + seg2 + ["--sources", "g9_s2.csv", "-d", "g9p"], t)
     _, prow = read(t / "g9p" / "segment_keywords_g9.csv")
     if {r["keyword"]: r for r in prow}["한도윤"]["rank_surge"] != "1":
         F.append(("G9", "collect --include 로 승격한 후보가 순위에 들지 않았다", ""))
@@ -249,7 +255,12 @@ def g9(t, SC, SR, BR, RR, F):
     if "승격" not in (rj2.get("scope") or {}).get("excluded", "") or "승격" not in json.dumps((rj2.get("sections") or [{}])[0], ensure_ascii=False):
         F.append(("G9", "승격이 리포트 범위 · 위험 문장에 기록되지 않았다", out[-200:]))
     # ③ segment_risers --include(사후 승격 · 0크레딧) → summary.scope_promoted
-    run([SR, "g9_kw.json"] + seg + ["--sources", "g9_s.csv", "--include", "한도윤", "-d", "g9q"], t)
+    run([SR, "g9_kw.json"] + seg2 + ["--sources", "g9_s.csv", "--include", "한도윤", "-d", "g9q"], t)
+    run([SR, "g9_kw.json"] + seg + ["--sources", "g9_s2.csv", "-d", "g9u"], t)       # 승격했지만 사전에 없으면 분류 밖 — 순위에 들지 않는다
+    _, urow = read(t / "g9u" / "segment_keywords_g9.csv")
+    uh = {r["keyword"]: r for r in urow}["한도윤"]
+    if uh["group_kind"] != "분류 밖" or uh["rank_surge"]:
+        F.append(("G9", "사전 한정어에 걸리지 않은 검색어(분류 밖)가 검색어 순위에 들었다", str(uh)[:200]))
     Sq = json.loads((t / "g9q" / "segment_summary_g9.json").read_text(encoding="utf-8"))
     if Sq.get("scope_promoted") != ["한도윤"] or not Sq["tabs"]["surge"] or Sq["tabs"]["surge"][0]["keyword"] != "한도윤":
         F.append(("G9", "segment_risers --include 사후 승격이 순위 · summary.scope_promoted 에 반영되지 않았다",
@@ -311,23 +322,34 @@ def main():
             F.append(("G3", "스크린이 volume_avg × 3 ≥ 3000 을 지키지 않았다", str(sent)))
         if "미반환 1 [데이터 공백]" not in out:
             F.append(("G3", "미반환 후보가 [데이터 공백]으로 집계되지 않았다", out[-300:]))
+        rc, out = run([SC, "screen", "ads_metrics_kr.json", "--candidates", "candidates.json", "--gate", "3000", "--max-all", "4",
+                       "-o", "capped.json", "--rules", RULES, "--themes", "themes.json"], t)
+        capped = json.loads((t / "capped.json").read_text(encoding="utf-8")) if rc == 0 else []
+        from segment_dict import KIND_SEG, classify, load_themes
+        TH = load_themes(t / "themes.json")
+        if len(capped) != 4 or not all(classify(k, TH)["kind"] == KIND_SEG for k in capped) or "사전에 걸린 후보" not in out:
+            F.append(("G3", "상세 조회 상한 안에 세그먼트 사전에 걸린 후보가 먼저 들지 않았다(검색량 큰 일반어 · 브랜드가 자리를 먹음)", str(capped)))
+        rc, out = run([SC, "screen", "ads_metrics_kr.json", "--candidates", "candidates.json", "--gate", "3000", "--max-all", "4",
+                       "-o", "capped0.json", "--rules", RULES], t)
+        if "세그먼트 사전 없음" not in out:
+            F.append(("G3", "사전 없이 상한을 검색량 순으로만 채웠는데 경고가 없다", out[-200:]))
         run([SC, "ledger", "kw_all_kr.json", "--ledger", "ledger.json"], t)
 
         # G4
-        rc, out = run([SR, "kw_all_kr.json", "--gl", "kr", "--gender", "f", "--age", "a20s", "--category", "kr",
+        rc, out = run([SR, "kw_all_kr.json", "--themes", "themes.json", "--gl", "kr", "--gender", "f", "--age", "a20s", "--category", "kr",
                        "--sources", "candidate_sources.csv", "--rules", RULES, "--requested", "all_candidates.json", "-d", "out"], t)
         if rc != 0:
             F.append(("G4", f"segment_risers exit {rc}", out[-400:]))
         else:
             hdr, rows = read(t / "out" / "segment_keywords_kr.csv")
-            ehdr, erows = read(t / "out" / "segment_entities_kr.csv")
+            ehdr, erows = read(t / "out" / "segment_groups_kr.csv")
             S = json.loads((t / "out" / "segment_summary_kr.json").read_text(encoding="utf-8"))
             R = {r["keyword"]: r for r in rows}
-            E = {r["entity"]: r for r in erows}
+            E = {(r["item"], r["group"]): r for r in erows}
             if hdr != doc_columns("segment_keywords_{category}.csv"):
                 F.append(("G8", "SKILL.md segment_keywords 컬럼 ≠ 실제 출력", f"{hdr}"))
-            if ehdr != doc_columns("segment_entities_{category}.csv"):
-                F.append(("G8", "SKILL.md segment_entities 컬럼 ≠ 실제 출력", f"{ehdr}"))
+            if ehdr != doc_columns("segment_groups_{category}.csv"):
+                F.append(("G8", "SKILL.md segment_groups 컬럼 ≠ 실제 출력", f"{ehdr}"))
             doc_s = doc_columns("segment_summary_{category}.json")
             if doc_s is None or [k for k in doc_s if k not in S] or [k for k in S if k not in doc_s]:
                 F.append(("G8", "SKILL.md segment_summary 키 ≠ 실제 출력", f"{list(S)} / {doc_s}"))
@@ -338,7 +360,7 @@ def main():
                 F.append(("G4", "기저 폭발 행이 summary.exploded_out 에 없다 — 반대 근거로 못 적는다", ""))
             if R["톤업 선크림"]["rank_surge"] != "1":
                 F.append(("G4", "세그먼트 절대 증가 1위가 톤업 선크림이 아니다", R["톤업 선크림"]["rank_surge"]))
-            if not R["남자 선크림"]["gate_status"].startswith("세그먼트 기저 미달") or R["남자 선크림"]["rank_surge"]:
+            if not R["남자 선크림"]["gate_status"].startswith("고객층 기저 미달") or R["남자 선크림"]["rank_surge"]:
                 F.append(("G4", "전체로는 크지만 세그먼트 기저가 작은 행이 순위에 남았다", R["남자 선크림"]["gate_status"]))
             n = R["선스틱 신상"]
             if n["is_newcomer"] != "예" or n["rank_newcomer"] != "1" or n["yoy"] or n["first_active_month"] != "2026-01":
@@ -352,24 +374,40 @@ def main():
                 F.append(("G4", "비교 창 결측 월을 0으로 합산했다(T6)", R["선쿠션"]["gate_status"]))
             if not R["쿨링 선크림"]["provisional"].startswith("잠정"):
                 F.append(("G4", "마지막 달 급락으로 급등 판정이 갈리는데 «잠정»이 없다(T2)", str(R["쿨링 선크림"])[:200]))
-            if R["마스크 쿠션"]["rank_overindex"] or "마스크 쿠션" not in S["small_overindex_out"]:
-                F.append(("G4", "작은 볼륨의 과대 지수(비중 100%)가 순위에 들어갔다(T4)", R["마스크 쿠션"]["over_index"]))
+            run([SR, "kw_all_kr.json", "--themes", "themes.json", "--gl", "kr", "--gender", "f", "--age", "a20s", "--category", "kr",
+                 "--rules", RULES, "--min-pool", "4", "-d", "outmp"], t)      # 쿠션 품목에도 평균이 나오게 기준 풀을 낮춰 본다
+            Smp = json.loads((t / "outmp" / "segment_summary_kr.json").read_text(encoding="utf-8"))
+            _, mrows = read(t / "outmp" / "segment_keywords_kr.csv")
+            mk = {r["keyword"]: r for r in mrows}["마스크 쿠션"]
+            if mk["rank_overindex"] or not mk["over_index"] or "마스크 쿠션" not in Smp["small_overindex_out"]:
+                F.append(("G4", "작은 볼륨의 과대 지수(비중 100%)가 순위에 들어갔다(T4)", mk["over_index"]))
             if S["data_ref_month"] != "2026-09" or R["톤업 선크림"]["window_end"] != "2026-08":
                 F.append(("G4", "기준월을 응답에서 읽지 않았거나 마지막 달 제외가 기본이 아니다(T1·T2)", S["data_ref_month"]))
-            if E["글로우 쿠션"]["headline_ok"] != "아니오" or E["글로우 쿠션"]["rank_entity"]:
-                F.append(("G4", "세그먼트 기저가 작은 대상이 헤드라인 순위에 들어갔다(T4)", str(E["글로우 쿠션"])[:200]))
-            if "선크림" not in E or "선크림 추천" not in E["선크림"]["keywords"]:
-                F.append(("G4", "불용어 규칙으로 «선크림 추천»이 대상 «선크림»에 묶이지 않았다", str(list(E))))
+            gw = E.get(("쿠션", "사용감"), {})
+            if gw.get("headline_ok") != "아니오" or gw.get("rank_group"):
+                F.append(("G4", "고객층 기저가 작은 세그먼트 후보가 순위에 들어갔다(T4)", str(gw)[:200]))
+            core = E.get(("선크림", "일반어"), {})
+            if core.get("group_kind") != "분류 밖" or "선크림 추천" not in core.get("keywords", "") or core.get("rank_group"):
+                F.append(("G4", "사전 한정어에 걸리지 않은 품목 이름 · 일반어가 «분류 밖»으로 묶이지 않았거나 순위에 들었다", str(core)[:200]))
+            if E.get(("선크림", "톤업"), {}).get("rank_group") != "1" or E.get(("선크림", "톤업"), {}).get("group_kind") != "세그먼트 후보":
+                F.append(("G4", "선크림 아래 세그먼트 후보 순위 1위가 톤업이 아니다", str(E.get(("선크림", "톤업")))[:200]))
+            if R["선쿠션"]["item"] != "선크림" or R["선쿠션"]["group"] != "제형" or R["쿠션 팩트 추천"]["item"] != "쿠션":
+                F.append(("G4", "품목 · 세그먼트 후보 분류가 사전(품목 순서 · 테마의 품목 제한)을 따르지 않았다",
+                          f"{R['선쿠션']['item']}/{R['선쿠션']['group']} · {R['쿠션 팩트 추천']['item']}"))
+            if set(S["baseline_share"]) != {"선크림"} or not any("쿠션" in n and "비중 배수를 내지 않습니다" in n for n in S["notes"]):
+                F.append(("G4", "비중 배수의 평균이 품목마다 따로 나오지 않았다(검색어가 적은 품목은 내지 않는다)", str(S["baseline_share"])))
+            if R["쿠션 팩트 추천"]["over_index"]:
+                F.append(("G4", "평균이 없는 품목(쿠션)에 비중 배수가 나왔다", R["쿠션 팩트 추천"]["over_index"]))
 
         # G5 jp
         run([SC, "ledger", "kw_all_jp.json", "--ledger", "ledger_jp.json"], t)
-        rc, out = run([SR, "kw_all_jp.json", "--gender", "f", "--age", "a20s", "--category", "jp", "-d", "outjp"], t)
+        rc, out = run([SR, "kw_all_jp.json", "--themes", "themes_jp.json", "--gender", "f", "--age", "a20s", "--category", "jp", "-d", "outjp"], t)
         if rc != 0:
             F.append(("G5", f"jp exit {rc}", out[-300:]))
         else:
             _, jrows = read(t / "outjp" / "segment_keywords_jp.csv")
             SJ = json.loads((t / "outjp" / "segment_summary_jp.json").read_text(encoding="utf-8"))
-            if SJ["segment"]["applied"] or not any("사양" in n for n in SJ["notes"]):
+            if SJ["audience"]["applied"] or not any("사양" in n for n in SJ["notes"]):
                 F.append(("G5", "jp 에서 세그먼트를 적용했거나 «데이터 사양» 메모가 없다", str(SJ["notes"])))
             if any(r["over_index"] or r["rank_overindex"] for r in jrows):
                 F.append(("G5", "jp 에서 과대 지수가 나왔다(demography 없음)", ""))
@@ -392,7 +430,7 @@ def main():
             F.append(("G6", "알 수 없는 모양을 «형식 확인 필요»로 막지 않았다", st4))
 
         # G6b — kr 이고 세그먼트가 전체면 과대 지수 없음
-        rc, out = run([SR, "kw_all_kr.json", "--gl", "kr", "--category", "kr_all", "--rules", RULES, "-d", "outall"], t)
+        rc, out = run([SR, "kw_all_kr.json", "--themes", "themes.json", "--gl", "kr", "--category", "kr_all", "--rules", RULES, "-d", "outall"], t)
         _, arows = read(t / "outall" / "segment_keywords_kr_all.csv")
         if any(r["over_index"] for r in arows) or "비중 배수는 계산하지 않고" not in out:
             F.append(("G6", "세그먼트 전체(all/all)인데 과대 지수를 냈다", out[-200:]))
@@ -400,7 +438,8 @@ def main():
         # G7 리포트 — 후보 → 해석 → 검토 → 조립
         AN, RV, EX = FIX / "analysis.json", FIX / "review.json", HERE.parent / "assets" / "report.example.json"   # EX = 실측 예시
         EXP = FIX / "report.expected.json"                     # 합성 픽스처를 조립한 기대 출력
-        kr, jp = br_args("out/segment_summary_kr.json", "ledger.json"), br_args("outjp/segment_summary_jp.json", "ledger_jp.json")
+        kr = br_args("out/segment_summary_kr.json", "ledger.json") + ["--item", "선크림"]
+        jp = br_args("outjp/segment_summary_jp.json", "ledger_jp.json") + ["--item", "日焼け止め"]
         ck = lambda ok, why, d="": F.append(("G7", why, d)) if not ok else None
         if (t / "out/segment_summary_kr.json").is_file():
             rc, out = run([BR, "brief", *kr], t)
@@ -408,18 +447,24 @@ def main():
                "brief 가 해석 입력 · 사실 · 후보 · 작성 틀을 내지 않는다", out[-300:])
             K = json.loads((t / "out" / "candidates.json").read_text(encoding="utf-8")) if rc == 0 else []
             kinds = {(k["segment"], k["kind"]) for k in K}
-            ck({("톤업 선크림", "faster"), ("톤업 선크림", "share"), ("톤업 선크림", "lean"), ("쿠션", "opposite"), ("선크림", "share"), ("선스틱", "new")} <= kinds
-               and not any(k["segment"] in ("글로우 쿠션", "남자 선크림", "마스크 쿠션", "선쿠션") for k in K),
-               "합계와 다르게 움직이는 세그먼트 후보가 틀린다(작년 값이 작은 묶음은 후보에서 뺀다 T4)", sorted(kinds))
+            ck({("톤업", "faster"), ("톤업", "share"), ("톤업", "lean"), ("사용감", "faster"), ("사용감", "lean"), ("제형", "new"), ("제형", "lean")} <= kinds
+               and not any(k["segment"] in ("남성·아기", "일반어", "사용감 쿠션") for k in K),
+               "합계와 다르게 움직이는 세그먼트 후보가 틀린다(작년 값이 작은 묶음 · 분류 밖 묶음 · 다른 품목은 후보에서 뺀다)", sorted(kinds))
             st = {(k["segment"], k["kind"]): (k["strength"], k["why_weak"]) for k in K}
-            ck(st.get(("톤업 선크림", "faster"), ("",))[0] == "낮음" and st.get(("톤업 선크림", "share"), ("",))[0] == "중간"
-               and st.get(("선스틱", "new"), ("",))[0] == "낮음" and "잠정" not in st.get(("쿨링 선크림", "faster"), ("", "잠정"))[1]
-               and "마지막 달" in st.get(("쿨링 선크림", "faster"), ("", ""))[1],
+            ck(st.get(("톤업", "faster"), ("",))[0] == "낮음" and st.get(("톤업", "share"), ("",))[0] == "중간"
+               and st.get(("제형", "new"), ("",))[0] == "낮음" and "마지막 달" in st.get(("사용감", "faster"), ("", ""))[1],
                "후보의 근거 강도가 틀린다(검색어 하나로 된 묶음의 증감률 · 새 후보 · 잠정은 낮음)", st)
             FA = json.loads((t / "out" / "facts.json").read_text(encoding="utf-8")) if rc == 0 else {}
-            ck(FA.get("P_ABS", {}).get("value") == 9538 and FA.get("E1_DRIVE", {}).get("value") == 57.6 and FA.get("E1_DSHARE", {}).get("value") == 4.7
-               and FA.get("E5_ABS", {}).get("value") == -857 and FA["E5_ABS"].get("signed") and FA.get("N_CMP", {}).get("value") == 5,
-               "사실 목록(합계 · 몫 · 비중 변화 · 개수)이 계산 결과와 다르다", {k: FA.get(k, {}).get("value") for k in ("P_ABS", "E1_DRIVE", "E1_DSHARE", "E5_ABS", "N_CMP")})
+            ck(FA.get("P_ABS", {}).get("value") == 9195 and FA.get("E1_DRIVE", {}).get("value") == 59.7 and FA.get("E1_DSHARE", {}).get("value") == 5.4
+               and FA.get("U_SHARE", {}).get("value") == 58.3 and FA.get("N_CMP", {}).get("value") == 2 and "TH_UNCLS" in FA,
+               "사실 목록(합계 · 몫 · 비중 변화 · 분류 밖 비중 · 개수)이 계산 결과와 다르다", {k: FA.get(k, {}).get("value") for k in ("P_ABS", "E1_DRIVE", "E1_DSHARE", "U_SHARE", "N_CMP")})
+            rc_all, out_all = run([BR, "brief", *br_args("out/segment_summary_kr.json", "ledger.json")], t)
+            ck(rc_all != 0 and "품목 하나만" in out_all and "쿠션" in out_all, "품목이 둘인데 --item 없이 한 장을 만들었다", out_all[-200:])
+            rc_c, out_c = run([BR, "brief", *br_args("out/segment_summary_kr.json", "ledger.json"), "--item", "쿠션"], t)
+            KC = json.loads((t / "out" / "candidates.json").read_text(encoding="utf-8")) if rc_c == 0 else []
+            ck(rc_c == 0 and ("제형", "faster") in {(k["segment"], k["kind"]) for k in KC} and not any(k["kind"] == "lean" for k in KC),
+               "쿠션 한 장의 후보가 틀린다(비중 배수 평균이 없는 품목에 고객층 후보가 나오면 안 된다)", str(KC)[:200])
+            rc, out = run([BR, "brief", *kr], t)                # 선크림 산출로 되돌린다
             brief = (t / "out" / "brief.md").read_text(encoding="utf-8") if rc == 0 else ""
             ck("주인공은 세그먼트 후보" in brief and "확인은 할 일이 아니다" in brief and "고객층 값은 추정" in brief, "brief 에 해석 규칙이 없다")
             rc, out = run([BR, "assemble", *kr, "--analysis", "out/analysis.template.json", "-o", "tpl_r.json"], t)
@@ -432,22 +477,24 @@ def main():
                 return run([BR, "assemble", *kr, "--analysis", f"{tag}.json", "-o", f"{tag}_r.json"], t)
             for tag, mut, want in (
                     ("total_only", lambda b: [m.__setitem__("about", ["total"]) for m in b["messages"]], "주인공은 세그먼트 후보"),
-                    ("plain", lambda b: b["support"].__setitem__(0, "톤업 선크림은 {{E1_ABS}} 늘어난다."), "합쇼체"),
-                    ("cell", lambda b: b["actions"][0].__setitem__("title", "톤업 선크림에 콘텐츠를 먼저 배정합니다"), "명사형"),
-                    ("barenum", lambda b: b["messages"][0].__setitem__("head", "톤업 선크림은 45% 늘고 있습니다"), "사실 목록을 거치지 않은 숫자"),
-                    ("nofact", lambda b: b["support"].__setitem__(0, "톤업 선크림은 {{NOPE}} 늘고 있습니다."), "사실 목록에 없는 ID"),
-                    ("dated", lambda b: b["actions"][0].__setitem__("title", "톤업 선크림 콘텐츠를 다음 달 안에 배정"), "실행 시기를 쓰지 않는다"),
-                    ("dash", lambda b: b["messages"][0].__setitem__("head", "톤업 선크림이 큽니다 — 절반 이상입니다"), "줄표"),
-                    ("nolabel", lambda b: b["messages"][0].__setitem__("so_what", "톤업 선크림이 중요합니다"), "(해석) 또는 (가설)"),
-                    ("weak", lambda b: (b["messages"][2].__setitem__("about", ["K4", "K7", "K11"]),
-                                        b["messages"][2].__setitem__("so_what", "세 후보를 다음 순서로 둡니다 (해석)")), "(가설)로 쓴다"),
+                    ("plain", lambda b: b["support"].__setitem__(0, "톤업은 {{E1_ABS}} 늘어난다."), "합쇼체"),
+                    ("cell", lambda b: b["actions"][0].__setitem__("title", "톤업에 콘텐츠를 먼저 배정합니다"), "명사형"),
+                    ("barenum", lambda b: b["messages"][0].__setitem__("head", "톤업은 45% 늘고 있습니다"), "사실 목록을 거치지 않은 숫자"),
+                    ("nofact", lambda b: b["support"].__setitem__(0, "톤업은 {{NOPE}} 늘고 있습니다."), "사실 목록에 없는 ID"),
+                    ("dated", lambda b: b["actions"][0].__setitem__("title", "톤업 콘텐츠를 다음 달 안에 배정"), "실행 시기를 쓰지 않는다"),
+                    ("dash", lambda b: b["messages"][0].__setitem__("head", "톤업이 큽니다 — 절반 이상입니다"), "줄표"),
+                    ("nolabel", lambda b: b["messages"][0].__setitem__("so_what", "톤업이 중요합니다"), "(해석) 또는 (가설)"),
+                    ("weak", lambda b: (b["messages"][1].__setitem__("about", ["K4", "K6"]),
+                                        b["messages"][1].__setitem__("so_what", "두 후보를 다음 순서로 둡니다 (해석)")), "(가설)로 쓴다"),
                     ("chips", lambda b: b["support"].__setitem__(0, "합계는 {{P_ABS}} 늘고 있습니다."), "숫자 칩"),
-                    ("layer", lambda b: b["support"].__setitem__(0, "톤업 선크림 세그먼트는 {{E1_ABS}} 늘고 있습니다."), "«세그먼트»만 따로 쓰지 않는다"),
-                    ("small", lambda b: b["messages"][0].__setitem__("head", "글로우 쿠션이 가장 빠르게 늘고 있습니다"), "순위에서 뺀 후보"),
-                    ("target", lambda b: b["actions"][0].__setitem__("target", "글로우 쿠션"), "target"),
-                    ("sales", lambda b: b["support"].__setitem__(0, "톤업 선크림은 구매가 늘고 있습니다."), "판매 · 점유 · 사람 수"),
-                    ("sign", lambda b: b["support"].__setitem__(0, "쿠션은 {{E5_ABS}}로 늘고 있습니다."), "방향어와 부호"),
-                    ("jargon", lambda b: b["support"].__setitem__(0, "톤업 선크림의 과대 지수는 {{E1_IDX}}입니다."), "내부 말"),
+                    ("layer", lambda b: b["support"].__setitem__(0, "톤업 세그먼트는 {{E1_ABS}} 늘고 있습니다."), "«세그먼트»만 따로 쓰지 않는다"),
+                    ("small", lambda b: b["messages"][0].__setitem__("head", "남성·아기가 가장 빠르게 늘고 있습니다"), "순위에서 뺀 후보"),
+                    ("uncls", lambda b: b["messages"][0].__setitem__("head", "일반어 검색이 합계를 끌고 있습니다"), "분류 밖 묶음"),
+                    ("target", lambda b: b["actions"][0].__setitem__("target", "남성·아기"), "target"),
+                    ("target_out", lambda b: b["actions"][0].__setitem__("target", "일반어"), "target"),
+                    ("sales", lambda b: b["support"].__setitem__(0, "톤업은 구매가 늘고 있습니다."), "판매 · 점유 · 사람 수"),
+                    ("sign", lambda b: b["support"].__setitem__(0, "톤업은 {{E1_ABS}}로 줄고 있습니다."), "방향어와 부호"),
+                    ("jargon", lambda b: b["support"].__setitem__(0, "톤업의 과대 지수는 {{E1_IDX}}입니다."), "내부 말"),
                     ("badk", lambda b: b["messages"][0].__setitem__("about", ["K99"]), "잘못된 값")):
                 rc, out = assemble_with(mut, tag)
                 ck(rc == 1 and want in out and not (t / f"{tag}_r.json").exists(), f"assemble 이 «{want}» 위반을 막지 않는다({tag})", out[-300:])
@@ -459,12 +506,15 @@ def main():
                 rj = json.loads((t / "r_kr.json").read_text(encoding="utf-8"))
                 ck("판정 전 초안" in rj["boundary"] and rj["meta"].get("review") == "none", "검토 기록이 없는데 경계 문장에 초안 표시가 없다", rj["boundary"])
                 bar = rj["sections"][0]["blocks"][0]
-                ck(bar["data"]["labels"][:5] == ["톤업 선크림", "쿨링 선크림", "선크림", "쿠션 팩트", "쿠션"] and bar["data"]["labels"][-1] == "견줄 수 있는 후보 합계"
-                   and "선스틱" in bar["data"]["labels"] and "글로우 쿠션" not in bar["data"]["labels"] and bar["data"]["abs"][0] == 5493,
-                   "핵심 그림 ①이 세그먼트 후보 전체(견줄 수 있는 후보 · 새 후보 · 합계)가 아니다", bar["data"]["labels"])
+                ck(bar.get("chart") == "scatter" and [p_["label"] for p_ in bar["data"]["points"]] == ["톤업", "사용감"],
+                   "핵심 그림 ①이 세그먼트 후보의 고객층 비중 배수 점그림이 아니다(분류 밖 묶음은 넣지 않는다)", bar.get("chart"))
+                bar = next(b for b in rj["sections"][0]["blocks"] if b.get("chart") == "bar")
+                ck(bar["data"]["labels"] == ["톤업", "사용감", "제형", "선크림 합계"] and bar["data"]["abs"][0] == 5493,
+                   "핵심 그림 ②가 세그먼트 후보 전체(견줄 수 있는 후보 · 새 후보 · 품목 합계)가 아니다", bar["data"]["labels"])
+                ck("쿠션" in rj["scope"]["excluded"] and rj["meta"]["title"].startswith("선크림 · "), "다른 품목을 한 장에서 뺀 사실 · 품목 제목이 없다", rj["meta"]["title"])
                 tk = next(b for b in rj["sections"][0]["blocks"] if b["type"] == "tasks")["items"]
                 ms = [b for b in rj["sections"][0]["blocks"] if b["type"] == "message"]
-                ck("{{E1_PREV}}" in tk[0]["kpi"]["baseline"] and [m["strength"] for m in ms] == ["중간", "중간", "낮음"] and all(m.get("note") for m in ms),
+                ck("{{E1_PREV}}" in tk[0]["kpi"]["baseline"] and [m["strength"] for m in ms] == ["중간", "낮음"] and all(m.get("note") for m in ms),
                    "권고 표의 기준값(대상 후보의 작년 · 최근 값) 또는 메시지의 근거 강도가 틀린다", [m.get("strength") for m in ms])
                 ck(rj["lede_html"].endswith(f"<b>먼저 할 일</b> A1 · {tk[0]['title']}"), "답 끝에 먼저 할 일이 없다", rj["lede_html"])
             # 검토 기록 — 해석 파일 지문에 묶인다 · PASS 뒤에 고치면 무효 · 세 번째 REVISE 에서 멈춘다
@@ -488,9 +538,9 @@ def main():
             (t / "out" / "review.json").unlink()
             if RV.is_file():
                 shutil.copy(RV, t / "out" / "review.json")
-            rc, out = run([SR, "kw_all_kr.json", "--gl", "kr", "--gender", "f", "--age", "a20s", "--category", "KR 선크림·쿠션",
+            rc, out = run([SR, "kw_all_kr.json", "--themes", "themes.json", "--gl", "kr", "--gender", "f", "--age", "a20s", "--category", "KR 선크림·쿠션",
                            "--sources", "candidate_sources.csv", "--rules", RULES, "--requested", "all_candidates.json", "-d", "out"], t)
-            rc, out = run([BR, "assemble", *br_args("out/segment_summary_KR_선크림·쿠션.json", "ledger.json"), "--analysis", AN, "--subtitle-note", NOTE,
+            rc, out = run([BR, "assemble", *br_args("out/segment_summary_KR_선크림·쿠션.json", "ledger.json"), "--item", "선크림", "--analysis", AN, "--subtitle-note", NOTE,
                            "-o", "r_note.json"], t)
             made = json.loads((t / "r_note.json").read_text(encoding="utf-8")) if rc == 0 else {}
             ex = json.loads(EXP.read_text(encoding="utf-8"))
@@ -510,7 +560,8 @@ def main():
         if (t / "outjp/segment_summary_jp.json").is_file():       # jp — 성·연령 없음 · 기준을 넘은 후보가 없으면 «같이 움직인다»를 후보로
             rc, out = run([BR, "brief", *jp], t)
             KJ = json.loads((t / "outjp" / "candidates.json").read_text(encoding="utf-8")) if rc == 0 else []
-            ck(KJ and all(k["kind"] == "with" for k in KJ) and not any(k["kind"] == "lean" for k in KJ), "jp 후보가 틀린다(고객층 후보가 나오면 안 된다)", str(KJ)[:200])
+            ck(KJ and not any(k["kind"] == "lean" for k in KJ) and {k["segment"] for k in KJ} == {"スプレー"},
+               "jp 후보가 틀린다(고객층 후보가 나오면 안 되고, 분류 밖 묶음 · 기저가 작은 묶음은 후보가 아니다)", str(KJ)[:200])
             anj = mini_analysis(t / "outjp", t / "jp_an.json") if KJ else {}
             rc, out = run([BR, "assemble", *jp, "--analysis", "jp_an.json", "-o", "r_jp.json"], t)
             rc2, out2 = run([RR, "r_jp.json", "-o", "r_jp.html"], t) if rc == 0 else (1, out)

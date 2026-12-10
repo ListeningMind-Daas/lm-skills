@@ -28,6 +28,7 @@ import argparse, csv, json, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from series_dedup import canon, dedup_map, load_rules  # noqa: E402  계약 T5
+from segment_dict import KIND_SEG, classify, load_themes  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 DEFAULT_ENTITY_RULES = HERE.parent / "assets" / "entity_rules.json"
@@ -354,18 +355,23 @@ def screen(a):
             rows.append((k, "탈락", avg(ds[0])))
     led0 = ledger_load(a.ledger) if a.ledger else {}
     held = {canon(k, rules) for k in (led0.get("scope") or {}).get("held", [])}
-    # --max-all 상한에서는 범위 미확인 후보를 뒤로 미룬다(순위에 못 드는 후보가 범위 안 후보의 자리를 먹지 않게)
-    passed.sort(key=lambda x: (canon(x[0], rules) in held, -x[1]))
+    T = load_themes(a.themes) if a.themes else None
+    is_seg = lambda k: bool(T) and classify(k, T, rules)["kind"] == KIND_SEG
+    # --max-all 상한에서는 ① 세그먼트 사전에 걸린 후보를 먼저(검색량이 큰 브랜드 검색어가 한정어 검색어의 자리를 먹지 않게)
+    # ② 범위 미확인 후보를 맨 뒤로(순위에 못 드는 후보가 범위 안 후보의 자리를 먹지 않게) 둔다
+    passed.sort(key=lambda x: (canon(x[0], rules) in held, not is_seg(x[0]), -x[1]))
     capped = []
     if a.max_all and len(passed) > a.max_all:
         capped = [k for k, _ in passed[a.max_all:]]
         passed = passed[: a.max_all]
     keep = [k for k, _ in passed]
+    n_seg = sum(1 for k in keep if is_seg(k))
     pathlib.Path(a.out).write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding="utf-8")
     cnt = lambda s: sum(1 for r in rows if r[1].startswith(s))
     summary = (f"스크린 [가정 volume_avg × {a.window} ≥ {a.gate:,}]: 후보 {len(cands)} → all 대상 {len(keep)} · "
                f"탈락 {cnt('탈락')}(볼륨 측정됨) · 미반환 {cnt('미반환')} [데이터 공백] · 같은 검색 병합 {cnt('같은')}"
-               + (f" · 상한 --max-all {a.max_all}로 뺀 {len(capped)}개" if capped else ""))
+               + (f" · 상한 --max-all {a.max_all}로 뺀 {len(capped)}개" if capped else "")
+               + (f" · 세그먼트 사전에 걸린 후보 {n_seg}개를 상한 안에 먼저 넣음" if T else " · ⚠️ 세그먼트 사전 없음 — 상한을 검색량 순으로만 채웠다(--themes)"))
     cost = (o.get("cost_detail") or {}).get("total_cost") if isinstance(o, dict) else None
     if cost is not None and cost != len(cands):
         summary += f" · ⚠️ cost_detail {cost} ≠ 후보 {len(cands)} — 요청 목록이 candidates.json 과 같은지 · 환경 단가 확인"
@@ -379,6 +385,7 @@ def screen(a):
                    purpose="월 검색량으로 상세 조회 대상 고르기", returned=len(data), cost=cost if cost is not None else 0,
                    raw=a.metrics, data_through=None, status="ok")
         led["screen"] = {"gate": a.gate, "window": a.window, "summary": summary, "sent": keep, "capped": capped,
+                         "themes": T["path"] if T else "", "seg_first": n_seg if T else None,
                          "rows": [{"keyword": k, "screen": s, "volume_avg": v} for k, s, v in rows]}
         led["notes"] = led.get("notes", []) + [summary]
         ledger_save(led, a.ledger)
@@ -427,6 +434,7 @@ def main():
     s.add_argument("--max-all", type=int, default=0, help="all 대상 상한 M (0 = 없음)")
     s.add_argument("--ledger")
     s.add_argument("--rules", default="")
+    s.add_argument("--themes", help="세그먼트 사전 themes.json — 상한(--max-all) 안에 사전에 걸린 후보를 먼저 넣는다")
     l = sub.add_parser("ledger")
     l.add_argument("response")
     l.add_argument("--ledger", required=True)

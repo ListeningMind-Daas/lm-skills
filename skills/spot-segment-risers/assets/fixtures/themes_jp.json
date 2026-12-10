@@ -1,0 +1,31 @@
+{
+ "_읽는_법": "합성 픽스처용 세그먼트 사전(jp · selftest 전용).",
+ "rules": {
+  "변형치환": {}
+ },
+ "items": [
+  {
+   "name": "日焼け止め",
+   "pattern": "日焼け止め"
+  },
+  {
+   "name": "クッションファンデ",
+   "pattern": "クッション"
+  }
+ ],
+ "themes": [
+  {
+   "name": "トーンアップ",
+   "pattern": "トーンアップ"
+  },
+  {
+   "name": "スプレー",
+   "pattern": "スプレー"
+  }
+ ],
+ "brands": [],
+ "no_match": {
+  "with_brand": "ブランド・製品名",
+  "without_brand": "一般語"
+ }
+}

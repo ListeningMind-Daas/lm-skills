@@ -3,6 +3,10 @@
 판 번호의 정본은 SKILL.md frontmatter `metadata.version` 이다. 새 판을 낼 때 두 곳을 같이 고친다.
 결함은 무엇이 어떻게 틀렸고 어떻게 고쳤는지, 재발을 막는 검사와 함께 적는다 — 실데이터 실행에서 관측한 수치(검색량 · 건수 · 비율 · 순위)는 적지 않는다.
 
+## v0.7.1 (2026-12-10 · lm-skills 1.15.0)
+
+- 리포트 골격의 산출물 목록에 근거 자료 엑셀(`report.xlsx`)을 더했다. 공통 렌더러가 HTML 옆에 사실 목록 · 지표와 계산식 · 표와 그림 데이터 · 호출 로그 · 비용 시트를 쓴다.
+
 ## v0.7.0 (2026-12-09 · lm-skills 1.14.0)
 
 - 리포트 골격에 지표 정의서를 둔다: `new_skill.py --report`(기본값)가 `references/metrics.json`(견본 사실마다 빈 지표 하나 · ⬜로 표시) · `references/metrics-schema.md` · `scripts/metrics_check.py` · `scripts/selftest_metrics.py` 를 배치하고, SKILL.md «리포트» 절에 «지표와 계산식» 표와 확인 명령을 넣는다. 이전 판은 렌더링 계약 §6-1(리포트 숫자의 지표 · 산술식 공개)을 요구하면서 골격에는 그 자리가 없었다.

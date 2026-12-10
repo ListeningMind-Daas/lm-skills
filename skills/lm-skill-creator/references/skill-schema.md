@@ -93,7 +93,7 @@ work/<스킬>/<YYYYMMDD-HHMMSS>-<시드>/
   calls.jsonl         호출 원장 — 호출 한 번에 한 줄
   out/                집계 결과(csv · json) · brief.md · facts.json
   analysis.json       에이전트가 쓰는 유일한 파일(해석)
-  report.json         조립 결과 → report.html · report.calls.csv · report.cost.json
+  report.json         조립 결과 → report.html · report.calls.csv · report.cost.json · report.xlsx
 ```
 
 | 파일 | 칸 (read-search-context 기준) |

@@ -21,7 +21,7 @@ description: |
   세그먼트 간 점유·브랜드 경쟁은 다루지 않는다.
 license: MIT
 metadata:
-  version: "0.4.1"
+  version: "0.5.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info; flags=monthly,expand,report; traps=T1,T2,T3,T4,T5,T6,T7 -->
@@ -394,7 +394,7 @@ forecast_result.json   — segments[] · category 의 concentration(최근 석 �
 ledger.json   — 수집 원장: calls[](id · step · at · tool · params · purpose · returned · cost · cost_source · formula · raw ·
                 data_through · status) · steps.collect(절단 · 범위 밖 · 결정식 대조) · steps.screen(스크린 건수 · screened_share)
 out/brief.md · facts.json · candidates.json · analysis.template.json · review_task.md · review.json   (build_report.py brief · review-task · review)
-report.json → report.html · report.calls.csv · report.cost.json   (build_report.py assemble → render_report.py)
+report.json → report.html · report.calls.csv · report.cost.json · report.xlsx   (build_report.py assemble → render_report.py)
 ```
 
 컬럼 뜻 — `origin_seeds` 그 검색어를 돌려준 시드(« / ») · `first_rank` 처음 나온 응답 순위(시드는 0) · `rank`(screen) volume_total 순위 ·
@@ -435,7 +435,7 @@ report.json → report.html · report.calls.csv · report.cost.json   (build_rep
 `assets/report.example.json`은 실측 예시(선크림 · kr · 조회일 2026-12-08 · 분석 키워드 선크림 · 선스틱 · 예측 여섯 달)이고, `assets/fixtures/`는 자가검증용 합성 자료다.
 합성 픽스처와 합성 해석(`assets/fixtures/analysis.json`)을 `build_report.py assemble --subtitle-note`로 조립한 것이 `assets/fixtures/report.expected.json`이고, 부제 앞의 «합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님»이 그 표시다. `selftest_forecast.py`가 이 파일을 지금 빌더 출력과 대조한다.
 실측 예시는 키트의 예시 사전(`assets/themes.json`)이 아니라 그 조회에서 받은 검색어에 맞춘 사전으로 만들었다(세그먼트: 인물·화제 · 아기·민감 · 스틱 제형 · 톤업·베이스 제형 · 성분·기능 · 구매·비교 · 브랜드·제품명 · 코어·일반). 그래서 견본의 세그먼트 이름은 예시 사전과 다르다.
-렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
+렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`), 근거 자료 엑셀(`report.xlsx` · 사실 목록 · 지표와 계산식 · 표와 그림 데이터 · 호출 로그 · 비용)이 함께 나온다.
 
 첫 화면 경계 문장(`boundary`): «{기준월}까지 관측한 월별 검색량과 과거 3년 계절 패턴으로 계산한 {예측 기간} 예측이며, 이 기간의 실제 검색량은
 아직 관측되지 않았다 (조회일 기준 그중 N개월은 이미 지났거나 진행 중)» — `build_report.py`가 결과 파일에서 채운다.

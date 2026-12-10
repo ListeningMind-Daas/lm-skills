@@ -17,7 +17,7 @@ description: |
   지난 시점의 경로는 견주지 않는다. 구매 · 전환 · 성별 · 연령은 답하지 않는다.
 license: MIT
 metadata:
-  version: "0.6.1"
+  version: "0.7.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,path_finder,serp; flags=monthly,expand,report; traps=T1,T2,T3,T4,T5,T6,T7 -->
@@ -367,7 +367,7 @@ calls.jsonl
 
 - `raw/metrics_1.json` …은 1,000개씩 나눠 받은 원본(원장이 가리키는 파일)이고, `raw/metrics.json`은 그것을 합친 파일이다 — 집계는 합친 파일을 읽는다.
 - 그 밖에 `request.json` · `raw/`(원본 응답) · `out/context_tree.json`(맵용 다음 검색 구조) · `out/brief.md` · `out/facts.json` ·
-  `out/todo.json`(할 일 — 맵이 읽는다) · `report.json` · `report.html`(맵이 들어간 리포트) · `report.calls.csv` · `report.cost.json` · `context_map.html`(같은 맵 단독)이 실행 폴더에 생긴다.
+  `out/todo.json`(할 일 — 맵이 읽는다) · `report.json` · `report.html`(맵이 들어간 리포트) · `report.calls.csv` · `report.cost.json` · `report.xlsx` · `context_map.html`(같은 맵 단독)이 실행 폴더에 생긴다.
 - `position`: `pre_seed`(시드 앞) / `post_seed`(시드 뒤) · `depth`: 시드에서 몇 걸음인가(네 걸음까지 [가정])
 - `stem_count`: 그 이음이 나온 경로들의 서로 다른 흐름 수. `path_count`보다 작으면 같은 흐름의 다음 검색이 겹쳐 세어진 것이다
 - `volume_avg`: 묶음 하한(가장 큰 값) · `volume_avg_upper`: 상한(합) · 값이 없으면 빈 칸 · `volume_label`: 4-Label
@@ -423,7 +423,7 @@ calls.jsonl
 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고, 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 호출 기록은 렌더러가 검사한다.
 `assets/report.example.json` 은 실측 예시(조회일 2026-12-08), `assets/fixtures/` 는 자가검증용 합성 자료다.
 실측 예시는 요청 경로 100개 · 회사 맥락 미설정(범용)으로 만든 것이고, 합성 자료는 요청 경로 14개 기준이라 숫자가 서로 다르다. 부제에 넣는 표시는 `assemble --subtitle-note` 로 준다.
-렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
+렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`), 근거 자료 엑셀(`report.xlsx` · 사실 목록 · 지표와 계산식 · 표와 그림 데이터 · 호출 로그 · 비용)이 함께 나온다.
 
 첫 화면 경계 문장(`boundary`)은 한 줄이다: 받은 경로 수 기준(절단이면 «전체 경로 아님») · 현재 시점 · 월별 검색량 기준월 · 구매 여부는 알 수 없다.
 자세한 범위(검색어 선정 · 누락 · 제외 · 비교 기간)는 접어 둔 «데이터 범위»에 있다.

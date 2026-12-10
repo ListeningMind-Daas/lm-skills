@@ -20,7 +20,7 @@ description: |
   이 스킬의 범위가 아니다.
 license: MIT
 metadata:
-  version: "0.4.1"
+  version: "0.5.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info,serp; flags=expand,report; traps=T5,T7 -->
@@ -368,7 +368,7 @@ taste_collection_{kw}.csv
 - `serp_targets.json` — SERP 대상(`lane` A·규모 / B·감각) · 크레딧(`10 × G`) · 예산으로 자른 검색어 · 하한 미달 · 경계 밖 수.
 - `calls_ledger.json` — 호출 원장(`id` · `step` · `at` · `tool` · `params` · `purpose` · `returned` · `cost` · `raw` · `status`).
 - `out/brief.md` · `out/facts.json` · `out/candidates.json` · `out/analysis.template.json` · `out/review_task.md` · `review.json` — STEP 8의 해석 입력 · 검토 과제 · 판정 기록.
-- `report.json` · `report.html` · `report.calls.csv` · `report.cost.json` — STEP 8.
+- `report.json` · `report.html` · `report.calls.csv` · `report.cost.json` · `report.xlsx` — STEP 8.
 - `tribe`가 `희소(단위<2)`인 낱말은 묶음 계산에서 빠진 것이다(단위가 하나뿐). `status=단독`은 함께 쓰인 짝이 임계를 넘지 못한 낱말이다.
 - `cohesion`은 묶음 안 쌍의 평균 자카드, `top_pairs`는 함께 나온 단위가 많은 쌍 세 개(`고소+묵직(5)`)다.
 - `polarity`: `선호` · `회피` · `혼재`(같은 단위에서 둘 다). `source`: `검색어` · `SERP 문장`.
@@ -410,7 +410,7 @@ taste_collection_{kw}.csv
 견본은 커피원두(kr · 분석 키워드 «커피원두» · «커피원두 맛»)를 조회해 독립 검토를 통과한 해석으로 `build_report.py assemble --require-review`가 만든 그대로다. 부제 앞의 «실측 예시 · 조회일 2026-12-08»은 `assemble --subtitle-note`로 붙인 표시다(실제 실행에서는 주지 않는다).
 견본의 사전은 `assets/themes.json`을 품목에 맞춘 사본이다. 카테고리어 «원두» · «커피»를 더했고(리포트의 데이터 범위에 적힌다), 품목과 무관한 일치를 막는 제외 패턴 네 개(«뿌듯함» · «즐거움» · «바삭» · «자연스러움»)를 더했다.
 합성 픽스처의 기대 결과는 `assets/fixtures/report.expected.json`이다. 부제 앞에 «합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님» 표시가 붙고, 해석의 독립 검토 기록(`assets/fixtures/review.json`)이 PASS가 아니면 경계 문장에 초안 표시가 그대로 찍힌다. 스크립트를 고쳐 기대 결과가 달라지면 `LM_WRITE_EXAMPLE=1 python3 scripts/selftest_taste.py`로 다시 만든다.
-렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
+렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`), 근거 자료 엑셀(`report.xlsx` · 사실 목록 · 지표와 계산식 · 표와 그림 데이터 · 호출 로그 · 비용)이 함께 나온다.
 
 첫 화면 경계 문장(`boundary`): «<키워드>의 연관 검색어와 상위 검색어 검색결과 화면 문구에 나타난 감각어 · 감정어의 크기와 함께 쓰임입니다.
 실제 맛 · 사용 경험 · 구매와 화면 밖 리뷰는 관측하지 않았습니다.» — 검색어와 저장된 화면 문구는 관측했고, 경험 · 구매 · 리뷰는 관측하지 않았다.

@@ -22,7 +22,7 @@ description: |
   순서가 필요 없는 질문에 이 스킬(크레딧이 가장 많이 드는 커넥터)을 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.4.1"
+  version: "0.5.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=path_finder,keyword_info; flags=expand,share,report; traps=T5,T7,T8 -->
@@ -355,7 +355,7 @@ brand_candidates_{category}.csv
 - `leak_summary_{category}.md` — 헤더(조회일 · time_point · 세션 인접 한계) · 호출과 크레딧 표(요청 limit · 반환 · 절단 · 실측 · 식) ·
   절단 경고 · 경고(별칭 누락 의심 포함) · 경로 귀속 표(두 분모) · 누수 엣지 상위 · 허브 점유 · 미등록 브랜드 후보 · 분류 분포 · 라벨 규약
 - `out/brief.md` · `facts.json` · `candidates.json` · `analysis.template.json`(STEP 6 brief) · `analysis.json`(해석 — 에이전트가 쓴다) · `out/review_task.md` · `out/review.json`(검토 기록)
-- `report.json` → `report.html` · `report.calls.csv` · `report.cost.json`
+- `report.json` → `report.html` · `report.calls.csv` · `report.cost.json` · `report.xlsx`
 
 값의 뜻:
 
@@ -391,7 +391,7 @@ brand_candidates_{category}.csv
 `scripts/render_report.py`(공통 렌더러)로만 만든다. 스킬은 **무엇을 넣을지**를 `report.json`으로 정하고,
 뼈대 순서 · 차트 메타 · 카드 필드 · 숫자 추적 · 화면 말 · 호출 기록은 렌더러가 검사한다.
 `assets/report.example.json`은 실측 예시(조회일 2026-12-08)이고, `assets/fixtures/`는 자가검증용 합성 자료다. 견본의 자사 · 경쟁 설정은 예시이며 실제 회사에 대한 사실이 아니다.
-렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
+렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`), 근거 자료 엑셀(`report.xlsx` · 사실 목록 · 지표와 계산식 · 표와 그림 데이터 · 호출 로그 · 비용)이 함께 나온다.
 
 **레이아웃은 컨설팅 한 장(`meta.layout: "consulting"`)이다.** 읽는 사람은 브랜드 마케터 · 검색 콘텐츠 담당과 결정자이고,
 답하는 결정 질문은 «검색 여정 어디서 경쟁 브랜드에 먼저 닿고, 어디부터 방어 · 공략하나»다. 한 장은 `summary` 섹션에서 만든다.

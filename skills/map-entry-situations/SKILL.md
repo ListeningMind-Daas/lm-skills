@@ -21,7 +21,7 @@ description: |
   검색결과 화면은 비용 때문에 이 스킬에서 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.4.1"
+  version: "0.5.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,path_finder,keyword_info; flags=monthly,expand,share,report; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -383,7 +383,7 @@ python3 scripts/render_report.py report.json -o report.html     # 계약 위반�
    - 이 스킬의 검사: 방향어와 증감 값의 부호 · 검색 행동을 점유 · 연상 · 선호 · 사람 수로 쓰지 않기 · 원인 단정 금지 · 순위 기준 미만 상황을 답 · 헤드라인에 쓰지 않기 ·
      «가장 큰» 상황 = 브랜드 없는 검색 1위 · 보합 판정 상황의 증감에만 기댄 메시지는 (가설)
    - 검토 PASS 가 없으면 경계 문장에 초안 표시가 붙는다. `--require-review` 를 주면 PASS 없이는 조립하지 않는다(밖으로 내보낼 때 쓴다)
-- `provenance.calls`는 `ledger.jsonl`의 호출 · 비용 · 반환 수 · 원본 파일 그대로이고, 조건과 목적 칸만 화면 말로 바꿔 싣는다(파라미터 원문은 원장에 남는다). 렌더하면 `report.calls.csv` · `report.cost.json`이 옆에 나온다.
+- `provenance.calls`는 `ledger.jsonl`의 호출 · 비용 · 반환 수 · 원본 파일 그대로이고, 조건과 목적 칸만 화면 말로 바꿔 싣는다(파라미터 원문은 원장에 남는다). 렌더하면 `report.calls.csv` · `report.cost.json` · `report.xlsx`이 옆에 나온다.
 
 ## 산출물
 
@@ -424,7 +424,7 @@ cep_brand.csv
   `ceps`(위 행 + 월별 `series` + 브랜드명이 없는 대표 검색어만의 월 합 `series_nonbrand` · `chip_keywords` + `season_index`) · `brands` · `unclassified_top`
 - `out/cep_summary.md` — 머리 정보 · 상황 CEP 표(순위 · 논브랜드 하한~상한 · 추세 · 성수기 · 브랜드 연결) · 미분류 상위 · 라벨 규약
 - `out/brief.md` · `out/facts.json` · `out/candidates.json` · `out/analysis.template.json` · `out/review_task.md` · `out/review.json` — STEP 8 의 해석 입력과 검토 기록
-- `report.json` · `report.html` · `report.calls.csv` · `report.cost.json`
+- `report.json` · `report.html` · `report.calls.csv` · `report.cost.json` · `report.xlsx`
 
 열 읽는 법:
 
@@ -475,7 +475,7 @@ cep_brand.csv
 견본에 쓴 상황 사전은 `assets/themes.json`에서 선크림에 맞지 않는 상황을 덜고 낱말을 보탠 것이고, 뜻 고정 파일은
 `assets/sense.sunscreen-kr.example.json`에 자사 제품 라인 이름(`brand_lines`)을 더한 것이다. 쓴 설정의 범위는 견본의 데이터 범위와 부록에 적혀 있다.
 `assets/fixtures/report.expected.json`은 합성 자료를 다시 조립한 기대 출력이며 `selftest_cep.py`가 대조한다(`REWRITE_EXPECTED=1`로 다시 쓴다).
-렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`)가 함께 나온다.
+렌더하면 `report.html` 옆에 호출 로그(`report.calls.csv`)와 비용 보고서(`report.cost.json`), 근거 자료 엑셀(`report.xlsx` · 사실 목록 · 지표와 계산식 · 표와 그림 데이터 · 호출 로그 · 비용)이 함께 나온다.
 
 첫 화면 경계 문장(`boundary`): «(기준월)까지의 검색에서 본 구매 상황(CEP · 사람들이 (키워드)를 떠올리는 때 · 장소 · 대상 · 고민) 지도입니다.
 다음 성수기 · 구매 · 브랜드를 떠올리는 정도는 관측하지 않았습니다.» — CEP 는 여기서 한 번 풀어 쓰고, 화면의 나머지는 «구매 상황»으로 쓴다.

@@ -1,0 +1,19 @@
+{
+ "_읽는_법": "합성 픽스처용 세그먼트 사전(selftest 전용). 실제 품목에는 assets/themes.json 견본을 복사해 새로 쓴다.",
+ "rules": {"변형치환": {"썬": "선"}},
+ "items": [
+  {"name": "선크림", "pattern": "선크림|선스틱|선쿠션"},
+  {"name": "쿠션", "pattern": "쿠션"}
+ ],
+ "themes": [
+  {"name": "톤업", "pattern": "톤업"},
+  {"name": "남성·아기", "pattern": "남자|아기|유아|임산부"},
+  {"name": "성분", "pattern": "무기자차|유기자차"},
+  {"name": "제형", "pattern": "선스틱|스틱|선쿠션", "items": ["선크림"]},
+  {"name": "제형", "pattern": "팩트", "items": ["쿠션"]},
+  {"name": "사용감", "pattern": "쿨링|촉촉|글로우|매트|마스크"},
+  {"name": "구매처", "pattern": "다이소|올리브영", "not_segment": true}
+ ],
+ "brands": [],
+ "no_match": {"with_brand": "브랜드·제품명", "without_brand": "일반어"}
+}

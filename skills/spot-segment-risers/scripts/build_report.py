@@ -13,8 +13,10 @@
 - 쓰지 않은 검토자: `review-task` 가 낸 과제로 PASS · REVISE 를 판정하고 `review` 로 기록한다(해석 파일 지문에 묶인다).
 - `assemble`: 공통 검사(analysis_gate.check_common) + 이 스킬 고유 검사를 통과해야 조립한다. 검토 PASS 가 없으면 한 장에 초안 표시가 찍힌다.
 
-층: 입력은 품목(카테고리 · 고객층 조건)이고, 주인공은 그 아래 **세그먼트 후보**(낱말 규칙으로 묶은 대상 · segment_entities CSV)다.
-화면 말 — 성 · 연령은 «고객층», 규칙 묶음은 판정 전이므로 «세그먼트 후보». 합계(비교 가능한 후보의 합)는 숫자 칩(맥락)으로만 둔다.
+층: 입력은 품목 하나(--item)와 고객층 조건이고, 주인공은 그 아래 **세그먼트 후보**(세그먼트 사전의 한정어로 묶은 묶음 · segment_groups CSV)다.
+사전에 걸리지 않은 브랜드 · 일반어 묶음은 «분류 밖»으로 합계에만 들고 후보 · 답 · 제목 · 할 일의 주어가 되지 않는다.
+화면 말 — 성 · 연령은 «고객층», 사전 묶음은 판정 전이므로 «세그먼트 후보». 합계(품목에서 작년과 견줄 수 있는 묶음의 합)는 숫자 칩(맥락)으로만 둔다.
+핵심 그림은 고객층 비중 배수 × 절대 증감(kr)이 먼저, 세그먼트 후보별 전년비 막대가 다음이다.
 범위 미확인으로 보류한 후보(summary.scope_held)와 최소 기준 미만이라 순위에서 뺀 후보는 답 · 메시지 제목 · 할 일의 주어가 되지 않는다.
 `provenance.calls` 는 원장의 호출 줄을 옮기되 호출 조건만 화면 말로 바꾼다. 후보 기준은 [가정]이다.
 """
@@ -22,15 +24,16 @@ import argparse, csv, json, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from segment_candidates import utf8_console  # noqa: E402
+from segment_dict import ITEM_UNKNOWN, KIND_SEG, classify, load_themes  # noqa: E402
 import analysis_gate as AG                   # noqa: E402
 
 LBL_REAL, LBL_EST, LBL_ASM = "[실제 데이터]", "[추정]", "[가정]"
 SRC_SET = "실행 설정 값(기본값 SKILL.md STEP 7)"
 CALL_KEYS = ["id", "step", "at", "tool", "params", "purpose", "returned", "cost", "raw", "data_through", "status"]
 # 품목 합계와 다르게 움직인다고 보는 기준 [가정] — 후보일 뿐이고, 메시지로 쓸지는 해석 단계가 정한다
-FASTER_PP, OPPOSITE_MIN, SHARE_PP, MIN_KW, MIN_POOL = 10.0, 3.0, 2.0, 2, 3
+FASTER_PP, OPPOSITE_MIN, SHARE_PP, MIN_KW, MIN_POOL, UNCLS_WARN, PROV_SHARE = 10.0, 3.0, 2.0, 2, 3, 50.0, 50.0
 KIND_LABEL = {"faster": "합계보다 빠르게 는다", "opposite": "합계와 반대로 움직인다", "share": "합계 안 비중이 달라진다",
-              "lean": "고객층 비중이 평균보다 크다", "new": "새로 나타났다",
+              "lean": "고객층 비중이 기준 이상으로 크다", "new": "새로 나타났다",
               "with": "합계와 같이 움직인다"}
 UPPER, LOWER, TOTAL_NAME = "품목", "세그먼트 후보", "품목"
 OWNER = "콘텐츠 기획자 · MD"
@@ -72,7 +75,7 @@ def q(k):
 
 ref_ = AG.ref_
 SHOW_NAMES = 5                                                 # 한 문장에 이름을 이만큼까지만 적는다 — 나머지는 개수로
-SCREEN_WORDS = (("과대 지수", "비중 배수"), ("게이트 미달", "최소 기준 미달"), ("세그먼트 기저 미달", "고객층 작년 값 미달"), ("세그먼트 계산 불가", "고객층 계산 불가"), ("세그먼트 전년 창", "고객층 작년 창"),
+SCREEN_WORDS = (("과대 지수", "비중 배수"), ("게이트 미달", "최소 기준 미달"), ("고객층 기저 미달", "고객층 작년 값 미달"), ("고객층 전년 창", "고객층 작년 창"),
                 ("demography 미반환", "성·연령 값이 오지 않음"), ("전년 창", "작년 창"), ("표기변형", "표기만 다른 검색"), ("시드", "분석 키워드"), ("연관어", "연관 검색어"),
                 ("카테고리어", "품목 낱말"), ("첫 인덱스", "처음 잡힌 날"), ("다른 모드 전년비", "마지막 달을 넣은 전년비"), ("미반환", "응답 없음"), (" — ", " · "), (" → ", " 뒤 "))
 
@@ -116,16 +119,38 @@ def prepare(a):
     """결과 파일에서 사실 · 후보 · 그림 · 표를 만든다. brief 와 assemble 이 같은 함수를 쓰므로 사실 ID 가 같다."""
     sp = pathlib.Path(a.result)
     S = load(sp)
-    K = read_csv(a.keywords or sp.with_name(S["files"]["keywords"]))
-    E = read_csv(a.entities or sp.with_name(S["files"]["entities"]))
+    K_all = read_csv(a.keywords or sp.with_name(S["files"]["keywords"]))
+    E_all = read_csv(a.groups or sp.with_name(S["files"]["groups"]))
+    items = [i for i in S["themes"]["items"] if i != ITEM_UNKNOWN and any(r["item"] == i for r in K_all)]
+    item = a.item or (items[0] if len(items) == 1 else None)
+    if item not in items:
+        sys.exit(f"한 장에는 품목 하나만 싣는다 — --item 으로 고른다(이 결과의 품목: {', '.join(items)})")
+    K = [r for r in K_all if r["item"] == item]
+    E = [e for e in E_all if e["item"] == item]
+    kw_in = {r["keyword"] for r in K}
+    other_items = {(i if i != ITEM_UNKNOWN else "사전의 품목에 안 걸린 검색어"): n for i in dict.fromkeys(S["themes"]["items"] + [ITEM_UNKNOWN])
+                   if i != item and (n := sum(1 for r in K_all if r["item"] == i))}
+    others = [i for i in S["themes"]["items"] if i != item]
+    nr = S.get("not_returned") or []
+    try:                                                   # 응답이 없던 검색어도 사전으로 품목을 가른다
+        fn = S["themes"]["file"]
+        TH = load_themes(next((q for q in (pathlib.Path(fn), pathlib.Path(a.result).parent / fn, pathlib.Path(a.result).parent.parent / fn) if q.is_file()), fn))
+        nr = [k for k in nr if classify(k, TH)["item"] in (item, ITEM_UNKNOWN)]
+    except SystemExit:
+        pass
+    S = dict(S, not_returned=nr, scope_promoted=[k for k in S.get("scope_promoted") or [] if k in kw_in],
+             notes=[n for n in S.get("notes", []) if not any(f"«{o}»" in n for o in others)])
+    S = dict(S, tabs={k: [r for r in v if r["keyword"] in kw_in] for k, v in S["tabs"].items()},
+             **{k: [r for r in S.get(k, []) if (r["keyword"] if isinstance(r, dict) else r) in kw_in]
+                for k in ("exploded_out", "seg_small_out", "scope_held", "small_overindex_out", "small_newcomer_out", "issue_after_window", "no_demography")})
     L = load(a.ledger)
     calls = [dict({k: c.get(k) for k in CALL_KEYS if k in c}, params=params_show(c.get("params"))) for c in L.get("calls", [])]
     kw_call = next((c["id"] for c in reversed(calls) if c.get("tool") == "keyword_info" and c.get("data_through")), None)
     if not kw_call:
         sys.exit("원장에 keyword_info all 호출(data_through 있음)이 없다 — segment_candidates.py ledger 로 덧붙인 뒤 다시 돌린다")
     src = f"{kw_call} · {S['files']['keywords']}"
-    src_e = f"{kw_call} · {S['files']['entities']}"
-    seg, win, g, C = S["segment"], S["window"], S["gates"], S["counts"]
+    src_e = f"{kw_call} · {S['files']['groups']}"
+    seg, win, g, C = S["audience"], S["window"], S["gates"], S["counts"]
     applied = bool(seg["applied"])
     who = seg["label"] if applied else "전체"
     ref, gl = S["data_ref_month"], S["gl"]
@@ -144,56 +169,69 @@ def prepare(a):
     F("GATE", g["gate"], "건", LBL_ASM, "검색어 전체 검색량 최소 기준(급등 판정은 작년 같은 창 · 비중 배수 순위는 최근 창)", SRC_SET)
     F("SGATE", g["seg_gate"], "건", LBL_ASM, "고객층 검색량 최소 기준", SRC_SET)
     F("MIN_GROWTH", round(g["min_growth"] * 100, 1), "%", LBL_ASM, "검색어를 급등으로 볼 최소 전년비(설정 비율 × 100)", SRC_SET)
-    F("MIN_IDX", g["min_index"], "배", LBL_ASM, "고객층 비중 배수의 최소값(이 이상이면 평균보다 크다고 본다)", SRC_SET)
+    F("MIN_IDX", g["min_index"], "배", LBL_ASM, "고객층 비중 배수의 후보 기준(이 이상이면 «기준을 넘는다» · 1배 초과는 «평균보다 크다»일 뿐 후보가 아니다)", SRC_SET)
     F("TH_FAST", FASTER_PP, "%p", LBL_ASM, "후보 기준 · 증감률이 0보다 크고 합계보다 이만큼 이상 높으면 «빠르게 는다»", "스킬 기본 판정 기준")
-    F("TH_OPP", OPPOSITE_MIN, "%", LBL_ASM, "후보 기준 · 합계와 방향이 반대이고 증감률 크기가 이 이상이면 «반대로 움직인다»", "스킬 기본 판정 기준")
+    F("TH_OPP", OPPOSITE_MIN, "%", LBL_ASM, "후보 기준 · 합계와 방향이 반대이고 묶음과 합계의 증감률 크기가 모두 이 이상이면 «반대로 움직인다»", "스킬 기본 판정 기준")
     F("TH_SHARE", SHARE_PP, "%p", LBL_ASM, "후보 기준 · 합계 안 비중이 이만큼 이상 달라지면 «비중이 달라진다»", "스킬 기본 판정 기준")
     F("TH_KW", MIN_KW, "개", LBL_ASM, "증감률 근거를 중간으로 보는 최소 검색어 수 · 이보다 적은 묶음의 증감률은 근거 강도 낮음", "스킬 기본 판정 기준")
-    F("N_KW", C["rows"], "개", LBL_REAL, "월별 검색량을 받은 검색어 수(완전 중복을 합친 뒤)", src)
-    F("N_JUDGED", C["judged"], "개", LBL_REAL, "작년 같은 창의 전체 · 고객층 검색량이 모두 최소 기준 이상인 대표 검색어 수(새로 나타난 검색어와 결측 월이 있는 검색어 제외)", src)
-    if applied and S.get("baseline_share"):
-        F("BASE", round(S["baseline_share"] * 100, 1), "%", LBL_EST, f"함께 본 검색어의 {who} 평균 비중 · 대표 검색어의 비중을 최근 창 검색량으로 가중 평균 × 100 · 범위 미확인 제외 · 검색어 {g['min_pool']}개 이상일 때만", src)
+    F("N_KW", len(K), "개", LBL_REAL, f"{item}로 분류된, 월별 검색량을 받은 검색어 수(완전 중복을 합친 뒤)", src)
+    F("N_JUDGED", sum(1 for r in K if r["gate_status"] == "판정"), "개", LBL_REAL, "작년 같은 창의 전체 · 고객층 검색량이 모두 최소 기준 이상인 대표 검색어 수(새로 나타난 검색어와 결측 월이 있는 검색어 제외)", src)
+    base_share = (S.get("baseline_share") or {}).get(item)
+    if applied and base_share:
+        F("BASE", round(base_share * 100, 1), "%", LBL_EST, f"{item} 검색어의 {who} 평균 비중 · 대표 검색어의 비중을 최근 창 검색량으로 가중 평균 × 100 · 범위 미확인 제외 · 검색어 {g['min_pool']}개 이상일 때만", src)
 
-    prov_kw = {}
+    # 잠정 묶음 = 마지막 달 처리에 따라 급등 기준을 넘나드는 검색어가 묶음 최근 창 고객층 검색량의 PROV_SHARE% 이상 [가정]
+    # (검색어가 많은 묶음에서 작은 검색어 하나가 묶음 전체를 잠정으로 만들지 않게)
+    prov_kw, prov_vol, grp_vol = {}, {}, {}
     for r in K:
-        if r.get("provisional") and not r.get("dup_of") and not r.get("variant_of"):
-            prov_kw.setdefault(r["entity"], []).append(r["keyword"])
-    held_names = sorted({r["entity"] for r in S.get("scope_held", [])} | {r["keyword"] for r in S.get("scope_held", [])}
-                        | {e["entity"] for e in E if e["note"].startswith("범위 미확인")})
+        if r.get("dup_of") or r.get("variant_of"):
+            continue
+        v = num(r.get("audience_volume_window")) or 0
+        grp_vol[r["group"]] = grp_vol.get(r["group"], 0) + v
+        if r.get("provisional"):
+            prov_kw.setdefault(r["group"], []).append(r["keyword"])
+            prov_vol[r["group"]] = prov_vol.get(r["group"], 0) + v
+    prov_kw = {g: ks for g, ks in prov_kw.items() if grp_vol.get(g) and prov_vol.get(g, 0) / grp_vol[g] * 100 >= PROV_SHARE}
+    held_groups = {e["group"] for e in E if e["note"].startswith("범위 미확인")}
+    held_names = sorted({r["keyword"] for r in S.get("scope_held", [])} | held_groups)
 
     ents = []
     for e in E:
-        if e["entity"] in held_names:
+        if e["group"] in held_groups:
             continue
-        cur, prev, ab = num(e["segment_volume_lo"]), num(e["segment_prev_year_lo"]), num(e["segment_abs_change_lo"])
+        cur, prev, ab = num(e["audience_volume_lo"]), num(e["audience_prev_year_lo"]), num(e["audience_abs_change_lo"])
         ok = e["headline_ok"] == "예"
-        ents.append({"name": e["entity"], "n": int(num(e["n_keywords"]) or 0), "keywords": e["keywords"], "cur": cur, "prev": prev, "abs": ab,
+        ents.append({"name": e["group"], "out": e["group_kind"] != KIND_SEG, "n": int(num(e["n_keywords"]) or 0), "keywords": e["keywords"], "cur": cur, "prev": prev, "abs": ab,
                      "yoy": pct(e["yoy_lo"]), "idx": num(e["over_index_wavg"]) if applied else None, "ok": ok,
                      "cmp": ok and ab is not None and prev, "new": ok and bool(e["has_newcomer"]) and ab is None and cur is not None,
-                     "prov": prov_kw.get(e["entity"], []), "note": e["note"], "hi": num(e["segment_volume_hi"])})
+                     "prov": prov_kw.get(e["group"], []), "note": e["note"], "hi": num(e["audience_volume_hi"])})
     cmp_ = [x for x in ents if x["cmp"]]
     p_cur, p_prev = sum(x["cur"] for x in cmp_), sum(x["prev"] for x in cmp_)
     p_abs = p_cur - p_prev
     p_yoy = round((p_cur / p_prev - 1) * 100, 1) if p_prev else None
-    F("N_ENT", len(ents), "개", LBL_EST, "낱말 규칙으로 묶은 세그먼트 후보 수(범위 미확인 검색어가 든 후보 제외)")
-    F("N_CMP", len(cmp_), "개", LBL_EST, "최근 창과 작년 같은 창이 모두 고객층 최소 기준 이상이라 작년과 견줄 수 있는 세그먼트 후보 수")
-    F("N_UP", sum(1 for x in cmp_ if x["abs"] > 0), "개", LBL_EST, "견줄 수 있는 세그먼트 후보 가운데 검색이 늘어난 수")
+    segs, cmp_seg = [x for x in ents if not x["out"]], [x for x in cmp_ if not x["out"]]
+    F("N_ENT", len(segs), "개", LBL_EST, f"{item} 아래 세그먼트 사전으로 묶은 세그먼트 후보 수(분류 밖 묶음 · 범위 미확인 검색어가 든 묶음 제외)")
+    F("N_CMP", len(cmp_seg), "개", LBL_EST, "최근 창과 작년 같은 창이 모두 고객층 최소 기준 이상이라 작년과 견줄 수 있는 세그먼트 후보 수")
+    F("N_UP", sum(1 for x in cmp_seg if x["abs"] > 0), "개", LBL_EST, "견줄 수 있는 세그먼트 후보 가운데 검색이 늘어난 수")
     if cmp_:
-        F("P_CUR", p_cur, "건", seg_lab, f"견줄 수 있는 세그먼트 후보의 {who} 검색량 합 · 최근 창({win['cur']}) · 작년 값이 없는 검색어 포함")
-        F("P_PREV", p_prev, "건", seg_lab, f"견줄 수 있는 세그먼트 후보의 {who} 검색량 합 · 작년 같은 창({win['prev']})")
+        F("P_CUR", p_cur, "건", seg_lab, f"{item}에서 작년과 견줄 수 있는 묶음(세그먼트 후보와 분류 밖 묶음)의 {who} 검색량 합 · 최근 창({win['cur']}) · 작년 값이 없는 검색어 포함")
+        F("P_PREV", p_prev, "건", seg_lab, f"{item}에서 작년과 견줄 수 있는 묶음의 {who} 검색량 합 · 작년 같은 창({win['prev']})")
         F("P_ABS", p_abs, "건", seg_lab, "합계 최근 창 − 합계 작년 같은 창", signed=True)
         F("P_YOY", p_yoy, "%", seg_lab, "(합계 최근 창 ÷ 합계 작년 같은 창 − 1) × 100", signed=True)
+        u_cur = sum(x["cur"] for x in cmp_ if x["out"])
+        F("U_SHARE", round(u_cur / p_cur * 100, 1) if p_cur else None, "%", seg_lab,
+          "분류 밖 묶음(세그먼트 사전의 한정어에 걸리지 않은 브랜드 · 일반어)의 최근 창 ÷ 합계 최근 창 × 100")
     for i, x in enumerate(ents, 1):
         k = x["code"] = f"E{i}"
         nm = x["name"]
-        F(f"{k}_N", x["n"], "개", LBL_EST, f"{nm} 묶음에 든 대표 검색어 수")
+        F(f"{k}_N", x["n"], "개", LBL_EST, f"{nm} 묶음에 든 대표 검색어 수" + (" · 분류 밖 묶음" if x["out"] else ""))
         F(f"{k}_CUR", x["cur"], "건", seg_lab, f"{nm} {who} 검색량 · 최근 창({win['cur']}) · 표기만 다른 검색은 한 번만")
         F(f"{k}_PREV", x["prev"], "건", seg_lab, f"{nm} {who} 검색량 · 작년 같은 창({win['prev']}) · 작년 값이 있는 검색어만")
         F(f"{k}_ABS", x["abs"], "건", seg_lab, f"{nm} 최근 창 − 작년 같은 창 · 작년 값이 있는 검색어만", signed=True)
         F(f"{k}_YOY", x["yoy"], "%", seg_lab, f"{nm} 증감 ÷ 작년 같은 창 × 100 · 작년 값이 있는 검색어만" + ("" if x["ok"] else " · 최근 창이나 작년 같은 창이 고객층 최소 기준 미만"), signed=True)
         iv = idx_show(x["idx"], g["min_index"])
         F(f"{k}_IDX", round(float(x["idx"]), 3) if isinstance(iv, str) else iv, "배", LBL_EST,
-          f"{nm} {who} 비중 ÷ 함께 본 검색어의 평균 비중(검색량 가중)" + (" · 기준값과 견줄 수 있게 소수 셋째 자리까지" if isinstance(iv, str) else ""),
+          f"{nm} {who} 비중 ÷ {item} 검색어의 평균 비중(검색량 가중)" + (" · 기준값과 견줄 수 있게 소수 셋째 자리까지" if isinstance(iv, str) else ""),
           **({"digits": 3} if isinstance(iv, str) else {}))
         x["gap"] = x["share"] = x["share_prev"] = x["dshare"] = None
         if x["cmp"]:
@@ -218,7 +256,7 @@ def prepare(a):
     def cand(kind, x, text, fids, weak):
         cands.append({"id": f"K{len(cands) + 1}", "kind": kind, "segment": x["name"], "code": x["code"], "text": text,
                       "facts": [f for f in fids if f in facts], "strength": "낮음" if weak else "중간", "why_weak": " · ".join(weak)})
-    for x in ents:
+    for x in segs:                                             # 분류 밖 묶음은 후보가 되지 않는다(합계에만 든다)
         k = x["code"]
         w_prov = [f"마지막 달 처리를 바꾸면 급등 기준을 넘나드는 검색어 포함({', '.join(x['prov'])})"] if x["prov"] else []
         w_rate = ([f"검색어 {x['n']}개로 된 묶음의 증감률"] if x["n"] < MIN_KW else []) + w_prov
@@ -226,46 +264,48 @@ def prepare(a):
             cand("new", x, f"작년 같은 창에는 값이 없고 {cur_n} {ref_(k + '_CUR')}", [f"{k}_CUR", f"{k}_IDX"],
                  ["작년 값이 없어 증감을 계산할 수 없음"] + ([f"검색어 {x['n']}개로 된 묶음"] if x["n"] < MIN_KW else []))
         if x["cmp"] and p_yoy is not None:
-            if x["gap"] >= FASTER_PP and x["yoy"] > 0:
+            faster = x["gap"] >= FASTER_PP and x["yoy"] > 0
+            if faster:
                 cand("faster", x, f"증감률 {ref_(k + '_YOY')}(절대 {ref_(k + '_ABS')}) · 합계 {ref_('P_YOY')}보다 {ref_(k + '_GAP')} 높음",
                      [f"{k}_YOY", f"{k}_ABS", "P_YOY", f"{k}_GAP"], w_rate)
-            if p_yoy and x["yoy"] and (x["yoy"] > 0) != (p_yoy > 0) and abs(x["yoy"]) >= OPPOSITE_MIN:
+            if (not faster and p_yoy and x["yoy"] and (x["yoy"] > 0) != (p_yoy > 0)      # «빠르게 는다»와 겹치면 한 번만
+                    and abs(x["yoy"]) >= OPPOSITE_MIN and abs(p_yoy) >= OPPOSITE_MIN):        # 합계가 제자리(크기 3% 미만)면 «반대»라 하지 않는다
                 cand("opposite", x, f"합계는 {ref_('P_YOY')}인데 이 후보는 {ref_(k + '_YOY')}(절대 {ref_(k + '_ABS')})", [f"{k}_YOY", f"{k}_ABS", "P_YOY"], w_rate)
             if abs(x["dshare"]) >= SHARE_PP:
                 cand("share", x, f"합계 안 비중 {ref_(k + '_SHARE_PREV')} → {ref_(k + '_SHARE')}({ref_(k + '_DSHARE')})",
                      [f"{k}_SHARE_PREV", f"{k}_SHARE", f"{k}_DSHARE", f"{k}_ABS"], w_prov)
         if applied and x["ok"] and x["idx"] is not None and x["idx"] >= g["min_index"] and (x["cur"] or 0) >= g["seg_gate"]:
-            cand("lean", x, f"{who} 비중이 함께 본 검색어 평균의 {ref_(k + '_IDX')}", [f"{k}_IDX", f"{k}_CUR"], [])
+            cand("lean", x, f"{who} 비중이 {item} 검색어 평균의 {ref_(k + '_IDX')}", [f"{k}_IDX", f"{k}_CUR"], [])
 
     if not cands:                                              # 다르게 움직이는 후보가 없으면 «같이 움직인다»를 후보로 낸다 — 메시지가 가리킬 하위가 있어야 한다
-        for x in cmp_:
+        for x in cmp_seg:
             k = x["code"]
             cand("with", x, f"증감률 {ref_(k + '_YOY')}(절대 {ref_(k + '_ABS')}) · 합계 {ref_('P_YOY')}와의 차이 {ref_(k + '_GAP')}",
                  [f"{k}_YOY", f"{k}_ABS", "P_YOY", f"{k}_GAP"], [f"검색어 {x['n']}개로 된 묶음의 증감률"] if x["n"] < MIN_KW else [])
 
-    # ── 핵심 그림 ① 세그먼트 후보별 전년비와 절대 증감(같은 축) ② 고객층 비중 배수 × 절대 증감
+    # ── 핵심 그림 ① 고객층 비중 배수 × 절대 증감(kr) ② 세그먼트 후보별 전년비와 절대 증감(같은 축) — 분류 밖 묶음은 그림에 넣지 않는다
     meta_common = {"period": f"{win['cur']} vs {win['prev']} (기준월 {ref})", "unit": "건(창 합계)", "source": f"월별 검색량 · 성 · 연령 조회 ({kw_call})",
                    "limits": ("고객층 검색량은 현재 성·연령 비율을 씌운 추정 · 검색은 구매가 아님" if applied else "전체 검색량 · 성·연령 비율 없음 · 검색은 구매가 아님")}
-    shown = cmp_ + [x for x in ents if x["new"]]
+    shown = cmp_seg + [x for x in segs if x["new"]]
     bar = None
     if shown:
         bar = {"type": "chart", "chart": "bar",
                "meta": dict(meta_common, title=f"세그먼트 후보별 {who} 검색 전년비와 절대 증감",
-                            takeaway="막대 하나가 세그먼트 후보 하나 · 맨 아래 줄이 견줄 수 있는 후보의 합계 · 결측은 작년 값이 없는 새 후보",
-                            unit="% · 건", method="최근 창 합 ÷ 작년 같은 창 합 − 1(마지막 달 제외) · 낱말 규칙 묶음 · 표기만 다른 검색은 한 번만",
-                            limits=meta_common["limits"] + " · 고객층 검색량이 최소 기준 미만이라 순위에서 뺀 후보는 받침 자료의 표에만 있음"),
-               "data": {"labels": [x["name"] for x in shown] + (["견줄 수 있는 후보 합계"] if cmp_ else []),
+                            takeaway=f"막대 하나가 세그먼트 후보 하나 · 맨 아래 줄이 {item} 합계(분류 밖 묶음 포함) · 결측은 작년 값이 없는 새 후보",
+                            unit="% · 건", method="최근 창 합 ÷ 작년 같은 창 합 − 1(마지막 달 제외) · 세그먼트 사전 묶음 · 표기만 다른 검색은 한 번만",
+                            limits=meta_common["limits"] + " · 고객층 검색량이 최소 기준 미만이라 순위에서 뺀 후보와 분류 밖 묶음은 근거 자료의 표에만 있음"),
+               "data": {"labels": [x["name"] for x in shown] + ([f"{item} 합계"] if cmp_ else []),
                         "values": [x["yoy"] if x["cmp"] else None for x in shown] + ([p_yoy] if cmp_ else []),
                         "abs": [x["abs"] if x["cmp"] else None for x in shown] + ([p_abs] if cmp_ else []), "value_unit": "%"}}
-    pts = [{"label": x["name"], "x": x["idx"], "y": x["abs"], "size": x["cur"]} for x in cmp_ if x["idx"] is not None]
+    pts = [{"label": x["name"], "x": x["idx"], "y": x["abs"], "size": x["cur"]} for x in cmp_seg if x["idx"] is not None]
     scatter = None
     if applied and len(pts) >= 2:
         scatter = {"type": "chart", "chart": "scatter",
-                   "meta": dict(meta_common, title=f"{who} 비중 배수와 절대 증감 · 세그먼트 후보",
+                   "meta": dict(meta_common, title=f"{item} 세그먼트 후보별 {who} 비중 배수와 절대 증감",
                                 takeaway=f"오른쪽일수록 {who} 비중이 평균보다 큰 후보 · 위일수록 검색이 많이 늘어난 후보",
-                                unit="배 · 건", method=f"가로 = {who} 비중 ÷ 함께 본 검색어의 평균 비중(1 = 평균) · 세로 = {who} 절대 증감 · 점 면적 = {who} {cur_n} 검색량",
-                                limits=meta_common["limits"] + " · 평균은 이번에 함께 본 검색어 기준"),
-                   "data": {"points": pts, "x_label": f"{who} 비중 배수(1 = 평균)", "y_label": f"{who} 절대 증감(건)", "size_label": f"{who} {cur_n} 검색량(건)"}}
+                                unit="배 · 건", method=f"가로 = {who} 비중 ÷ {item} 검색어의 평균 비중(1 = 평균) · 세로 = {who} 절대 증감 · 점 면적 = {who} {cur_n} 검색량",
+                                limits=meta_common["limits"] + f" · 평균은 이번에 모은 {item} 검색어 기준"),
+                   "data": {"points": pts, "x_ref": 1, "x_ref_label": "평균(1배)", "x_label": f"{who} 비중 배수(1 = 평균)", "y_label": f"{who} 절대 증감(건)", "size_label": f"{who} {cur_n} 검색량(건)"}}
 
     # ── 받침 표
     idx_lab = f"{who} 비중 배수"
@@ -273,15 +313,17 @@ def prepare(a):
     for x in ents:
         note = [t for t in ("최소 기준 미만이라 순위 제외" if not x["ok"] and x["cur"] is not None else "", "계산 불가(결측 월)" if x["cur"] is None else "",
                             "새로 나타남(작년 값 없음)" if x["new"] else "", "잠정" if x["prov"] else "", f"검색어 {x['n']}개" if x["n"] < MIN_KW else "") if t]
+        if x["out"]:
+            note = ["분류 밖(사전 한정어에 안 걸림 · 합계에만)"] + [t for t in note if t.startswith("검색어")]
         ent_rows.append({"e": x["name"], "n": x["n"], "b": x["prev"], "c": x["cur"], "d": x["abs"], "p": x["yoy"], "sh": x["share"], "i": idx_show(x["idx"], g["min_index"]),
                          "note": " · ".join(note) or None})
     table_ent = {"type": "table", "caption": f"세그먼트 후보별 {who} 검색 규모와 증감",
-                 "columns": [{"key": "e", "label": "세그먼트 후보"}, {"key": "n", "label": "검색어 수"}, {"key": "b", "label": f"{prev_n}", "role": "base"},
+                 "columns": [{"key": "e", "label": "묶음"}, {"key": "n", "label": "검색어 수"}, {"key": "b", "label": f"{prev_n}", "role": "base"},
                              {"key": "c", "label": f"{cur_n}", "role": "compare"}, {"key": "d", "label": "절대 증감", "role": "abs_change"},
                              {"key": "p", "label": "증감률(%)", "role": "pct_change"}, {"key": "sh", "label": "합계 안 비중(%)"}, {"key": "i", "label": idx_lab}],
                  "rows": ent_rows,
                  "meta": dict(meta_common, takeaway="증감률과 절대 증감을 함께 표기", method="대표 검색어만 합산 · 표기만 다른 묶음은 최댓값 · 작년 값이 작은 후보는 순위 문장에서 제외",
-                              limits=meta_common["limits"] + " · 묶음은 낱말 규칙이며 판정 전")}
+                              limits=meta_common["limits"] + " · 묶음은 세그먼트 사전이며 판정 전 · 분류 밖 묶음은 합계에만")}
     table_cand = {"type": "table", "caption": "품목 합계와 다르게 움직이는 세그먼트 후보(스크립트 계산)",
                   "columns": [{"key": "id", "label": "번호"}, {"key": "seg", "label": "세그먼트 후보"}, {"key": "kind", "label": "무엇이 다른가"}, {"key": "st", "label": "근거 강도"}],
                   "rows": [{"id": k["id"], "seg": k["segment"], "kind": KIND_LABEL[k["kind"]], "st": k["strength"], "note": k["why_weak"] or None} for k in cands]}
@@ -290,8 +332,8 @@ def prepare(a):
     exploded_kw = {r["keyword"] for r in S.get("exploded_out", [])}
 
     def kw_rows(rs, note_of):
-        return [{"q": r["keyword"], "e": r["entity"], "b": num(r["segment_volume_prev_year"]), "c": num(r["segment_volume_window"]),
-                 "d": num(r["segment_abs_change"]), "p": pct(r["yoy"]), "i": idx_show(num(r["over_index"]), g["min_index"]), "note": note_of(r) or None} for r in rs]
+        return [{"q": r["keyword"], "e": r["group"], "b": num(r["audience_volume_prev_year"]), "c": num(r["audience_volume_window"]),
+                 "d": num(r["audience_abs_change"]), "p": pct(r["yoy"]), "i": idx_show(num(r["over_index"]), g["min_index"]), "note": note_of(r) or None} for r in rs]
     cols_kw = [{"key": "q", "label": "검색어"}, {"key": "e", "label": "세그먼트 후보"}, {"key": "b", "label": f"{who} {win['prev']}", "role": "base"},
                {"key": "c", "label": f"{who} {win['cur']}", "role": "compare"}, {"key": "d", "label": "절대 증감", "role": "abs_change"},
                {"key": "p", "label": "증감률(%)", "role": "pct_change"}, {"key": "i", "label": idx_lab}]
@@ -318,7 +360,7 @@ def prepare(a):
     trend_blocks.append({"type": "table", "caption": "새로 나타난 검색어 · 작년엔 없다가 최근 등장",
                          "columns": [{"key": "q", "label": "검색어"}, {"key": "e", "label": "세그먼트 후보"}, {"key": "m", "label": "검색 시작 월"},
                                      {"key": "c", "label": f"{who} {win['cur']}"}, {"key": "i", "label": idx_lab}],
-                         "rows": [{"q": r["keyword"], "e": r["entity"], "m": r["first_active_month"], "c": num(r["segment_volume_window"]), "i": idx_show(num(r["over_index"]), g["min_index"]),
+                         "rows": [{"q": r["keyword"], "e": r["group"], "m": r["first_active_month"], "c": num(r["audience_volume_window"]), "i": idx_show(num(r["over_index"]), g["min_index"]),
                                    "note": "작년 창 결측 · 증감률 없음"} for r in newc],
                          "meta": dict(meta_common, method=f"검색 시작 월이 최근 창 끝에서 {g['new_within']}개월 안 · 그 전 달은 결측 또는 0 · 고객층 최근 창이 최소 기준 이상")})
     struct_blocks = [table_ent] + ([table_cand] if cands else [])
@@ -326,7 +368,7 @@ def prepare(a):
         struct_blocks.append({"type": "table", "caption": f"{who} 비중이 평균보다 큰 검색어 · 비중 배수 순",
                               "columns": [{"key": "q", "label": "검색어"}, {"key": "e", "label": "세그먼트 후보"}, {"key": "s", "label": f"{who} 비중"},
                                           {"key": "i", "label": idx_lab}, {"key": "c", "label": f"{who} {win['cur']}"}],
-                              "rows": [{"q": r["keyword"], "e": r["entity"], "s": num(r["segment_share"]), "i": idx_show(num(r["over_index"]), g["min_index"]), "c": num(r["segment_volume_window"]),
+                              "rows": [{"q": r["keyword"], "e": r["group"], "s": num(r["audience_share"]), "i": idx_show(num(r["over_index"]), g["min_index"]), "c": num(r["audience_volume_window"]),
                                         "note": "작년 값이 작아 급등 순위 제외" if r["keyword"] in exploded_kw else None} for r in over],
                               "meta": dict(meta_common, method=f"비중 배수 = 그 검색어의 {who} 비중 ÷ 함께 본 검색어의 평균 비중 · 배수 최소값 · 전체와 고객층 최근 창 최소 기준을 모두 넘은 행",
                                            limits="평균은 이번에 함께 본 검색어 기준(시장 전체 아님) · 성별 × 연령 곱은 독립 가정")})
@@ -335,21 +377,25 @@ def prepare(a):
     risks = ["검색량은 관심 신호이며 판매량이나 사람 수가 아닙니다."]
     if applied:
         risks.append(f"{who} 검색량은 지금 시점의 성·연령 비율 하나를 작년 창에도 씌운 추정입니다. 그래서 검색어 하나의 고객층 증감률은 전체 증감률과 같고, 고객층 비중이 바뀐 이동은 이 자료로 알 수 없습니다.")
-    risks.append("세그먼트 후보는 낱말 규칙으로 묶은 판정 전 묶음입니다. 실제로 경쟁 구도가 다른 세그먼트인지는 판정하지 않았습니다.")
-    few = [x["name"] for x in ents if x["ok"] and x["n"] < MIN_KW]
+    risks.append("세그먼트 후보는 사람이 정한 세그먼트 사전의 한정어로 묶은 판정 전 묶음입니다. 실제로 경쟁 구도가 다른 세그먼트인지는 판정하지 않았습니다.")
+    if "U_SHARE" in facts and facts["U_SHARE"]["value"] >= UNCLS_WARN:
+        F("TH_UNCLS", UNCLS_WARN, "%", LBL_ASM, "세그먼트 후보가 품목 수요의 일부만 설명한다고 보는 분류 밖 비중 기준", "스킬 기본 판정 기준")
+        risks.append(f"{item} 합계 가운데 분류 밖 묶음(브랜드 · 일반어)이 {ref_('U_SHARE')}라, 세그먼트 후보는 품목 수요의 일부만 설명합니다.")
+    few = [x["name"] for x in segs if x["ok"] and x["n"] < MIN_KW]
     if few:
         F("N_FEW", len(few), "개", LBL_EST, f"검색어 {MIN_KW}개 미만으로 된 세그먼트 후보 수(최소 기준을 넘은 후보 가운데)")
         risks.append(f"검색어 {ref_('TH_KW')} 미만으로 된 세그먼트 후보 {ref_('N_FEW')}의 증감률은 검색어 하나의 움직임이라 근거가 약합니다. 해당 후보는 받침 자료의 세그먼트 후보 표에 검색어 수로 표시했습니다.")
-    smalls = [x["name"] for x in ents if not x["ok"] and x["cur"] is not None]
+    smalls = [x["name"] for x in segs if not x["ok"] and x["cur"] is not None]
     if smalls:
         F("N_SMALL", len(smalls), "개", LBL_EST, "최근 창이나 작년 같은 창이 고객층 최소 기준 미만이라 순위에서 뺀 세그먼트 후보 수")
         risks.append(f"최근 창이나 작년 같은 창의 고객층 검색량이 최소 기준 미만인 세그먼트 후보는 순위 문장에 쓰지 않고 표에만 두었습니다: {some(smalls, 'N_SMALL')}.")
-    provs = [x["name"] for x in ents if x["prov"] and x["ok"]]
+    provs = [x["name"] for x in segs if x["prov"] and x["ok"]]
     if provs:
+        F("TH_PROV", PROV_SHARE, "%", LBL_ASM, "넘나드는 검색어가 묶음 최근 창 고객층 검색량에서 이 비중 이상이면 묶음을 잠정으로 본다", "스킬 기본 판정 기준")
         F("N_PROV", len(provs), "개", LBL_EST, "마지막 달 처리에 따라 급등 기준을 넘나드는 검색어가 든 세그먼트 후보 수(최소 기준을 넘은 후보 가운데)")
         risks.append(f"마지막 달 처리를 바꾸면 급등 기준을 넘나드는 검색어가 든 세그먼트 후보는 잠정입니다: {some(provs, 'N_PROV')}.")
     unheld = lambda xs: [n for n in xs or [] if not any(h and h in n for h in held_names)]   # 보류한 이름은 한 장의 어느 문장에도 올리지 않는다
-    prom = list(dict.fromkeys(((L.get("scope") or {}).get("promoted") or []) + (S.get("scope_promoted") or [])))
+    prom = [k for k in dict.fromkeys(((L.get("scope") or {}).get("promoted") or []) + (S.get("scope_promoted") or [])) if k in kw_in]
     if unheld(S.get("small_overindex_out")):
         risks.append(f"{who} 비중 배수는 크지만 검색량이 작아 순위에서 뺀 검색어가 있습니다: {some(unheld(S['small_overindex_out']))}.")
     if held:
@@ -358,13 +404,13 @@ def prepare(a):
         risks.append(f"범위 미확인이었다가 사람 판단으로 승격한 검색어가 있습니다. 범위 판단이 바뀌면 답도 바뀝니다: {', '.join(prom)}.")
     if unheld(S.get("issue_after_window")):
         risks.append(f"이슈가 계산 창보다 뒤에 처음 잡힌 검색어는 이 창 증감의 원인 근거로 쓰지 않았습니다: {some(unheld(S['issue_after_window']))}.")
-    risks.append(("평균은 이번에 함께 본 검색어 기준이며 시장 전체가 아닙니다. " if applied else "합계는 이번에 모은 검색어 기준이며 시장 전체가 아닙니다. ") + "월 단위 자료라 주간 변화는 보지 못합니다.")
+    risks.append((f"평균은 이번에 모은 {item} 검색어 기준이며 시장 전체가 아닙니다. " if applied else "합계는 이번에 모은 검색어 기준이며 시장 전체가 아닙니다. ") + "월 단위 자료라 주간 변화는 보지 못합니다.")
     questions = []
     if applied:
         questions.append({"q": f"고객층 비중 배수가 기준을 넘은 세그먼트 후보는 실제 구매에서도 {who} 비중이 평균보다 큽니까", "how": "사내 회원 구매 데이터에서 해당 상품군의 성·연령 비중 대조",
                           "cost": "검색 데이터 추가 비용 없음(사내 데이터)",
                           "branches": [{"if": "크면", "then": "이 고객층 대상 기획 유지"}, {"if": "작으면", "then": "구매 비중이 큰 고객층으로 대상 변경"}]})
-    news = [x["name"] for x in ents if x["new"]]
+    news = [x["name"] for x in segs if x["new"]]
     if provs:                                                  # 후보마다 같은 틀의 질문을 되풀이하지 않는다 — 종류마다 하나
         questions.append({"q": f"잠정으로 둔 세그먼트 후보({some(provs, 'N_PROV')})의 증가는 마지막 달 값이 확정되어도 급등 기준 {ref_('MIN_GROWTH')} 위에 남습니까",
                           "how": "마지막 달 값이 확정된 월별 검색량으로 같은 창 계산", "cost": "월별 검색량 조회(호출 전에 견적)",
@@ -374,10 +420,15 @@ def prepare(a):
         questions.append({"q": f"새로 나타난 세그먼트 후보({some(news, 'N_NEW')})의 검색은 작년과 견줄 수 있을 만큼 이어집니까",
                           "how": "작년 같은 창 값이 생긴 월별 검색량으로 같은 계산", "cost": "월별 검색량 조회(호출 전에 견적)",
                           "branches": [{"if": "이어지는 후보는", "then": "기획 후보에 추가"}, {"if": "꺼지는 후보는", "then": "일시적 관심으로 보고 후보에서 제외"}]})
+    if "TH_UNCLS" in facts:                                   # 분류 밖이 크면 사전부터 보강한다(분석 계층 규칙 §13)
+        questions.append({"q": f"분류 밖 묶음({ref_('U_SHARE')})의 검색어를 세그먼트 사전에 더 나누면 세그먼트 후보의 순서가 바뀝니까",
+                          "how": "분류 밖 검색어를 훑어 한정어를 사전에 더하고 같은 계산 반복 · 한정어가 안 보이면 키워드 묶음 발굴 조회 제안",
+                          "cost": "사전 보강은 추가 비용 없음 · 키워드 묶음 발굴은 호출 전에 견적",
+                          "branches": [{"if": "순서가 바뀌면", "then": "새 순서로 할 일 재작성"}, {"if": "그대로면", "then": "할 일 유지"}]})
     if not questions:
         questions.append({"q": "검색어 묶음을 넓히면 세그먼트 후보의 순서가 바뀝니까", "how": "연관 검색어 수를 늘려 같은 계산 반복", "cost": "연관 검색어 · 검색량 조회(호출 전에 견적)",
                           "branches": [{"if": "바뀌면", "then": "새 순서로 할 일 재작성"}, {"if": "그대로면", "then": "할 일 유지"}]})
-    return {"S": S, "K": K, "L": L, "ents": ents, "cmp": cmp_, "cands": cands, "facts": facts, "calls": calls, "applied": applied, "who": who, "seg": seg,
+    return {"S": S, "K": K, "L": L, "ents": ents, "cmp": cmp_, "segs": segs, "cmp_seg": cmp_seg, "item": item, "other_items": other_items, "cands": cands, "facts": facts, "calls": calls, "applied": applied, "who": who, "seg": seg,
             "win": win, "g": g, "C": C, "ref": ref, "gl": gl, "cur_n": cur_n, "prev_n": prev_n, "bar": bar, "scatter": scatter, "trend_blocks": trend_blocks,
             "struct_blocks": struct_blocks, "risks": risks, "questions": questions, "held_names": held_names, "meta_common": meta_common, "kw_call": kw_call, "prom": prom,
             "pool": {"cur": p_cur, "prev": p_prev, "abs": p_abs, "yoy": p_yoy}}
@@ -389,7 +440,7 @@ def cand_lines(D):
 
 
 def threshold_note(D):
-    return (f"증감률이 합계보다 {FASTER_PP:g}%p 이상 높음 · 합계와 방향이 반대(증감률 크기 {OPPOSITE_MIN:g}% 이상) · 합계 안 비중 {SHARE_PP:g}%p 이상 변화 · "
+    return (f"증감률이 합계보다 {FASTER_PP:g}%p 이상 높음 · 합계와 방향이 반대(묶음 · 합계 증감률 크기 모두 {OPPOSITE_MIN:g}% 이상) · 합계 안 비중 {SHARE_PP:g}%p 이상 변화 · "
             f"고객층 비중 배수 {D['g']['min_index']:g}배 이상 · 작년 값 없이 새로 나타남 / 검색어 {MIN_KW}개 미만 묶음의 증감률 · 잠정 · 새 후보는 근거 강도 낮음")
 
 
@@ -401,7 +452,9 @@ def cmd_brief(a):
     L = [f"# 해석 입력 · {S['category']} · {who} · {D['win']['cur']} vs {D['win']['prev']} · 기준월 {D['ref']} · 조회일 {a.queried_at}", "",
          "아래 데이터만 근거로 `analysis.json` 을 쓴다(모양은 `analysis.template.json`).",
          "- **품목을 물었으니 주인공은 세그먼트 후보다.** 합계는 숫자 칩으로 따로 나가니, 메시지는 «합계와 다르게 움직이는 세그먼트 후보»(K 번호)에서 고른다. 후보가 둘 이상이면 메시지 둘 이상이 후보를 가리켜야 한다.",
-         "- 낱말: 성 · 연령은 «고객층», 낱말 규칙 묶음은 판정 전이므로 «세그먼트 후보»로 쓴다. «세그먼트»만 따로 쓰지 않는다.",
+         "- 낱말: 성 · 연령은 «고객층», 세그먼트 사전 묶음은 판정 전이므로 «세그먼트 후보»로 쓴다. «세그먼트»만 따로 쓰지 않는다.",
+         "- 분류 밖 묶음(브랜드 · 일반어)은 합계에만 든다. 답 · 메시지 제목 · 할 일의 주어로 쓰지 않는다.",
+         "- 고객층에 대해 말할 수 있는 것은 «어느 세그먼트 후보의 고객층 비중이 품목 평균보다 큰가»다. 고객층 증감률은 전체 증감률과 같으니 고객층 자체의 변화로 쓰지 않는다.",
          "- 숫자는 사실 ID(`{{E1_ABS}}`)로만 쓴다. 사실 ID 는 단위와 부호까지 붙어 나온다(`{{P_YOY}}` → «+12.9%»). 뒤에 단위를 다시 쓰지 않는다.",
          "- 증감률은 절대 증감과 함께 쓴다. 순위 말(«가장 크게»)은 값으로 확인한다. 최소 기준 미만이라 순위에서 뺀 후보를 답 · 메시지 제목 · 할 일의 주어로 쓰지 않는다.",
          f"- **고객층 값은 추정이다.** {who} 검색량은 지금 성·연령 비율을 작년에도 씌운 값이라 «이 고객층이 늘었다 · 옮겨 왔다»처럼 고객층 자체의 변화로 쓰지 않는다. 쓸 수 있는 말은 «{who} 비중이 평균보다 큰 후보» · «그 후보의 검색이 늘고 있다»다."
@@ -413,11 +466,13 @@ def cmd_brief(a):
          f"- 줄표와 꾸미는 말을 쓰지 않는다. 인과를 단정하지 않는다. 검색을 판매 · 점유 · 사람 수로 쓰지 않는다. 해석 글자 수 합은 {AG.TEXT_BUDGET}자까지다.", "",
          "## 합계(맥락 · 숫자 칩으로 나간다)"]
     if D["cmp"]:
-        L.append(f"- 견줄 수 있는 세그먼트 후보 N_CMP {len(D['cmp'])}개의 {who} 검색 합: 작년 같은 창 P_PREV {P['prev']:,} → 최근 창 P_CUR {P['cur']:,} · 증감 P_ABS {P['abs']:+,} · 증감률 P_YOY {P['yoy']:+}%")
+        L.append(f"- {D['item']}에서 작년과 견줄 수 있는 묶음 {len(D['cmp'])}개(세그먼트 후보 N_CMP {len(D['cmp_seg'])}개 + 분류 밖 묶음)의 {who} 검색 합: 작년 같은 창 P_PREV {P['prev']:,} → 최근 창 P_CUR {P['cur']:,} · 증감 P_ABS {P['abs']:+,} · 증감률 P_YOY {P['yoy']:+}%")
     else:
         L.append("- 작년과 견줄 수 있는 세그먼트 후보가 없다. 합계 사실이 없다.")
     if "BASE" in D["facts"]:
-        L.append(f"- 함께 본 검색어의 {who} 평균 비중 BASE {D['facts']['BASE']['value']}% · 비중 배수 1 = 이 평균")
+        L.append(f"- {D['item']} 검색어의 {who} 평균 비중 BASE {D['facts']['BASE']['value']}% · 비중 배수 1 = 이 평균")
+    if "U_SHARE" in D["facts"]:
+        L.append(f"- 합계 가운데 분류 밖 묶음 U_SHARE {D['facts']['U_SHARE']['value']}%")
     L += ["", "## 세그먼트 후보(주인공)", f"| 코드 | 세그먼트 후보 | 검색어 수 | 작년 같은 창 | 최근 창 | 증감 | 증감률 | 합계와의 차이 | 합계 안 비중(작년→최근) | {who} 비중 배수 | 상태 |",
           "|---|---|---|---|---|---|---|---|---|---|---|"]
     fv = lambda v, s=None: "" if v is None else (f"{v:,}" if s is None else f"{v:+,}{s}")
@@ -456,7 +511,7 @@ def cmd_brief(a):
 
 # ───────────────────────── 해석 검사
 def targets_of(D):
-    return {x["name"] for x in D["ents"] if x["ok"]} | {TOTAL_NAME}
+    return {x["name"] for x in D["segs"] if x["ok"]} | {TOTAL_NAME}
 
 
 def kpi_ids(D):
@@ -499,8 +554,8 @@ def check_skill(an, D):
             errs.append(f"{w}: 인용한 증감이 모두 줄어든 값인데 늘었다고 쓴다 — 방향어와 부호를 맞춘다")
         if vals and all(v > 0 for v in vals) and re.search(r"줄어|줄고|감소|하락", t) and not UP_W.search(t):
             errs.append(f"{w}: 인용한 증감이 모두 늘어난 값인데 줄었다고 쓴다 — 방향어와 부호를 맞춘다")
-    out_names = [x["name"] for x in D["ents"] if not x["ok"]]
-    ok_names = [x["name"] for x in D["ents"] if x["ok"]]
+    out_names = [x["name"] for x in D["ents"] if not x["ok"] or x["out"]]
+    ok_names = [x["name"] for x in D["ents"] if x["ok"] and not x["out"]]
     for w, t in subj:
         rest, bad = t, []
         for n in sorted(ok_names + out_names, key=len, reverse=True):   # 긴 이름부터 지운다 — «쿠션»이 «글로우 쿠션» 안에서 따로 잡히지 않게
@@ -508,7 +563,7 @@ def check_skill(an, D):
                 rest = rest.replace(n, "□")
                 bad += [n] if n in out_names else []
         if bad:
-            errs.append(f"{w}: 최소 기준 미만이라 순위에서 뺀 후보 {bad} 를 답 · 제목 · 할 일의 주어로 쓰지 않는다(사실 줄이나 위험에만)")
+            errs.append(f"{w}: 최소 기준 미만이라 순위에서 뺀 후보나 분류 밖 묶음 {bad} 를 답 · 제목 · 할 일의 주어로 쓰지 않는다(사실 줄이나 위험에만)")
     for x in an.get("next_questions") or []:
         if not x.get("branches"):
             errs.append("next_questions: 질문마다 결과별 행동(branches)을 적는다")
@@ -526,8 +581,10 @@ def check_analysis(an, D):
 
 EXTRA_CRITERIA = [
     ("고객층", "고객층 값이 지금 성·연령 비율을 작년에도 씌운 추정임을 넘어, 고객층 자체가 늘었다 · 옮겨 왔다고 쓰지 않았는가"),
-    ("층 낱말", "낱말 규칙 묶음을 «세그먼트 후보»로, 성·연령을 «고객층»으로 썼는가 · 판정을 통과한 세그먼트처럼 쓰지 않았는가"),
+    ("층 낱말", "세그먼트 사전 묶음을 «세그먼트 후보»로, 성·연령을 «고객층»으로 썼는가 · 판정을 통과한 세그먼트처럼 쓰지 않았는가 · 분류 밖 묶음(브랜드 · 일반어)을 주어로 쓰지 않았는가"),
     ("작은 묶음", "검색어 한두 개로 된 묶음 · 작년 값이 작은 묶음 · 잠정 값의 증감률을 순위나 결론의 근거로 단정하지 않았는가"),
+    ("배수 말", "이 스킬의 규칙: 고객층 비중 배수가 1배를 넘으면 «평균보다 크다», 1배 미만이면 «평균보다 작다»로 쓴다(사실 그대로 · 기준값과 무관). 가정한 기준 MIN_IDX 이상일 때만 «기준을 넘는다»라 쓰고 그때만 후보(K)가 된다. 1배를 넘고 기준 미만인 묶음을 «평균보다 크지만 기준 미만»으로 쓰는 것은 맞다. 이 규칙과 다르게 걸지 않는다"),
+    ("근거 강도 표시", "이 스킬의 규칙: 메시지의 about 에 근거 강도 «낮음» 후보가 하나라도 들면 그 so_what 은 (가설)로 끝나야 한다(조립 검사가 강제한다). 모든 about 후보가 «중간» 이상이면 (해석)이다. 이 규칙과 다르게 걸지 않는다"),
 ]
 
 
@@ -538,8 +595,8 @@ def cmd_review_task(a):
                                                              else "최소 기준 미만이라 순위 제외(답 · 제목 · 할 일의 주어로 쓰지 않는다)") + (" · 잠정" if x["prov"] else "") for x in D["ents"]]
     f = AG.write_review_task(out, a.analysis, title=f"{D['S']['category']} · {D['who']} 한 장의 해석",
                              crit=AG.criteria(UPPER, LOWER, EXTRA_CRITERIA), facts=D["facts"],
-                             sections=[("층", [f"입력은 품목({D['S']['category']})과 고객층 조건({D['who']})이고, 주인공은 그 아래 세그먼트 후보(낱말 규칙 묶음 · 판정 전)다.",
-                                               "합계 = 작년과 견줄 수 있는 세그먼트 후보의 합(P_ 사실). 숫자 칩으로 따로 나간다."]),
+                             sections=[("층", [f"입력은 품목({D['item']})과 고객층 조건({D['who']})이고, 주인공은 그 아래 세그먼트 후보(세그먼트 사전 묶음 · 판정 전)다. 분류 밖 묶음은 합계에만 든다.",
+                                               "합계 = 품목에서 작년과 견줄 수 있는 묶음(세그먼트 후보 + 분류 밖 묶음)의 합(P_ 사실). 숫자 칩으로 따로 나간다."]),
                                        ("세그먼트 후보의 상태", rows),
                                        (f"합계와 다르게 움직이는 세그먼트 후보(스크립트 계산) [가정: {threshold_note(D)}]", cand_lines(D) or ["- 없음"]),
                                        ("스크립트가 따로 붙이는 위험(해석과 겹치면 되풀이)", [f"- {r}" for r in D["risks"]]),
@@ -610,7 +667,7 @@ def cmd_assemble(a):
     S, L, facts, who, win, ref, applied = D["S"], D["L"], D["facts"], D["who"], D["win"], D["ref"], D["applied"]
     cmap = {k["id"]: k for k in D["cands"]}
     by_name = {x["name"]: x for x in D["ents"]}
-    base_note = "고객층 검색량은 현재 성·연령 비율을 작년 창에도 씌운 추정 · 낱말 규칙 묶음" if applied else "전체 검색량 실측 · 낱말 규칙 묶음"
+    base_note = "고객층 검색량은 현재 성·연령 비율을 작년 창에도 씌운 추정 · 세그먼트 사전 묶음" if applied else "전체 검색량 실측 · 세그먼트 사전 묶음"
     messages = []
     for i, m in enumerate(an["messages"], 1):
         ks = [cmap[x] for x in m["about"] if x in cmap]
@@ -630,7 +687,7 @@ def cmd_assemble(a):
                       "keywords": [k.strip() for k in e["keywords"].split("/")][:4] if e else [],
                       "kpi": {"metric": x["metric"], "baseline": base, "rule": f"늘리기: {x['expand']} · 줄이기: {x['stop']}"}})
     first = an["actions"][0]
-    exhibits = [b for b in (D["bar"], D["scatter"]) if b]
+    exhibits = [b for b in (D["scatter"], D["bar"]) if b]          # 고객층 비중 배수가 먼저 — 이 스킬이 답하는 질문
     summary = exhibits + messages + [
         {"type": "implication", "html": an["implication"]["html"], "unreviewed": an["implication"].get("unreviewed") or []},
         {"type": "tasks", "items": tasks},
@@ -643,15 +700,18 @@ def cmd_assemble(a):
     if_calls = [c for c in L.get("calls", []) if c.get("tool") == "intent_finder"]
     scr = L.get("screen") or {}
     n_trunc = sum(1 for c in L.get("calls", []) if c.get("truncated"))
-    selection = (f"분석 키워드 주변 급상승 이슈 · 연관 검색어 · 분석 키워드 자체를 모아 월 검색량으로 걸러낸 뒤 상세 조회 → 낱말 규칙으로 세그먼트 후보 묶기 "
+    selection = (f"분석 키워드 주변 급상승 이슈 · 연관 검색어 · 분석 키워드 자체를 모아 월 검색량으로 걸러낸 뒤 상세 조회 → 세그먼트 사전으로 품목 · 세그먼트 후보 묶기 "
                  f"(급상승 이슈 조회 {len(tf_calls)}건 · 연관 검색어 조회 {len(if_calls)}건" + (f" · 반환 상한에 닿아 일부만 받은 조회 {n_trunc}건" if n_trunc else "") + ")")
     missing = []
     if S.get("no_demography"):
         missing.append("성·연령 값이 오지 않은 검색어 [데이터 공백]: " + ", ".join(S["no_demography"]))
     if S.get("not_returned"):
         missing.append("요청했지만 응답 없음: " + ", ".join(S["not_returned"]))
-    missing.append(f"비교 창 결측 월로 계산 불가 {C['uncomputable']}개 · 0으로 바꾸지 않음")
-    excluded = [f"최소 기준 미달 {C['gated']}개 · 고객층 작년 값 미달 {C['seg_gated']}개 · 같은 검색의 중복 {C['dup']}개 · 표기만 다른 검색 {C['variant']}개"]
+    missing.append(f"비교 창 결측 월로 계산 불가 {sum(1 for r in D['K'] if r['gate_status'].startswith('계산 불가'))}개 · 0으로 바꾸지 않음")
+    kc = lambda pre: sum(1 for r in D["K"] if r["gate_status"].startswith(pre))      # 이 품목 행만 다시 센다
+    excluded = [f"최소 기준 미달 {kc('게이트 미달')}개 · 고객층 작년 값 미달 {kc('고객층 기저')}개 · 같은 검색의 중복 {kc('같은 검색')}개 · 표기만 다른 검색 {kc('표기변형')}개"]
+    if D["other_items"]:
+        excluded.append("같은 수집의 다른 품목은 이 한 장에서 뺌(품목마다 한 장): " + " · ".join(f"{i} {n}개" for i, n in D["other_items"].items()))
     n_out = (L.get("collect") or {}).get("excluded")
     if L.get("exclude"):
         excluded.append(f"사람이 정한 범위 밖 낱말에 걸려 뺀 검색어 {n_out}개" if n_out is not None else "사람이 정한 범위 밖 낱말에 걸린 검색어 제외")
@@ -667,10 +727,10 @@ def cmd_assemble(a):
     lab_ref = "마지막 달 포함(잠정)" if S["include_last_month"] else "마지막 달 제외"
     boundary = ((f"{win['prev']} 대비 {win['cur']} 검색량과 현재 시점 성·연령 비율을 관측했습니다. 고객층별 월 추이, {ref} 이후, 구매는 관측하지 못했습니다." if applied else
                  f"{win['prev']} 대비 {win['cur']} 전체 검색량만 관측했습니다. gl={D['gl']}에는 성·연령 비율이 없어 고객층 순위는 내지 않았습니다.") + AG.draft_note(rv))
-    kp_lab = {"P_CUR": f"{who} 검색 합계({D['cur_n']} · 견줄 수 있는 후보)", "P_ABS": f"{D['prev_n']} 대비 증감", "P_YOY": f"{D['prev_n']} 대비"}
+    kp_lab = {"P_CUR": f"{D['item']} {who} 검색 합계({D['cur_n']} · 분류 밖 포함)", "P_ABS": f"{D['prev_n']} 대비 증감", "P_YOY": f"{D['prev_n']} 대비"}
     g = D["g"]
     report = {
-        "meta": {"title": f"{S['category']} · {who} 검색에서 품목 합계와 다르게 움직이는 세그먼트 후보",
+        "meta": {"title": f"{D['item']} · {who} 비중이 큰 세그먼트 후보와 검색 증감",
                  "subtitle": (f"{a.subtitle_note} · " if a.subtitle_note else "") + f"데이터 기준월 {ref} · 조회일 {a.queried_at} · {lab_ref}",
                  "skill": "spot-segment-risers", "version": skill_version(), "layout": "consulting",
                  "unit": "품목", "exhibit_level": "세그먼트 후보", "review": rv["verdict"] if rv else "none"},
@@ -688,13 +748,14 @@ def cmd_assemble(a):
             {"kind": "structure", "title": "세그먼트 후보별 규모와 증감 표 · 합계와 다르게 움직이는 후보 목록", "fold": True, "blocks": D["struct_blocks"]},
             {"kind": "appendix", "title": "기준값 · 계산 정의 · 검토 기록 · 전체 판정", "blocks": [
                 {"type": "paragraph", "html": f"기준값은 모두 [가정]입니다. 전체 검색량 최소 기준 {ref_('GATE')}, 고객층 검색량 최소 기준 {ref_('SGATE')}, 급등 최소 전년비 {ref_('MIN_GROWTH')}, "
-                                              f"비중 배수 최소 {ref_('MIN_IDX')}입니다." + (f" 함께 본 검색어의 평균 비중은 {ref_('BASE')}입니다 [추정]." if "BASE" in facts else "")},
+                                              f"비중 배수 최소 {ref_('MIN_IDX')}입니다." + (f" {D['item']} 검색어의 평균 비중은 {ref_('BASE')}입니다 [추정]." if "BASE" in facts else "")},
                 {"type": "paragraph", "html": f"합계와 다르게 움직이는 세그먼트 후보의 기준도 [가정]입니다. 증감률이 합계보다 {ref_('TH_FAST')} 이상 높거나, 합계와 방향이 반대이고 증감률 크기가 {ref_('TH_OPP')} 이상이거나, "
                                               f"합계 안 비중이 {ref_('TH_SHARE')} 이상 달라지거나, 고객층 비중 배수가 {ref_('MIN_IDX')} 이상이거나, 작년 값 없이 새로 나타난 후보입니다. "
                                               f"검색어 {ref_('TH_KW')} 미만으로 된 묶음의 증감률, 잠정 값, 새 후보는 근거 강도를 낮음으로 둡니다. 후보는 스크립트가 계산했고 답 · 메시지 · 할 일의 문장은 해석 단계가 썼습니다."},
                 {"type": "paragraph", "html": "고객층 비중은 성별 비율 × 연령 비율입니다(둘 다 고르면 독립 가정의 곱 [추정]). 고객층 검색량은 전체 월 검색량 합 × 현재 비중입니다 [추정]. "
-                                              "비중 배수는 그 검색어의 고객층 비중 ÷ 함께 본 검색어의 검색량 가중 평균 비중입니다. 증감률은 마지막 달을 뺀 창과 작년 같은 창을 견준 값입니다. "
-                                              "세그먼트 후보는 불용어 규칙으로 묶은 이름이며 판정 전입니다 [추정]."},
+                                              "비중 배수는 그 검색어의 고객층 비중 ÷ 같은 품목 검색어의 검색량 가중 평균 비중입니다. 증감률은 마지막 달을 뺀 창과 작년 같은 창을 견준 값입니다. "
+                                              "세그먼트 후보는 사람이 정한 세그먼트 사전의 한정어로 묶은 묶음이며, 경쟁 구도가 실제로 다른지는 판정 전입니다 [추정]. "
+                                              "사전에 걸리지 않은 브랜드 · 일반어 검색어는 분류 밖 묶음으로 합계에만 넣었습니다."},
                 AG.review_table(rv),
                 {"type": "details", "summary": "수집 기록 · 수집과 계산 메모", "blocks": [{
                     "type": "table", "caption": "수집 기록 · 수집과 계산 메모",
@@ -705,7 +766,7 @@ def cmd_assemble(a):
                     "type": "table", "caption": "검색어별 판정 상태",
                     "columns": [{"key": "q", "label": "검색어"}, {"key": "e", "label": "세그먼트 후보"}, {"key": "s", "label": "판정"}, {"key": "d", "label": "성·연령"},
                                 {"key": "v", "label": "최근 창"}, {"key": "b", "label": "작년 창"}, {"key": "t", "label": "든 목록"}, {"key": "sc", "label": "범위"}],
-                    "rows": [{"q": r["keyword"], "e": r["entity"], "s": screen(r["gate_status"]), "d": screen(r["demography_status"]), "v": num(r["volume_window"]),
+                    "rows": [{"q": r["keyword"], "e": r["group"], "s": screen(r["gate_status"]), "d": screen(r["demography_status"]), "v": num(r["volume_window"]),
                               "b": num(r["volume_prev_year_window"]), "t": screen(r["tabs"]), "sc": screen(r.get("scope", ""))} for r in D["K"]],
                     "meta": dict(D["meta_common"], method="계산 스크립트의 판정 상태를 화면 말로 옮김", unit="건(창 합계 · 전체)")}]}]},
         ],
@@ -726,7 +787,8 @@ def main():
     def common(p, analysis=False):
         p.add_argument("result", help="out/segment_summary_{category}.json (segment_risers.py 출력)")
         p.add_argument("--keywords", help="기본: 결과 파일 옆 segment_keywords_*.csv")
-        p.add_argument("--entities", help="기본: 결과 파일 옆 segment_entities_*.csv")
+        p.add_argument("--groups", help="기본: 결과 파일 옆 segment_groups_*.csv")
+        p.add_argument("--item", help="한 장에 실을 품목(결과에 품목이 둘 이상이면 필수)")
         p.add_argument("--ledger", required=True)
         p.add_argument("--queried-at", required=True)
         if analysis:

@@ -206,6 +206,86 @@ LAYOUT = [
 ]
 
 
+def read_xlsx(path):
+    """표준 라이브러리로 .xlsx 를 읽는다 → {시트 이름: [[값, …], …]} (숫자는 float/int, 글자는 str)."""
+    import zipfile, html as H
+    out = {}
+    with zipfile.ZipFile(path) as z:
+        wb = z.read("xl/workbook.xml").decode("utf-8")
+        names = [H.unescape(n) for n in re.findall(r'<sheet name="([^"]*)"', wb)]
+        for i, n in enumerate(names, 1):
+            x = z.read(f"xl/worksheets/sheet{i}.xml").decode("utf-8")
+            rows = []
+            for rx in re.findall(r"<row [^>]*>(.*?)</row>", x, re.S):
+                row = {}
+                for ref, attrs, body in re.findall(r'<c r="([A-Z]+)\d+"([^>]*)>(.*?)</c>', rx, re.S):
+                    col = 0
+                    for ch in ref:
+                        col = col * 26 + ord(ch) - 64
+                    if 'inlineStr' in attrs:
+                        row[col] = H.unescape(re.search(r"<t[^>]*>(.*?)</t>", body, re.S).group(1))
+                    else:
+                        v = re.search(r"<v>(.*?)</v>", body).group(1)
+                        row[col] = int(v) if re.fullmatch(r"-?\d+", v) else float(v)
+                rows.append([row.get(j) for j in range(1, max(row, default=0) + 1)])
+            out[n] = rows
+    return out
+
+
+def xlsx_problems(path, r):
+    """근거 자료 엑셀이 HTML 과 같은 입력을 담는지 — 사실 값 · 표 행 · 호출 수 · 비용 합."""
+    if not path.is_file():
+        return ["근거 자료 엑셀(.xlsx)이 HTML 옆에 써지지 않았다"]
+    try:
+        wb = read_xlsx(path)
+    except Exception as e:                                    # 깨진 파일은 무엇이든 실패로 알린다
+        return [f"근거 자료 엑셀을 읽지 못했다 ({type(e).__name__}: {e})"]
+    p, facts = [], r.get("facts") or {}
+    for need in ("읽는 법", "사실 목록", "호출 로그", "비용"):
+        if need not in wb:
+            p.append(f"엑셀에 «{need}» 시트가 없다")
+    if "사실 목록" in wb:
+        got = {row[0]: row[1] for row in wb["사실 목록"][1:] if row}
+        if set(got) != set(facts):
+            p.append(f"엑셀 사실 목록 ID 가 다르다 (빠짐 {sorted(set(facts) - set(got))[:3]})")
+        bad = [k for k, f in facts.items() if isinstance(f.get("value"), (int, float)) and not isinstance(f.get("value"), bool)
+               and k in got and got[k] != f["value"]]
+        if bad:
+            p.append(f"엑셀 사실 값이 입력과 다르다: {bad[:3]}")
+    tables = []
+    def walk(bs):
+        for b in bs or []:
+            if b.get("type") == "table":
+                tables.append(b)
+            if b.get("type") == "details":
+                walk(b.get("blocks"))
+    for s in r.get("sections") or []:
+        walk(s.get("blocks"))
+    tsheets = [n for n in wb if re.match(r"표 \d+", n)]
+    if len(tsheets) != len(tables):
+        p.append(f"엑셀 표 시트 {len(tsheets)}장 ≠ 리포트 표 {len(tables)}개")
+    for n, b in zip(tsheets, tables):
+        rows = wb[n]
+        k = next((i + 1 for i, row in enumerate(rows) if not row), None)      # 설명 줄 뒤 빈 줄 다음이 머리글
+        body = [row for row in rows[k + 1:]] if k is not None else []
+        if len(body) != len(b.get("rows") or []):
+            p.append(f"엑셀 «{n}» 행 {len(body)} ≠ 표 행 {len(b.get('rows') or [])}")
+            continue
+        for row, src in zip(body, b.get("rows") or []):
+            for j, c in enumerate(b.get("columns") or []):
+                v = src.get(c["key"])
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and (j >= len(row) or row[j] != v):
+                    p.append(f"엑셀 «{n}» 값 {row[j] if j < len(row) else None} ≠ 입력 {v}"); break
+    calls = (r.get("provenance") or {}).get("calls") or []
+    if "호출 로그" in wb and len(wb["호출 로그"]) - 1 != len(calls):
+        p.append("엑셀 호출 로그 행 수가 호출 수와 다르다")
+    if "비용" in wb:
+        tot = next((row[1] for row in wb["비용"] if row and row[0] == "이번 산출물 소진"), None)
+        if tot != sum(c.get("cost") or 0 for c in calls):
+            p.append(f"엑셀 비용 합계 {tot} ≠ 호출 비용 합")
+    return p
+
+
 def main():
     for s in (sys.stdout, sys.stderr):
         try:
@@ -313,6 +393,7 @@ def main():
                             fails.append(f"비용 보고서 합계 {cost.get('total')} ≠ 호출 비용 합 {want}")
                         if len(csv_f.read_text(encoding="utf-8-sig").strip().splitlines()) != len(base["provenance"]["calls"]) + 1:
                             fails.append("호출 로그 CSV 행 수가 호출 수와 다르다")
+                    fails += xlsx_problems(out.with_suffix(".xlsx"), r)
                     for what, css in LAYOUT:
                         if css not in page:
                             fails.append(f"레이아웃 회귀 — {what}: «{css}» 없음")
