@@ -150,15 +150,15 @@ def main():
         vals = [num(r["volume_total"]) for r in members if num(r["volume_total"]) is not None]
         bounds[c] = (max(vals), sum(vals)) if vals else (None, None)
 
-    # ── 시계열 (배열 순서를 가정하지 않는다 — month 최댓값이 기준월)
+    # ── 시계열 (배열 순서를 가정하지 않는다 — 행마다 month 최댓값이 그 행의 마지막 달, 그중 가장 이른 달이 기준월 · 계약 v1.6)
     series_by_kw, ref = {}, ""
     for d in (load(a.monthly) if a.monthly else []):
         mv = [r for r in (d.get("monthly_volume") or []) if isinstance(r, dict) and r.get("month")]
         if mv:
             series_by_kw[d["keyword"]] = {r["month"]: r for r in mv}
-            ref = max(ref, max(r["month"] for r in mv))
+            ref = min(ref, max(r["month"] for r in mv)) if ref else max(r["month"] for r in mv)
     if not ref:
-        ref = max((r.get("data_ref_month") or "" for r in rows), default="")
+        ref = min((r["data_ref_month"] for r in rows if r.get("data_ref_month")), default="")   # 계약 v1.6
     end = ref if (a.include_last_month or not ref) else shift(ref, 1)
     cur = window(end, a.window) if end else []
     prev = [shift(m, 12) for m in cur]

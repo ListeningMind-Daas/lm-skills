@@ -21,7 +21,7 @@ description: |
   세그먼트 간 점유·브랜드 경쟁은 다루지 않는다.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info; flags=monthly,expand,report; traps=T1,T2,T3,T4,T5,T6,T7 -->

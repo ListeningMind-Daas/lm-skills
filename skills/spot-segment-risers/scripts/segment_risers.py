@@ -160,7 +160,7 @@ def run(a):
     allm = [m for s in series.values() for m in s]
     if not allm:
         sys.exit("monthly_volume 이 없다 — keyword_info data_type=all 응답이 필요하다(ads_metrics 에는 시계열이 없다)")
-    ref = max(allm)                                         # 기준월은 응답에서 읽는다(T1) — 배열 순서를 가정하지 않는다
+    ref = min(max(s) for s in series.values() if s)        # 기준월은 응답에서 읽는다(T1) — 행마다 마지막 달 중 가장 이른 달(계약 v1.6) · 배열 순서를 가정하지 않는다
     end = ref if a.include_last_month else shift(ref, -1)   # 마지막 달 제외가 기본(T2)
     alt_end = shift(ref, -1) if a.include_last_month else ref
     cur_m, prev_m = window(end, a.window), window(shift(end, -12), a.window)

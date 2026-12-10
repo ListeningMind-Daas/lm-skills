@@ -16,7 +16,7 @@ description: |
   아니다. 이 스킬은 **단일 목적 태스크 스킬**만 만든다.
 license: MIT
 metadata:
-  version: "0.7.1"
+  version: "0.7.2"
 ---
 
 <!-- lm-skill: kind=meta -->

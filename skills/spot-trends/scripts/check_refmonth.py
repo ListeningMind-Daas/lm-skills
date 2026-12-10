@@ -37,7 +37,10 @@ def main():
         sys.exit("monthly_volume이 있는 행이 없다 — data_type=ads_info 또는 all로 조회했는지 확인할 것")
 
     ref_months = {max(m["month"] for m in d["monthly_volume"]) for d in data}   # 배열 순서 가정 없음
-    ref = sorted(ref_months)[-1]
+    # 행마다 마지막 달이 다를 수 있다 — 한국은 검색량이 구글 + 네이버 합이라, 네이버 값만 있는 행이
+    # 구글 기준월보다 한 달 뒤까지 온다. 기준월은 모든 행이 가진 달(가장 이른 마지막 달)이다.
+    # 가장 늦은 달을 쓰면 대부분 행에 없는 달이 비교 창 끝이 되어 전년 동기 비교가 비고 마지막 달이 0으로 읽힌다.
+    ref = sorted(ref_months)[0]
     qy, qm = int(a.queried_at[:4]), int(a.queried_at[5:7])
     ry, rm = int(ref[:4]), int(ref[5:7])
     lag = (qy - ry) * 12 + (qm - rm)
@@ -65,6 +68,7 @@ def main():
         "last_month_suspect": len(flagged),
         "last_month_suspect_pct": round(len(flagged) / checked * 100, 1) if checked else None,
         "mixed_ref_months": sorted(ref_months) if len(ref_months) > 1 else None,
+        "rows_after_ref": sum(max(m["month"] for m in d["monthly_volume"]) > ref for d in data),
     }
     if a.json:
         print(json.dumps({**out, "flagged": flagged[:50]}, ensure_ascii=False, indent=1)); return
@@ -73,7 +77,8 @@ def main():
     print(f"조회 실행일   : {a.queried_at}")
     print(f"지연          : 약 {lag}개월")
     if out["mixed_ref_months"]:
-        print(f"⚠️ 기준월이 섞여 있다: {out['mixed_ref_months']}")
+        print(f"⚠️ 행마다 마지막 달이 다르다: {out['mixed_ref_months']} — 모든 행이 가진 {ref}를 기준월로 쓴다"
+              f" ({out['rows_after_ref']}행은 그 뒤 달까지 있다. 그 달은 비교에 쓰지 않는다)")
     print(f"\n마지막 달 완결성 점검 ({checked}행 검사)")
     print(f"  이상 의심: {len(flagged)}행 ({out['last_month_suspect_pct']}%)"
           " — 전년 같은 구간보다 MoM이 30%p 이상 나쁨")

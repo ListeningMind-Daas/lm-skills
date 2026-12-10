@@ -303,14 +303,14 @@ def read_trend(path):
 
 
 def ref_month_of(path):
-    """keyword_info all 응답의 기준월 = monthly_volume month 최댓값(배열 순서 가정 없음)."""
+    """keyword_info all 응답의 기준월 = 행마다 monthly_volume month 최댓값 중 가장 이른 달(배열 순서 가정 없음 · 계약 v1.6)."""
     if not path:
         return ""
     o = json.load(open(path, encoding="utf-8"))
     data = o.get("data", o) if isinstance(o, dict) else o
-    months = [m.get("month") for d in data if isinstance(d, dict)
-              for m in (d.get("monthly_volume") or []) if isinstance(m, dict) and m.get("month")]
-    return max(months) if months else ""
+    lasts = [max(ms) for d in data if isinstance(d, dict)
+             for ms in [[m.get("month") for m in (d.get("monthly_volume") or []) if isinstance(m, dict) and m.get("month")]] if ms]
+    return min(lasts) if lasts else ""                    # 계약 v1.6 — 행마다 마지막 달 중 가장 이른 달
 
 
 def cmd_score(a):
@@ -337,7 +337,7 @@ def cmd_score(a):
     # 기준월 — STEP 1의 시드 all 응답(또는 2단 all 응답)에서 읽는다. 없으면 헤더를 쓸 수 없다.
     ref_months = {m for m in (ref_month_of(a.seed_all),) if m}
     ref_months |= {t["data_ref_month"] for t in trend.values() if t.get("data_ref_month")}
-    ref_month = max(ref_months) if ref_months else ""
+    ref_month = min(ref_months) if ref_months else ""   # 계약 v1.6 — 모든 입력이 가진 달
 
     # 같은 검색의 중복(dup_of) — 대표 행이 그래프에 있으면 대표에서만 센다. 없으면 묶음의 첫 노드에서.
     counted_once = {}
@@ -584,9 +584,7 @@ def cmd_merge_all(a):
     for path in a.inputs:
         o = json.load(open(path, encoding="utf-8"))
         data = o.get("data", o) if isinstance(o, dict) else o
-        ms = [m.get("month") for d in data if isinstance(d, dict)
-              for m in (d.get("monthly_volume") or []) if isinstance(m, dict) and m.get("month")]
-        months[path] = max(ms) if ms else ""
+        months[path] = ref_month_of(path)                 # 계약 v1.6 — 행마다 마지막 달 중 가장 이른 달
         for d in data:
             if not isinstance(d, dict) or not d.get("keyword"):
                 continue
@@ -605,7 +603,7 @@ def cmd_merge_all(a):
         print(f"  {p}: 기준월 {m or '(monthly_volume 없음)'}")
     if len(refs) > 1:
         print(f"⚠️ 파일마다 기준월이 다르다({', '.join(sorted(refs))}) — 같은 조회 시점의 응답끼리만 합친다. "
-              "trend_yoy.py는 최신 월을 기준월로 잡는다")
+              "trend_yoy.py는 모든 행이 가진 달(가장 이른 마지막 달)을 기준월로 잡는다")
     if differ:
         print(f"⚠️ 같은 키워드인데 monthly_volume이 다른 행 {len(differ)}개: " + ", ".join(differ[:5])
               + " — 먼저 준 파일 값을 남겼다")

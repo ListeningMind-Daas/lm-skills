@@ -412,7 +412,7 @@ def main():
     excluded_missing = 0
     no_series = []
     if series:
-        ref = max(max(s) for s in series.values())
+        ref = min(max(s) for s in series.values() if s)   # 계약 v1.6 — 모든 행이 가진 달
         end = ref if a.include_last_month else shift(ref, 1)
         end_alt = shift(ref, 1) if a.include_last_month else ref
         qy, qm = int(a.queried_at[:4]), int(a.queried_at[5:7])

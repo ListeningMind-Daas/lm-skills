@@ -158,7 +158,7 @@ def main():
             lm_by_c.setdefault(canon(d["keyword"], subs), v)
             months = [x["month"] for x in d.get("monthly_volume") or [] if isinstance(x, dict) and "total" in x]
             if months:
-                ref_month = max(ref_month, max(months))
+                ref_month = min(ref_month, max(months)) if ref_month else max(months)   # 계약 v1.6 — 행마다 마지막 달 중 가장 이른 달
 
     out = []
     for r in rows:

@@ -606,7 +606,7 @@ def annotate_keyword_info(body, data_type, queried_at, base_gate, rules=None, re
                        "last_month_suspect": "추정", "missing_months": "데이터 공백"}}
     series_rows = [r for r in rows if r.get("monthly_volume")]
     if data_type in SERIES_TYPES and series_rows:
-        ref = max(r["monthly_volume"][-1]["month"] for r in series_rows)
+        ref = min(max(m["month"] for m in r["monthly_volume"] if isinstance(m, dict) and m.get("month")) for r in series_rows)   # 계약 v1.6
         qy, qm = int(queried_at[:4]), int(queried_at[5:7])
         meta.update(data_ref_month=ref,
                     lag_months=(qy - int(ref[:4])) * 12 + (qm - int(ref[5:7])))

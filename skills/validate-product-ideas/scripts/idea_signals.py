@@ -83,7 +83,7 @@ def gate_bases(rows, include_last):
     rows = [d for d in rows if isinstance(d, dict) and d.get("monthly_volume")]
     if not rows:
         return {}, ""
-    ref = max(m["month"] for d in rows for m in d["monthly_volume"] if isinstance(m, dict))
+    ref = min(max(m["month"] for m in d["monthly_volume"] if isinstance(m, dict)) for d in rows)   # 계약 v1.6 — trend_yoy.py와 같은 기준월
     end = ref if include_last else shift(ref, 1)
     prev = [shift(x, 12) for x in window(end)]
     out = {}
@@ -297,7 +297,7 @@ def main():
         w = csv.DictWriter(f, fieldnames=BRAND_COLUMNS); w.writeheader(); w.writerows(brows)
 
     refs = sorted({g["ref"] for g in G if g["ref"]})
-    ref = refs[-1] if refs else ""
+    ref = refs[0] if refs else ""   # 계약 v1.6 — 모든 묶음이 가진 달
     lag = month_lag(ref, a.queried_at) if ref else None
     nb_lo = sum(g["lo"] for g in G if not g["brand"])
     nb_hi = sum(g["hi"] for g in G if not g["brand"])

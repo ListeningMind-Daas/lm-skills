@@ -94,7 +94,7 @@ def main():
         sys.exit("monthly_volume 이 있는 행이 없다 — 2단은 data_type=all 로 조회할 것")
 
     # ── T1 기준월 · 분석 월
-    ref = max(max(m["month"] for m in r["monthly_volume"] if isinstance(m, dict) and m.get("month")) for r in rows)
+    ref = min(max(m["month"] for m in r["monthly_volume"] if isinstance(m, dict) and m.get("month")) for r in rows)   # 계약 v1.6 — 모든 행이 가진 달
     lag = (int(a.queried_at[:4]) - int(ref[:4])) * 12 + int(a.queried_at[5:7]) - int(ref[5:7])
     end = ref if a.include_last_month else shift(ref, 1)
     earliest = min(m["month"] for r in rows for m in r["monthly_volume"] if isinstance(m, dict) and m.get("month"))

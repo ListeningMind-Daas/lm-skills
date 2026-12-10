@@ -21,7 +21,7 @@ description: |
   검색결과 화면은 비용 때문에 이 스킬에서 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,path_finder,keyword_info; flags=monthly,expand,share,report; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -288,7 +288,7 @@ keyword_info(keywords=stage2_keywords, gl="kr", data_type="all")   # 10 × M →
 python3 scripts/check_refmonth.py raw/metrics_all.json --queried-at 2026-09-28
 ```
 
-- `monthly_volume`의 `month` 최댓값이 **데이터 기준월**이다 — 응답에서 읽는다(관측 지연 1개월, 고정값으로 쓰지 않는다).
+- 행마다 `monthly_volume`의 `month` 최댓값 중 가장 이른 달(모든 행이 가진 달)이 **데이터 기준월**이다(계약 v1.6) — 응답에서 읽는다(관측 지연 1개월, 고정값으로 쓰지 않는다).
   리포트 머리에 **데이터 기준월 / 조회일 / 지연** 세 값을 적는다(T1). 조회일을 시점으로 읽으면 계절 CEP의 «성수기 직후 하락»과
   «성수기 한복판»이 뒤바뀐다.
 - 같은 명령이 **마지막 달 완결성**을 본다 — 최신 월이 실제로 떨어졌고 전년 같은 구간보다 30%p 이상 나쁘면 미완결 의심(T2).

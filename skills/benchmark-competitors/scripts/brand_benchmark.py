@@ -84,7 +84,7 @@ def main():
         d["monthly_volume"] = sorted_series(d)          # 배열 순서를 가정하지 않는다
     out = pathlib.Path(a.outdir); out.mkdir(parents=True, exist_ok=True)
 
-    data_ref = max(d["monthly_volume"][-1]["month"] for d in data)
+    data_ref = min(d["monthly_volume"][-1]["month"] for d in data)   # 계약 v1.6 — 모든 행이 가진 달(행마다 마지막 달 중 가장 이른 달)
     end = data_ref if a.include_last_month else shift(data_ref, 1)
     qy, qm = int(a.queried_at[:4]), int(a.queried_at[5:7])
     lag = (qy - int(data_ref[:4])) * 12 + (qm - int(data_ref[5:7]))

@@ -128,8 +128,9 @@ def main():
         if not r["dup_of"]:
             tv[r["theme_primary"]] += r["volume_total"] or 0
     print("\n테마 구성 (볼륨 비중 · 중복 제외 행 합 = 상한 기준)")
-    for t, v in tv.most_common():
-        print(f"  {t:<14}{v:>12,}  {v/sum(tv.values()):>6.1%}")
+    tot = sum(tv.values())
+    for t, v in tv.most_common():   # 검색량이 모두 비면 비중은 계산하지 않는다
+        print(f"  {t:<14}{v:>12,}  " + (f"{v / tot:>6.1%}" if tot else "     -"))
     print(f"\n→ {a.out}")
 
 

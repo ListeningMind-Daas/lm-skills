@@ -3,7 +3,7 @@
   "title": "선크림 구매 상황 지도 · 어느 상황에 먼저 메시지를 걸까",
   "subtitle": "kr · 화장품 · 자외선 차단 · 합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님",
   "skill": "map-entry-situations",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "layout": "consulting",
   "unit": "품목",
   "exhibit_level": "구매 상황",

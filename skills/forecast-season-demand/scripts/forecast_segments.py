@@ -181,7 +181,7 @@ def main():
     if not refs:
         print("monthly_volume 이 있는 행이 없다 — data_type=all 로 조회했는지 확인할 것 (ads_metrics 에는 시계열이 없다)")
         return 2
-    ref = refs[-1]
+    ref = refs[0]                                       # 계약 v1.6 — 모든 행이 가진 달(행마다 마지막 달 중 가장 이른 달)
     queried = a.queried_at[:7]
     lag = FC.month_diff(ref, queried)
     end = ref if a.include_last_month else FC.month_add(ref, -1)

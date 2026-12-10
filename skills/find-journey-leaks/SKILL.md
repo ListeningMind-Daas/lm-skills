@@ -22,7 +22,7 @@ description: |
   순서가 필요 없는 질문에 이 스킬(크레딧이 가장 많이 드는 커넥터)을 쓰지 않는다.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=path_finder,keyword_info; flags=expand,share,report; traps=T5,T7,T8 -->

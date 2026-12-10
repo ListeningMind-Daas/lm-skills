@@ -65,8 +65,9 @@ def main():
     n_raw = len(raw)
     raw, n_merged, conflicts = collapse_identical(raw)   # 같은 keyword의 완전 중복 행은 한 행으로
     data = [d for d in raw if d.get("monthly_volume")]
-    # 배열 순서를 가정하지 않는다 — 전 행의 달 중 최댓값이 기준월
-    ref = a.ref_month or max(m["month"] for d in data for m in d["monthly_volume"] if isinstance(m, dict))
+    # 배열 순서를 가정하지 않는다 — 행마다 마지막 달을 읽고, 기준월은 모든 행이 가진 달(가장 이른 마지막 달)이다.
+    # 한국은 네이버 값만 있는 행이 한 달 뒤까지 오므로 전 행의 최댓값을 쓰면 대부분 행의 창 끝이 비어 있다(계약 v1.6).
+    ref = a.ref_month or min(max(m["month"] for m in d["monthly_volume"] if isinstance(m, dict)) for d in data)
     W = a.window
     cur, prev_y = window(ref, W), [shift(m, 12) for m in window(ref, W)]
     cur_x, prev_x = window(shift(ref, 1), W), [shift(m, 12) for m in window(shift(ref, 1), W)]

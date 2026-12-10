@@ -237,7 +237,7 @@ def main():
         dropped = [d["keyword"] for d in data if pat.search(d["keyword"])]
         data = [d for d in data if not pat.search(d["keyword"])]
 
-    data_ref = max(m["month"] for d in data for m in d["monthly_volume"] if m.get("month"))
+    data_ref = min(max(m["month"] for m in d["monthly_volume"] if m.get("month")) for d in data if any(m.get("month") for m in d["monthly_volume"]))   # 계약 v1.6
     ref_ex, ref_in = shift(data_ref, 1), data_ref
     ref = ref_in if a.include_last_month else ref_ex
     W = a.window

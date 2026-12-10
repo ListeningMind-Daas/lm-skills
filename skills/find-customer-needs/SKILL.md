@@ -18,7 +18,7 @@ description: |
   목적이면 `spot-trends`로 간다. 리뷰·설문·CS 로그 같은 내부 VOC 분석은 이 스킬의 범위가 아니다.
 license: MIT
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -262,7 +262,7 @@ keyword_info(keywords=pool_M, gl="kr", data_type="all")   # 10 × M  → metrics
 python3 scripts/check_refmonth.py metrics_all.json --queried-at 2026-09-28
 ```
 
-- `monthly_volume`의 `month` 최댓값이 **데이터 기준월**이다. 기준월은 응답에서 읽는다(계약 §2) — 고정값으로 쓰지 않는다.
+- 행마다 `monthly_volume`의 `month` 최댓값이 그 행의 마지막 달이고, 그중 가장 이른 달(모든 행이 가진 달)이 **데이터 기준월**이다(계약 v1.6). 기준월은 응답에서 읽는다(계약 §2) — 고정값으로 쓰지 않는다.
   리포트 헤더에 **`데이터 기준월 / 조회일 / 지연`** 세 값을 적는다.
 - 같은 명령이 **마지막 달 완결성**을 검사한다 — 최신 월 MoM이 실제로 하락했고 그 낙폭이 전년 같은 구간보다
   30%p 이상 나쁘면 미완결 의심이다. 의심 건수를 리포트에 적는다.

@@ -8,7 +8,7 @@ MIT 라이선스입니다. 분석에 쓸 시장 데이터 묶음은 포함돼 �
 
 | 스킬 | 하는 일 | 쓰는 커넥터 |
 |---|---|---|
-| `map-your-market` | 시드 키워드에서 연관 쿼리로 카테고리 키워드 유니버스를 넓히고, 새 수요가 더 나오지 않는 지점에서 멈춘 뒤 검색량·추세·논브랜드 분리를 붙여 CSV와 커버리지 리포트로 낸다 | keyword_info · intent_finder |
+| `map-your-market` | 넓은 키워드 하나에서 한 시장의 연관 검색어를 모아 세부 카테고리 · 브랜드 · 제품 라인 · 유형으로 분류하고 48개월 검색량을 붙인다 — 결과물은 분류 엑셀, CSV와 커버리지 리포트(수집이 경계에 닿았는지 확장 라운드로 판정 · 논브랜드 분리), 또는 둘 다 · 단계마다 견적과 상한 · 고객사 분류 사전 우선 | intent_finder · keyword_info |
 | `decode-search-intent` | 검색어를 니즈→목표→해결책→제품→브랜드 5층과 탐색·비교·구매 단계로 나눠 검색량 비중으로 보여준다 | intent_finder · keyword_info |
 | `trace-search-journey` | 이 검색 앞뒤에 무엇을 검색하는지 세션 인접 경로로 세어 단계 전이·다음 검색 표로 보여준다 (예산 게이트 포함) | path_finder · keyword_info |
 | `discover-sub-markets` | 공동검색 군집에서 브랜드 묶음·표기변형을 걸러내고, 시드와 떨어져 있지만 논브랜드 검색량이 있는 하위 시장 후보를 찾는다 | cluster_finder · keyword_info |
@@ -49,7 +49,7 @@ cp -r skills/map-your-market ~/.claude/skills/
 
 # 2) API 키를 환경변수로 (또는 호스트가 안내하는 방식으로)
 export LM_API_KEY="발급받은 키"
-#    plug-into-your-ai-agents 는 API 주소도 받는다 — 아래 공개 API 문서에 적힌 주소를 넣는다
+#    map-your-market · plug-into-your-ai-agents 는 API 주소가 있어야 돈다(https) — 아래 공개 API 문서에 적힌 주소를 넣는다
 export LM_API_BASE="공개 API 문서의 서버 주소"
 
 # 3) 문서의 예시 명령이 실제로 도는지 확인 — API 호출도 크레딧도 쓰지 않는다

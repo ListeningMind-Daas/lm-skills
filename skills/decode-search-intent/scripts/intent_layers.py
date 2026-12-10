@@ -342,7 +342,7 @@ def cmd_report(a):
                 api[d.canon(x["keyword"])] = flags_of(it)
             months = [m.get("month", "") for m in x.get("monthly_volume") or [] if "total" in m]
             if months:
-                ref_month = max(ref_month, max(months))
+                ref_month = min(ref_month, max(months)) if ref_month else max(months)   # 계약 v1.6 — 행마다 마지막 달 중 가장 이른 달
     lag = month_diff(ref_month, a.queried_at[:7]) if ref_month and a.queried_at else ""
     missing2 = [k for k in (load_keywords(a.gated) if a.gated else []) if d.canon(k) not in all_kw]
     have = {r["canonical"] for r in rows}

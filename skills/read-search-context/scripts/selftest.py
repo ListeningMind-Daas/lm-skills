@@ -82,6 +82,12 @@ def fixture(tmp: pathlib.Path):
     (tmp / "rules.json").write_text('{"썬":"선"}', encoding="utf-8")
     # 응답 안에서 같은 keyword·같은 내용의 행이 반복된 경우(실제 응답에서 관측된 모양)
     (tmp / "metrics_dup.json").write_text(json.dumps({"data": data + [data[2]]}, ensure_ascii=False), encoding="utf-8")
+    # 행마다 마지막 달이 다른 응답(한국: 네이버 값만 있는 행이 한 달 뒤까지 온다 — 계약 v1.6)
+    y, m = map(int, LAST.split("-"))
+    nxt = f"{y + m // 12}-{m % 12 + 1:02d}"
+    ahead = {"keyword": "선크림 네이버만", "monthly_volume": [
+        {"month": x["month"], "nv": 300, "total": 300} for x in months(300)[1:]] + [{"month": nxt, "nv": 300, "total": 300}]}
+    (tmp / "metrics_mixed.json").write_text(json.dumps({"data": data + [ahead]}, ensure_ascii=False), encoding="utf-8")
     # 시드별 intent_finder 응답 — request_detail로 확장 단계를 추정할 수 있는 모양
     (tmp / "if_a.json").write_text(json.dumps({"request_detail": {"keywords": ["선크림"]},
                                                "data": ["선크림", "썬크림"]}, ensure_ascii=False), encoding="utf-8")
@@ -136,7 +142,14 @@ def main():
             elif "이상 의심: 0행" in out:
                 fails.append(("check_refmonth", "마지막 달 급락 픽스처를 감지하지 못함", out[-300:]))
 
+            rc, out = run([f"{S}/check_refmonth.py", "metrics_mixed.json", "--queried-at", "2026-09-07"], tmp)
+            if rc or f"데이터 기준월 : {LAST}" not in out:
+                fails.append(("check_refmonth", "행마다 마지막 달이 다를 때 모든 행이 가진 달을 기준월로 쓰지 않는다", out[-300:]))
+
         if has("trend_yoy.py"):
+            rc, out = run([f"{S}/trend_yoy.py", "metrics_mixed.json", "-o", "trend_mixed.csv"], tmp)
+            if rc or f"기준월 {LAST}" not in out:
+                fails.append(("trend_yoy", "행마다 마지막 달이 다를 때 모든 행이 가진 달을 기준월로 쓰지 않는다", out[-300:]))
             rc, out = run([f"{S}/trend_yoy.py", "metrics.json", "-o", "trend.csv"], tmp)
             if not rc and not all(k in out for k in ("계산 불가", "같은 검색의 중복", "게이트 미만")):
                 fails.append(("trend_yoy", "랭킹 풀 제외 사유가 사유별로 나뉘어 출력되지 않는다", out[-300:]))

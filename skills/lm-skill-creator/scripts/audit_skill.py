@@ -51,6 +51,9 @@ FRONTMATTER = re.compile(r"\A---\n.*?\n---[ \t]*\n?", re.S)
 FORMULA = re.compile(r"\d\s*×\s*\S|\S\s*×\s*\d|\b\d+\s*\*\s*[A-Za-z_(]|[A-Za-z_)]\s*\*\s*\d+\b")
 
 
+REF_LATEST = re.compile(r"^\s*(?:data_ref|ref_month|ref)\s*=\s*(?:max\((?!.*\bmin\()|refs\[-1\])")
+
+
 def utf8_console():
     """Windows cp949 콘솔에서 ✗·■ 를 찍다 UnicodeEncodeError 로 죽지 않게 한다."""
     for s in (sys.stdout, sys.stderr):
@@ -335,6 +338,19 @@ def main():
         if not (re.search(r"context\.json", own_text) and re.search(r"request\.json|실행 폴더|work/", own_text)):
             add("P1", "STEP 0 맥락 읽기 · 실행 기록 절차가 본문에 없다",
                 "실행 순서 맨 앞에 맥락 파일을 읽고 요청을 질문 ID 에 대응시키고 실행 폴더에 요청 기록을 남기는 단계를 쓴다")
+
+    # ── 기준월 = 모든 행이 가진 달(계약 v1.6). 행 전체의 가장 늦은 달을 기준월로 잡으면 한국의 네이버 전용 행처럼
+    # 한 달 더 간 행 때문에 대부분 행에 없는 달이 창 끝이 된다(2026-12-09 · 스킬 10종에서 발견).
+    late = []
+    for p in sorted((root / "scripts").glob("*.py")) if (root / "scripts").is_dir() else []:
+        if p.name.startswith("selftest"):
+            continue
+        for i, ln in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if REF_LATEST.search(ln):
+                late.append(f"{p.name}:{i}")
+    if late:
+        add("P1", "기준월을 가장 늦은 달로 잡는다",
+            f"{', '.join(late[:5])} — 행마다 마지막 달 중 가장 이른 달(모든 행이 가진 달)이 기준월이다(데이터 계약 v1.6)")
 
     # ── 검증 자산
     if not (root / "scripts" / "selftest.py").is_file():

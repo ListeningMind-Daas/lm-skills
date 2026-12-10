@@ -22,7 +22,7 @@ description: |
   일본·미국 요청이면 고객층 없이 세그먼트 후보의 증감만 내고 그 사실을 적는다.
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.6.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=trend_finder,intent_finder,keyword_info; flags=monthly,expand,report; traps=T1,T2,T3,T4,T5,T6,T7 -->

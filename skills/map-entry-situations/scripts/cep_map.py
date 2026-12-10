@@ -89,8 +89,9 @@ def main():
     comps = [c for c in sense.get("competitors") or [] if c]
 
     # ── 기준월 · 창 (T1 · T2)
-    months = [m.get("month") for r in monthly for m in (r.get("monthly_volume") or []) if isinstance(m, dict)]
-    ref = max(months) if months else None
+    lasts = [max(ms) for r in monthly
+             for ms in [[m.get("month") for m in (r.get("monthly_volume") or []) if isinstance(m, dict) and m.get("month")]] if ms]
+    ref = min(lasts) if lasts else None                  # 계약 v1.6 — 행마다 마지막 달 중 가장 이른 달
     qy, qm = int(a.queried_at[:4]), int(a.queried_at[5:7])
     lag = ((qy - int(ref[:4])) * 12 + qm - int(ref[5:7])) if ref else None
     end = (ref if a.include_last_month else shift(ref, 1)) if ref else None

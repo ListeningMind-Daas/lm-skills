@@ -86,6 +86,12 @@ def main():
             want = "미작성 항목 42건"   # 2026-11-27 리포트가 기본값 — 컨설팅 한 장 리포트 절의 ⬜ 19칸 · 2026-12-09 지표와 계산식 표 4칸 포함
             if want not in p0:
                 fails.append(("audit_skill", f"골격 ⬜ 를 전부 세지 못했다 ({want} 기대)", str(sorted(p0))[:300]))
+            bad = skill / "scripts" / "zz_refmonth_probe.py"          # 2026-12-10: 가장 늦은 달을 기준월로 잡던 스킬 10종
+            bad.write_text('ref = max(m["month"] for d in rows for m in d["monthly_volume"])\n', encoding="utf-8")
+            rc2, o2 = run([HERE/"audit_skill.py", skill, "--json"])
+            bad.unlink()
+            if "기준월을 가장 늦은 달로 잡는다" not in o2:
+                fails.append(("audit_skill", "기준월을 행 전체의 가장 늦은 달로 잡는 스크립트를 잡지 못했다", o2[-300:]))
             if "4-Label 규율 없음" not in p0:
                 fails.append(("audit_skill", "칸이 빈 4-Label 표가 통과했다", str(sorted(p0))[:300]))
             # 함정 단어는 공유 문서 사본(themes-schema.md)과 골격 안내문에 이미 있다 — 그것으로 충족되면 안 된다
