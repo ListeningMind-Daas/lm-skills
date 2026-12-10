@@ -146,7 +146,7 @@ def check_us_duplicates(tmp):
         f.append(("buyer_share(US)", "vacuum sale이 거래로 분류되지 않음(vacuumale · P1-4)", by["vacuum sale"]["canonical"]))
     if by["robotic vacuum"]["in_scope"] == "yes" or "robotic vacuum" in out.split("## 같은 검색으로")[1][:400]:
         f.append(("buyer_share(US)", "대표가 카테고리 밖인 중복 행이 카테고리 안으로 남음", by["robotic vacuum"]["in_scope"]))
-    if "«중복이 없다»·«결론이 견고하다»는 뜻이 아니다" not in out:
+    if "«중복이 없다»·«결론이 견고하다»는 뜻이 아닙니다" not in out:
         f.append(("buyer_share(US)", "합친 뒤 하한=상한을 «중복 없음»처럼 씀", out[out.find("## 상한"):][:300]))
     return f
 
@@ -207,7 +207,7 @@ def main():
                 if by["무선 청소기"]["dup_of"] != "무선청소기" or by["무선 청소기"]["group_volume_hi"] != "":
                     fails.append(("buyer_share", "지표 완전 일치 행이 dup_of로 합쳐지지 않음(P0-1)",
                                   str({k: by["무선 청소기"][k] for k in ("dup_of", "group_volume_hi")})))
-                if "같은 검색으로 합친 행 [추정] — 1묶음 · 1행 · 400,000건" not in out or "무선청소기 ← 무선 청소기" not in out:
+                if "같은 검색으로 합친 행 [추정]: 1묶음 · 1행 · 400,000건" not in out or "무선청소기 ← 무선 청소기" not in out:
                     fails.append(("buyer_share", "합친 행 목록이 리포트에 없음(P0-1)", ""))
                 if "제외하지 않았다면 거래 의도 비중은" not in out:
                     fails.append(("buyer_share", "중복 제외 전 비중(대조값)이 없음(P0-1)", ""))

@@ -71,16 +71,16 @@
     },
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     },
     "response_format": {
      "type": "string",
@@ -173,11 +173,11 @@
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     }
    },
    "required": [
@@ -252,16 +252,16 @@
     },
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     },
     "response_format": {
      "type": "string",
@@ -322,16 +322,16 @@
     },
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     },
     "response_format": {
      "type": "string",
@@ -402,16 +402,16 @@
     },
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     },
     "response_format": {
      "type": "string",
@@ -444,16 +444,16 @@
    "params": {
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     }
    },
    "required": [],
@@ -501,16 +501,16 @@
     },
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     },
     "response_format": {
      "type": "string",
@@ -586,11 +586,11 @@
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     }
    },
    "required": [
@@ -665,16 +665,16 @@
     },
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     },
     "response_format": {
      "type": "string",
@@ -758,16 +758,16 @@
     },
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     },
     "response_format": {
      "type": "string",
@@ -855,16 +855,16 @@
     },
     "user_query": {
      "type": "string",
-     "description": "이 요청을 유발한 사용자 질의 원문(선택, LLM/MCP 경유 호출용). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
+     "description": "이 요청을 유발한 사용자 질의 원문(선택). 질의-검색 연관성 분석을 위해 이력(history)의 request_detail에 함께 적재된다."
     },
     "is_skills": {
      "type": "boolean",
      "default": false,
-     "description": "우리 서비스 스킬 경유 호출 여부(선택, MCP 경유 호출용). 스킬에서 호출하면 true, 그 외(MCP 연동 일반 호출·직접 호출)는 false(기본). 이력(history)의 is_skills 로 적재된다."
+     "description": "우리 서비스 스킬 경유 호출 여부(선택). 스킬에서 호출하면 true, 그 외(직접 호출 등)는 false(기본). 이력(history)의 is_skills 로 적재된다."
     },
     "skill_desc": {
      "type": "object",
-     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체, MCP 경유 호출용). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
+     "description": "스킬 경유 호출일 때 실행 중인 스킬 정보(선택, JSON 객체). 스킬 지침에 적힌 값을 그대로 받는다. 스킬 경유가 아니면 보내지 않는다(null). 이력(history)의 skill_desc 로 적재된다."
     },
     "response_format": {
      "type": "string",
@@ -907,7 +907,7 @@
     },
     "platform": {
      "type": "string",
-     "description": "MCP 클라이언트(플랫폼)로 필터 (미지정 시 전체)"
+     "description": "연동 클라이언트(플랫폼)로 필터 (미지정 시 전체)"
     }
    },
    "required": [

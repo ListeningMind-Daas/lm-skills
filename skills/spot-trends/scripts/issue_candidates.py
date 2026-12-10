@@ -63,8 +63,8 @@ def collect_notes(resp, out_of):
         n_in = {r["period"]: sum(1 for it in r["items"] if not out_of(it["keyword"])) for r in rs}
         if " " in seed.strip():
             spaced.append(seed)
-            notes.append(f"⚠️ 띄어쓴 시드 «{seed}» — 단어 하나만 맞아도 이슈를 가져온다(계약 §1). 범위 안 이슈 수로 판단하고, "
-                         f"붙여 쓴 «{seed.replace(' ', '')}»도 조회하면 비교할 수 있다(상한 {TF_SEED} + {TF_ITEM} × limit)")
+            notes.append(f"⚠️ 띄어쓴 시드 «{seed}»: 단어 하나만 맞아도 이슈를 가져옵니다(계약 §1). 범위 안 이슈 수로 판단하고, "
+                         f"붙여 쓴 «{seed.replace(' ', '')}»도 조회하면 비교할 수 있습니다(상한 {TF_SEED} + {TF_ITEM} × limit)")
         for r in rs:
             n_ex = len(r["items"]) - n_in[r["period"]]
             if r["items"]:
@@ -72,8 +72,8 @@ def collect_notes(resp, out_of):
                              + (f" · 범위 밖 {n_ex}건(--exclude)" if n_ex else "") + " [실제 데이터]")
             # 절단은 반환이 limit 에 닿았을 때만 — total 이 커도 반환이 limit 미만이면 절단이 아니다
             if r["total"] is not None and r["total"] > len(r["items"]) and (r["limit"] is None or len(r["items"]) >= r["limit"]):
-                notes.append(f"⚠️ {seed} {r['period']}일: 매칭 {r['total']}건 중 {len(r['items'])}건 반환 — limit 절단 (T7) · "
-                             "후보가 전부가 아니다")
+                notes.append(f"⚠️ {seed} {r['period']}일: 매칭 {r['total']}건 중 {len(r['items'])}건 반환 · limit 절단 (T7) · "
+                             "후보가 전부가 아닙니다")
         if any(n_in.values()):
             first = next(r for r in rs if n_in[r["period"]])
             if first is not rs[0]:
@@ -81,8 +81,8 @@ def collect_notes(resp, out_of):
                              f"{n_in[first['period']]}건 [실제 데이터]")
         elif max(r["period"] for r in rs) < WIDEN_TO:
             need_widen.append(seed)
-            notes.append(f"⚠️ {seed}: {tried}일 범위 안 이슈 0건 — period_days={WIDEN_TO}로 한 번 더 조회한 뒤 결론을 낸다 "
-                         f"(상한 {TF_SEED} + {TF_ITEM} × limit · 빈 결과면 0). 이슈를 지어내지 않는다")
+            notes.append(f"⚠️ {seed}: {tried}일 범위 안 이슈 0건. period_days={WIDEN_TO}로 한 번 더 조회한 뒤 결론을 냅니다 "
+                         f"(상한 {TF_SEED} + {TF_ITEM} × limit · 빈 결과면 0). 이슈를 지어내지 않습니다")
         else:
             notes.append(f"{seed}: {tried}일 모두 범위 안 이슈 0건 → «이슈 없음» [실제 데이터 — 그 기간 매칭 없음]"
                          + ("" if max(r["period"] for r in rs) >= 365 else " · 365일은 선택"))
@@ -99,7 +99,7 @@ def credit_check(resp):
     line = (f"크레딧(trend_finder): 결정식 {TF_SEED}×{n_hit}호출(결과 있음) + {TF_ITEM}×{n_ret}반환 = {formula}"
             f" · 빈 결과 호출 {len(resp) - n_hit}건은 0 · 호출 전 상한 {upper}")
     if actual:
-        line += f" · cost_detail 합 {sum(actual)}" + ("" if match else " ⚠️ 결정식과 다르다 — 환경 단가 확인")
+        line += f" · cost_detail 합 {sum(actual)}" + ("" if match else " ⚠️ 결정식과 다릅니다(환경 단가 확인 필요)")
     else:
         line += " · cost_detail 없음"
     return {"formula": formula, "upper": upper, "actual": sum(actual) if actual else None, "match": match, "line": line}
@@ -203,7 +203,7 @@ def screen(a):
         owner = next((taken[r] for r in uniq if r in taken), None)
         if owner:
             row["screen"], row["merged_into"] = "병합", owner
-            merges.append(f"같은 검색 병합 [추정 — 지표 일치]: {k} → {owner} (all에 한 번만 보낸다)")
+            merges.append(f"같은 검색 병합 [추정: 지표 일치]: {k} → {owner} (all에 한 번만 보냄)")
             continue
         for r in uniq:
             taken[r] = k

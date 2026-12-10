@@ -330,30 +330,30 @@ def main():
     # ── md
     L = [f"# 고객 니즈 3축 분해 — {a.category}", "",
          f"- 데이터 기준월: **{ref or '미확인'}** · 조회일: **{a.queried_at or '미기재'}** · "
-         f"지연: **{f'{lag}개월' if lag is not None else '미계산'}** (기준월은 응답에서 읽는다)",
+         f"지연: **{f'{lag}개월' if lag is not None else '미계산'}** (기준월은 응답에서 읽습니다)",
          f"- 추세 비교 창: {yoy_window or '없음'} · 마지막 달 {last_mode} · 게이트(전년 창) 그룹 {a.gate:,}건 · "
          f"항목 합산 {a.item_gate:,}건 [가정]",
          f"- 마지막 달 미완결 의심: {suspects}/{len(series_by_kw)}행 (최신 월 MoM이 전년 같은 구간보다 30%p 이상 나쁨 · "
          "check_refmonth.py와 같은 규칙) [추정]",
          f"- 카테고리 기준선({', '.join(base_kws)}) 전년 동기: "
-         + (f"**{base_yoy:+.0%}** [실제 데이터 계산] — 항목 추세를 이 값과 함께 읽는다(«기준선 대비» 열)"
-            if base_yoy != "" else "계산 불가 — 기준선 검색어의 시계열이 2단에 없다 [데이터 공백]. "
-            "select_stage2.py로 기준선을 2단에 넣을 것"),
+         + (f"**{base_yoy:+.0%}** [실제 데이터 계산]. 항목 추세를 이 값과 함께 읽습니다(«기준선 대비» 열)"
+            if base_yoy != "" else "계산 불가: 기준선 검색어의 시계열이 2단에 없습니다 [데이터 공백]. "
+            "select_stage2.py로 기준선을 2단에 넣어야 합니다"),
          f"- 수집 범위 판정: {a.coverage or '⚠ 미기재 — coverage_curve.py 판정을 넣을 것(절단이면 보류)'}",
          f"- 분류율(canonical 그룹 볼륨 기준 [추정]): {pr(cls)} · 논브랜드 비중 {pr(nb)} · "
          f"검색량 미반환 그룹 {no_vol}개" if tot["lo"] else "- 분류율: 계산 불가(볼륨 없음)",
-         f"- 그룹 볼륨 합 [추정]: 하한 {int(tot['lo']):,} ~ 상한 {int(tot['hi']):,} — 하한 = 표기변형 그룹 최댓값"
-         "(변형이 같은 검색의 중복) · 상한 = 그룹 합(변형이 서로 다른 검색). 응답만으로 어느 쪽인지 알 수 없어 둘 다 싣는다",
-         f"- 같은 검색의 중복 행(시계열·지표 일치, build_universe `dup_of`) {n_dup}행은 한 번만 셌다 [추정]",
+         f"- 그룹 볼륨 합 [추정]: 하한 {int(tot['lo']):,} ~ 상한 {int(tot['hi']):,}. 하한 = 표기변형 그룹 최댓값"
+         "(변형이 같은 검색의 중복) · 상한 = 그룹 합(변형이 서로 다른 검색). 응답만으로 어느 쪽인지 알 수 없어 둘 다 싣습니다",
+         f"- 같은 검색의 중복 행(시계열·지표 일치, build_universe `dup_of`) {n_dup}행은 한 번만 셌습니다 [추정]",
          f"- 카테고리 경계: 경계 밖(exclude) {len(ex_rows)}행 · "
          f"{sum(num(r['volume_total']) or 0 for r in ex_rows):,.0f}건 집계 제외 · 경계 점검 대상 {len(chk)}그룹 [가정]"
-         if a.axes else "- 카테고리 경계: ⚠ --axes 미지정 — 인접 카테고리 검색어가 섞였는지 점검하지 않았다",
+         if a.axes else "- 카테고리 경계: ⚠ --axes 미지정. 인접 카테고리 검색어가 섞였는지 점검하지 않았습니다",
          f"- 순위·판정은 하한 기준 · 상한 기준에서 순위·판정이 뒤집히는 항목 {len(flips)}개(표의 «상한 시 뒤집힘»)",
-         "- 전년 동기 추세는 그룹 대표 검색어의 시계열로 계산했다 — 하한 기준이며 상한 시계열은 없다",
+         "- 전년 동기 추세는 그룹 대표 검색어의 시계열로 계산했습니다. 하한 기준이며 상한 시계열은 없습니다",
          f"- 추세 상태(그룹 수): " + " · ".join(f"{k} {v}" for k, v in sorted(st.items())),
-         "", "> 검색량 단위는 건(사람 수 아님). 검색은 관심 신호이며 구매·사용·만족도가 아니다.",
-         "> 불편 검색이 줄었다고 불만이 줄었다고 단정하지 않는다 — 카테고리 전체 검색이 함께 줄었는지 기준선과 비교한다.",
-         "> 순위는 검색량 순이며 로드맵 결정이 아니라 **검토 후보**다.", ""]
+         "", "> 검색량 단위는 건(사람 수 아님). 검색은 관심 신호이며 구매·사용·만족도가 아닙니다.",
+         "> 불편 검색이 줄었다고 불만이 줄었다고 단정하지 않습니다. 카테고리 전체 검색이 함께 줄었는지 기준선과 비교합니다.",
+         "> 순위는 검색량 순이며 로드맵 결정이 아니라 **검토 후보**입니다.", ""]
     for ax in AXES:
         n_top = a.top_pain if ax == "Pain" else a.top
         for sc in ("논브랜드", "브랜드"):
@@ -375,7 +375,7 @@ def main():
                          f"{r['trend_call'] or '—'} | {rl} | "
                          f"{('⚠ ' + r['flip_under_hi']) if r['flip_under_hi'] else '—'} | {r['top_keywords']} |")
             if n_all > len(sel):
-                L.append(f"\n상위 {len(sel)}개만 실었다 — 전체 {n_all}개는 roadmap_priority CSV에 있다")
+                L.append(f"\n상위 {len(sel)}개만 실었습니다. 전체 {n_all}개는 roadmap_priority CSV에 있습니다")
             extra = ([r["need_item"] for r in it_rows if r["axis"] == ax and r["brand_scope"] == sc
                       and r["axis_rank_hi"] <= n_top < r["axis_rank"]] if n_top > 0 else [])
             if extra:
@@ -386,7 +386,7 @@ def main():
               "경계 밖(exclude 패턴 — 집계 제외): "
               + (", ".join(f"{r['keyword']}({int(num(r['volume_total']) or 0):,})"
                            for r in sorted(ex_rows, key=lambda r: -(num(r["volume_total"]) or 0))[:15]) or "없음"), "",
-              "카테고리어를 포함하지 않는 검색어(집계에는 남아 있다 — 인접 카테고리면 exclude에 추가, 맞으면 category_terms 보강): "
+              "카테고리어를 포함하지 않는 검색어(집계에는 남아 있음: 인접 카테고리면 exclude에 추가, 맞으면 category_terms 보강): "
               + (", ".join(f"{g['rep']}({g['axis']} · {int(gv(g, 'lo')):,})" for g in chk[:15]) or "없음"), ""]
     # 미분류를 둘로 나눈다 — 브랜드명·카테고리어를 걷어내고 남는 말(잔여어)이 없으면 «지명 검색»(니즈가 아니다),
     # 남으면 «사전 공백 후보». 잔여어가 제품명이면(`자작나무`) 축 사전이 아니라 brands에 넣을 후보다
@@ -408,10 +408,10 @@ def main():
         L += ["## 미분류 검색어 — 지명 검색과 사전 공백 후보", "",
               f"미분류 {len(un_all)}그룹 = 지명 검색 {len(named)}그룹(하한~상한 {vol_of(named)}) + "
               f"사전 공백 후보 {len(gaps)}그룹({vol_of(gaps)}) [추정 · 브랜드명·카테고리어를 걷어낸 잔여어 기준]", "",
-              "**지명 검색(하한 순)** — 브랜드명·카테고리어뿐이라 니즈 사전으로 채울 것이 없다(브랜드 범위 표는 브랜드 지명 검색을 따로 본다): "
+              "**지명 검색(하한 순)**: 브랜드명·카테고리어뿐이라 니즈 사전으로 채울 것이 없습니다(브랜드 범위 표는 브랜드 지명 검색을 따로 봅니다): "
               + (", ".join(f"{g['rep']}({int(gv(g, 'lo')):,}~{int(gv(g, 'hi')):,})" for g in named[:15]) or "없음"), "",
               "**사전 공백 후보(하한 순) — 축 사전 보강 후보** · 괄호 안 «잔여어»가 제품명·브랜드면 brands에, "
-              "구매 탐색어(추천·순위·가격)면 미분류로 둔다: "
+              "구매 탐색어(추천·순위·가격)면 미분류로 둡니다: "
               + (", ".join(f"{g['rep']}(잔여어 «{residual(g['canon'])}»{' · 브랜드' if g['scope'] == '브랜드' else ''}"
                            f" · {int(gv(g, 'lo')):,}~{int(gv(g, 'hi')):,})" for g in gaps[:15]) or "없음"), ""]
     L += ["## 라벨", "",

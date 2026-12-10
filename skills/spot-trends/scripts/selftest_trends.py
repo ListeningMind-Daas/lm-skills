@@ -150,7 +150,7 @@ def main():
                        "--no-refmonth-check", "-o", "p0.md"], tmp)
         md = (tmp / "p0.md").read_text(encoding="utf-8") if not rc else ""
         if "판정 행 전체 (2행" not in md or "| 무중력 의자 |" not in md or "하한 미달" not in md \
-                or "판정 풀이 작다" not in md or "절대 기준" not in md:
+                or "판정 풀이 작습니다" not in md or "절대 기준" not in md:
             fails.append(("P0", "알림이 판정 행 전체(등급 없는 행 포함)·작은 풀 경고·절대 기준을 싣지 않았다", md[:300]))
 
         # write_alert — CSV 값만으로 알림 작성 (STEP 4 완결성 점검 출력을 함께 준다)
@@ -185,7 +185,7 @@ def main():
         rc, out = run([str(HERE / "write_alert.py"), "sp.csv", "--category", "합성 갈림", "--queried-at", "2026-09-28",
                        "--no-refmonth-check", "-o", "sp.md"], tmp)
         smd = (tmp / "sp.md").read_text(encoding="utf-8") if not rc else ""
-        if "표기 그룹 안에서 성장률 부호가 갈린다" not in smd or "확산 폭은 이번에 의미가 없다" not in smd \
+        if "표기 그룹 안에서 성장률 부호가 갈리는 그룹" not in smd or "확산 폭은 이번에 의미가 없습니다" not in smd \
                 or "미점검 [데이터 공백]" not in smd:
             fails.append(("V16", "알림에 부호 갈림·작은 풀 확산 무의미·미점검 표시가 없다", smd[:300]))
         rc, out = run([str(HERE / "write_alert.py"), "sig.csv", "--category", "합성", "--queried-at", "2026-09-28",

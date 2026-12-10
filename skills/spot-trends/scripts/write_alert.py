@@ -77,7 +77,7 @@ def meta_lines(meta):
         L.append(f"- 범위 밖 제외 {len(ex)}개 (STEP 2 · --exclude — keyword_info로 보내지 않음): "
                  + ", ".join(ex[:12]) + (f" 외 {len(ex) - 12}개" if len(ex) > 12 else ""))
     if meta.get("seed_candidates"):
-        L.append(f"- 시드 자체를 후보에 포함: {', '.join(meta['seed_candidates'])} (--no-seed로 뺄 수 있다)")
+        L.append(f"- 시드 자체를 후보에 포함: {', '.join(meta['seed_candidates'])} (--no-seed로 뺄 수 있습니다)")
     sc = meta.get("screen")
     if sc:
         L.append(f"- {sc['summary']} · ads_metrics cost_detail {sc.get('ads_metrics_cost', '—')} · "
@@ -151,23 +151,23 @@ def main():
         L.append(f"- 마지막 달({ref}) 완결성: {chk}행 검사 중 의심 {sus}행 [실제 데이터 — check_refmonth]"
                  + (" — " + " · ".join(fl[:5]) if fl else "")
                  + (" · 판정은 마지막 달 제외 모드라 직접 영향 없음" if sus and not a.include_last_month else "")
-                 + (" · ⚠️ 마지막 달 포함 모드로 판정했다 — 의심 행의 등급은 잠정으로 읽는다" if sus and a.include_last_month else ""))
+                 + (" · ⚠️ 마지막 달 포함 모드로 판정했습니다. 의심 행의 등급은 잠정으로 읽습니다" if sus and a.include_last_month else ""))
     else:
         L.append(f"- 마지막 달({ref}) 완결성: 미점검 [데이터 공백] (--no-refmonth-check)")
     splits = {r["canonical"]: r["group_growth_split"] for r in R if r.get("group_growth_split")}
     if splits:
-        L.append(f"- ⚠️ 같은 표기 그룹 안에서 성장률 부호가 갈린다 {len(splits)}그룹 [추정]: "
+        L.append(f"- ⚠️ 같은 표기 그룹 안에서 성장률 부호가 갈리는 그룹 {len(splits)}개 [추정]: "
                  + " · ".join(splits.values())
-                 + " — 그룹(카테고리) 전체의 상승이 아니라 표기 이동일 수 있다. 등급은 행 단위이므로 «○○가 뜬다»로 일반화하지 않는다")
+                 + ". 그룹(카테고리) 전체의 상승이 아니라 표기 이동일 수 있습니다. 등급은 행 단위이므로 «○○가 뜬다»로 일반화하지 않습니다")
     small = len(live) < max(SMALL_POOL_ABS, SMALL_POOL_SHARE * len(R))
     if small:
-        L.append(f"- ⚠️ 판정 풀이 작다: {len(live)}/{len(R)}행 [가정 기준 {SMALL_POOL_ABS}행 또는 {SMALL_POOL_SHARE:.0%}] — "
-                 "등급은 이 몇 행 안의 판단이다. 비수기 계절 품목이면 trend_signals.py --window 12로 다시 계산해 본다(0크레딧)")
-        L.append(f"- ⚠️ 확산 폭은 이번에 의미가 없다: 판정 {len(live)}행 안에서 토큰을 공유하는 몇 행의 비율이라 "
-                 "0·0.5·1 같은 값만 나온다 — 등급 해석·순위에 쓰지 않는다 [가정]")
+        L.append(f"- ⚠️ 판정 풀이 작습니다: {len(live)}/{len(R)}행 [가정 기준 {SMALL_POOL_ABS}행 또는 {SMALL_POOL_SHARE:.0%}]. "
+                 "등급은 이 몇 행 안의 판단입니다. 비수기 계절 품목이면 trend_signals.py --window 12로 다시 계산해 봅니다(0크레딧)")
+        L.append(f"- ⚠️ 확산 폭은 이번에 의미가 없습니다: 판정 {len(live)}행 안에서 토큰을 공유하는 몇 행의 비율이라 "
+                 "0·0.5·1 같은 값만 나옵니다. 등급 해석·순위에 쓰지 않습니다 [가정]")
     elif n_cand < WEAK_SPREAD or n_diff < len(live):
         L.append(f"- 확산 폭은 약한 근거: 후보 {n_cand}개(기준 {WEAK_SPREAD}개 [가정]) · 확산 계산된 판정 행 {n_diff}/{len(live)}"
-                 " — 확산은 후보군 안에서만 잰다")
+                 ". 확산은 후보군 안에서만 잽니다")
     if a.note:
         L.append(f"- {a.note}")
     if meta:
@@ -211,10 +211,10 @@ def write_tables(a, R, live, graded):
     if not live:
         L.append("| — | 판정 행 없음 | | | | | | | | |")
     if not graded:
-        L += ["", "등급을 받은 신호 없음 — 판정 행의 수치는 위 표 그대로다."]
+        L += ["", "등급을 받은 신호가 없습니다. 판정 행의 수치는 위 표 그대로입니다."]
     ev = [r for r in graded if r.get("issue_score")]
     if ev:
-        L += ["", "**등급 신호의 이슈 근거** (trend_finder · 구글 기반 인덱스 — 이슈는 검색량이 아니다)"]
+        L += ["", "**등급 신호의 이슈 근거** (trend_finder · 구글 기반 인덱스 · 이슈는 검색량이 아님)"]
         for r in ev:
             L.append(f"- {r['keyword']}: 요약 {r['issue_summary_ai'] or '—'} [추정 — AI 생성 요약]"
                      + (f" · 출처 확인 문장: {r['issue_source_checked']} [실제 데이터]" if r.get("issue_source_checked") else "")
@@ -222,8 +222,8 @@ def write_tables(a, R, live, graded):
 
     fresh = [(r, is_fresh(r)) for r in R if is_fresh(r)]
     L += ["", f"## 신생·저기저 급등 후보 ({len(fresh)}건 — 기저가 게이트 미만 · 성장률은 참고)", "",
-          f"검색량은 **측정됐다** [실제 데이터]. 다만 전년 동기 창이 게이트({a.gate:,}건) 미만이거나 0이라 성장률이 기저 효과로 "
-          "부풀고, 그래서 **등급을 매기지 않는다**. «신생 키워드 감지»는 이 절이 답한다 — 크기(최근 창·최신 월)와 검색 시작 월을 본다.", "",
+          f"검색량은 **측정됐습니다** [실제 데이터]. 다만 전년 동기 창이 게이트({a.gate:,}건) 미만이거나 0이라 성장률이 기저 효과로 "
+          "부풀기 때문에 **등급을 매기지 않습니다**. «신생 키워드 감지»는 이 절이 답합니다. 크기(최근 창·최신 월)와 검색 시작 월을 봅니다.", "",
           "| 키워드 | 구분 [데이터 공백] | 최근 창 | 전년 동기 창 | 최신 월 볼륨 | 검색 시작 월 | 성장률 (참고) | 이슈 점수 · 인덱스일 수 |",
           "|---|---|---:|---:|---:|---|---:|---:|"]
     for r, why in sorted(fresh, key=lambda x: -float(x[0]["volume_window"])):
@@ -238,7 +238,7 @@ def write_tables(a, R, live, graded):
           "라벨: 성장률·가속도·지속성·확산·볼륨 = [실제 데이터]에서 직접 계산 · 점수·등급·표기변형 그룹 볼륨·병합 = [추정] · "
           "게이트·하한·절대 기준·마지막 달 처리 = [가정] · 미달·결측·미반환 = [데이터 공백] · 이슈 요약(AI 생성) = [추정] · "
           "출처로 확인한 문장 = [실제 데이터]",
-          "한계: 월 그레인·기준월은 응답에서 읽음(«몇 개월 빠른 신호»는 지연을 빼고 말한다) · 원인은 이슈 요약·출처로 가설만 제시(인과 단정 금지) · "
+          "한계: 월 그레인·기준월은 응답에서 읽음(«몇 개월 빠른 신호»는 지연을 빼고 말함) · 원인은 이슈 요약·출처로 가설만 제시(인과 단정 금지) · "
           "이슈 인덱스는 구글 기반(네이버 비중이 큰 시장에서 «국내 이슈 전체» 아님)이고 이슈는 검색량이 아님 · "
           "확산 폭은 후보군 내부 · 검색은 관심 신호이지 구매가 아님 · volume_trend 필드는 판정에 쓰지 않음"]
     return L
@@ -256,16 +256,16 @@ def issue_only_section(a, R, fresh_canon):
     ref = R[0]["data_ref_month"]
     n_after = sum(1 for o in T if o["after_ref_month"])
     L = ["", f"## 이슈 신호만 · 검색량 미확인 ({len(T)}건)", "",
-         "trend_finder가 잡았지만 검색량(keyword_info)으로 판정하지 못한 후보다. **등급을 매기지 않는다.** «미확인»은 «안 뜬다»가 아니라 "
-         "«아직 모른다»다. 인덱스는 구글 기반이라 «국내 이슈 전체»가 아니다.", "",
+         "trend_finder가 잡았지만 검색량(keyword_info)으로 판정하지 못한 후보입니다. **등급을 매기지 않습니다.** «미확인»은 «안 뜬다»가 아니라 "
+         "«아직 모른다»입니다. 인덱스는 구글 기반이라 «국내 이슈 전체»가 아닙니다.", "",
          "- 사유별: " + (" · ".join(f"{k} {v}" for k, v in by.items()) or "없음")
          + (f" · 신생·저기저 절로 옮김 {len(moved)}" if moved else "")
          + (f" · 범위 밖 제외 {len(ex)}(아래 표에 없음)" if ex else "") + " [데이터 공백]",
-         f"- «기준월 이후» = 마지막 인덱스일이 데이터 기준월 {ref}보다 늦다 — 그 이슈 기간의 검색량은 아직 월간 집계에 없다. "
-         f"조회 기간이 짧을수록(14일) 거의 모든 이슈가 «예»다(여기서 {n_after}/{len(T)}) — 재판정 날짜가 아니다. 이슈 문자열이 검색어가 아닐 수 있어(사건명·인물명 등) "
-         "다음 기준월에 판정된다는 보장은 없다",
-         *(["- «스크린 탈락»은 볼륨이 **측정됐다**(volume_avg = 최신 3개월 평균 · ads_metrics) — 스크린 기준 미만이라 "
-            "시계열(all)을 사지 않았을 뿐이다. «검색량 미반환»은 응답에 행이 없었다"] if by.get("스크린 탈락") else []),
+         f"- «기준월 이후» = 마지막 인덱스일이 데이터 기준월 {ref}보다 늦음. 그 이슈 기간의 검색량은 아직 월간 집계에 없습니다. "
+         f"조회 기간이 짧을수록(14일) 거의 모든 이슈가 «예»입니다(여기서 {n_after}/{len(T)}). 재판정 날짜가 아닙니다. 이슈 문자열이 검색어가 아닐 수 있어(사건명·인물명 등) "
+         "다음 기준월에 판정된다는 보장은 없습니다",
+         *(["- «스크린 탈락»은 볼륨이 **측정됐습니다**(volume_avg = 최신 3개월 평균 · ads_metrics). 스크린 기준 미만이라 "
+            "시계열(all)을 사지 않았을 뿐입니다. «검색량 미반환»은 응답에 행이 없었습니다"] if by.get("스크린 탈락") else []),
          "", "| 키워드 | 미확인 사유 [데이터 공백] | volume_avg (스크린) | 이슈 점수 | 인덱스일 수 | 최근 인덱스일 | 기준월 이후 | 요약 [추정] | 출처 확인 문장 [실제 데이터] |",
          "|---|---|---:|---:|---:|---|---|---|---|"]
     for o in T:

@@ -17,7 +17,7 @@ description: |
   판매량 예측도, PMF 점수도 내지 않는다.
 license: MIT
 metadata:
-  version: "1.3.5"
+  version: "1.4.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -148,7 +148,7 @@ python3 scripts/prepare_stages.py seeds --seeds seeds_by_layer.json \
 살아 있는 시드마다 **1회씩** 호출한다(호출별로 절단을 판정하기 위해서다).
 
 ```python
-# 엔드포인트 intent_finder/keyword_list (MCP 도구 이름은 환경마다 다를 수 있다 — 예: query_finder)
+# 엔드포인트 intent_finder/keyword_list
 intent_finder(keywords=[seed], gl="kr", volume_threshold=50, limit=50, sort="volume_avg", order="desc")
 # 호출당 크레딧 = 30 + 2 × len(반환)  → 응답을 if_<시드>.json 으로 저장
 ```
@@ -386,6 +386,19 @@ brand_share_{idea}.csv
   그룹 볼륨 «하한 X ~ 상한 Y» · 순위 뒤집힘 경고 ·
   확장 호출 절단 기록 · 층별 신호 표 · 브랜드 집중도 · 라벨. STEP 0의 가설 문장과 STEP 7의 서술,
   «이번 분석 소진»(`cost_detail.total_cost` 합)을 사람이 덧붙인다.
+
+## 리포트 문체
+
+리포트(·알림)의 글은 아래 규칙으로 쓴다. 스크립트가 써 넣는 문장도 같은 규칙을 따른다.
+
+- 본문 문장(요약 · 해석 · 시사점 · 권고 · 한계)은 합쇼체(~습니다 · ~입니다)로 끝낸다. 한 리포트 안에서 '~다'체와 섞지 않는다.
+- 표 칸 · 차트 라벨 · 각주는 명사형으로 짧게 쓴다(예: «전년 대비 −12%»).
+- 한 메시지는 완결된 한 문장이다. 메시지가 둘이면 불릿으로 나눈다. 결론을 먼저 쓰고 근거를 뒤에 둔다.
+- 해석 · 가설은 문장 끝에 (해석) · (가설)을 붙이고 인과를 단정하지 않는다.
+- 변화는 현재형으로 쓰고 비교 기준을 적는다(예: «전년 같은 석 달보다 늘고 있습니다»).
+- 권고에는 시기 표현을 넣지 않고 순서(먼저 · 그다음)로 쓴다. 데이터 기간 표기는 그대로 둔다.
+- 줄표 · 수사 · 은유를 쓰지 않는다. 검색량 단위는 «건»이다.
+- 검색어 · 검색 결과 화면 인용은 원문 그대로 둔다.
 
 ## 4-Label
 

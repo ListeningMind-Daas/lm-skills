@@ -79,6 +79,21 @@ def _int_bounds(s):
     return s
 
 
+# 공개 키트 문구 — 운영 명세의 인자 설명에는 이 키트가 쓰지 않는 연결 방식(MCP) 설명이 섞여 온다.
+# 손으로 지우면 다음 sync 에 되살아나므로 정규화에서 걸러 낸다(2026-12-09).
+_DESC_SUB = [("(선택, LLM/MCP 경유 호출용)", "(선택)"), ("(선택, MCP 경유 호출용)", "(선택)"),
+             ("(선택, JSON 객체, MCP 경유 호출용)", "(선택, JSON 객체)"),
+             ("그 외(MCP 연동 일반 호출·직접 호출)는", "그 외(직접 호출 등)는"),
+             ("MCP 클라이언트(플랫폼)", "연동 클라이언트(플랫폼)")]
+
+
+def public_desc(desc):
+    """인자 설명에서 MCP 언급을 걸러 낸다. 목록에 없는 새 문구는 «연동»으로 바꾼다."""
+    for x, y in _DESC_SUB:
+        desc = desc.replace(x, y)
+    return re.sub(r"\bMCP\b\s*", "연동 ", desc).replace("연동 연동", "연동")
+
+
 def _param(s):
     """파라미터 스키마를 도구용으로 줄인다 — anyOf[X, null]은 X로, title·예시는 버린다."""
     s = dict(s)
@@ -95,7 +110,7 @@ def _param(s):
         out["items"] = _param(out["items"])
     desc = " ".join(str(s.get("description") or s.get("title") or "").split())
     if desc:
-        out["description"] = desc
+        out["description"] = public_desc(desc)
     return _int_bounds(out)
 
 

@@ -250,29 +250,29 @@ def report(a, out, rows, s2_req, s2_cost, ref_month, lm):
     if [r["keyword"] for r in top_unc] != [r["keyword"] for r in top_unc_hi]:
         flips.append("미분류 상위 순서: 상한 기준이면 " + " > ".join(r["keyword"] for r in top_unc_hi))
     if stage2_hi_only:
-        flips.append(f"2단 대상: 상한 기준이면 게이트를 넘는 그룹 {len(stage2_hi_only)}개 추가 — " + ", ".join(stage2_hi_only[:10]))
+        flips.append(f"2단 대상: 상한 기준이면 게이트를 넘는 그룹 {len(stage2_hi_only)}개 추가: " + ", ".join(stage2_hi_only[:10]))
 
     rng = lambda lo, hi: f"하한 {lo:,.0f} ~ 상한 {hi:,.0f}"
     two = lambda key: f"하한 기준 {kpi['lo'][key]:.1%} · 상한 기준 {kpi['hi'][key]:.1%}"
     gap = month_gap(ref_month, a.queried_at)
-    L = [f"# 구매 의도 분리 — {a.category or '(카테고리 미기재)'}", "",
+    L = [f"# 구매 의도 분리 · {a.category or '(카테고리 미기재)'}", "",
          f"- 조회일: {a.queried_at or '(미기재)'} · 데이터 기준월: "
-         f"{ref_month or '미확인 (2단 all 응답이 없으면 알 수 없다)'}" + (f" · 지연 {gap}개월" if gap != "" else ""),
+         f"{ref_month or '미확인 (2단 all 응답이 없으면 알 수 없음)'}" + (f" · 지연 {gap}개월" if gap != "" else ""),
          "- 볼륨: `volume_total` = 데이터 기준월로 끝나는 12개월 합 (조회일 기준 아님) · 단위 «건»",
-         f"- 집계 기준: canonical 그룹 {len(reps)}개 (카테고리 안 행 {len(inscope)}개) — 그룹 합 [추정] "
+         f"- 집계 기준: canonical 그룹 {len(reps)}개 (카테고리 안 행 {len(inscope)}개) · 그룹 합 [추정] "
          f"{rng(total['lo'], total['hi'])} · 중복·경계 처리 전 행 단위 합 {int(raw_tot):,}",
-         f"- 같은 검색의 중복 [추정]: {len(dups)}행 · {int(dup_vol):,}건을 한 번만 셌다(어순·동의어 변형의 지표 완전 일치 — "
-         f"계약 T5 ①). 제외하지 않았다면 거래 의도 비중은 {share(raw_buy, raw_tot):.1%}(행 단위)",
-         "- 그룹 볼륨: 하한 = 그룹 내 최댓값 · 상한 = 그룹 내 합. 하한 = 상한이어도 «중복이 없다»는 증명이 아니다 — "
-         "중복 판정은 지표 완전 일치 규칙이 보는 만큼이다",
-         f"- 카테고리 밖(category 경계) {len(outside)}행 · {int(sum(num(r['volume_total']) or 0 for r in outside)):,}건 — 분포에서 제외",
-         f"- 볼륨 결측 그룹: {len(missing_vol)}개 [데이터 공백] — 분모에서 제외", ""]
+         f"- 같은 검색의 중복 [추정]: {len(dups)}행 · {int(dup_vol):,}건을 한 번만 셌습니다(어순·동의어 변형의 지표 완전 일치 · "
+         f"계약 T5 ①). 제외하지 않았다면 거래 의도 비중은 {share(raw_buy, raw_tot):.1%}(행 단위)입니다",
+         "- 그룹 볼륨: 하한 = 그룹 내 최댓값 · 상한 = 그룹 내 합. 하한 = 상한이어도 «중복이 없다»는 증명이 아닙니다. "
+         "중복 판정은 지표 완전 일치 규칙이 보는 범위까지입니다",
+         f"- 카테고리 밖(category 경계) {len(outside)}행 · {int(sum(num(r['volume_total']) or 0 for r in outside)):,}건 · 분포에서 제외",
+         f"- 볼륨 결측 그룹: {len(missing_vol)}개 [데이터 공백] · 분모에서 제외", ""]
     if getattr(a, "chan_brands", None):
-        L += [f"- ⚠ 브랜드 사전에 거래 마커(채널·가격)에도 걸리는 이름: {', '.join(a.chan_brands)} — 판매 채널명이면 brands에서 빼고 "
-              "다시 돌린다. 그대로면 그 채널 검색이 «브랜드 포함»으로 가서 논브랜드 거래 의도가 과소집계된다 [가정]", ""]
+        L += [f"- ⚠ 브랜드 사전에 거래 마커(채널·가격)에도 걸리는 이름: {', '.join(a.chan_brands)}. 판매 채널명이면 brands에서 빼고 "
+              "다시 돌립니다. 그대로면 그 채널 검색이 «브랜드 포함»으로 가서 논브랜드 거래 의도가 과소집계됩니다 [가정]", ""]
     L += reconcile(a, rows)
     L += ["## 핵심 수치 [추정 · 검색량 기준 근사 · 검색 ≠ 구매]", "",
-          "비중은 하한·상한 각자의 분모로 계산한 **두 값**이다(범위가 아니다 — 하한 기준이 더 클 수 있다).", "",
+          "비중은 하한·상한 각자의 분모로 계산한 **두 값**입니다. 범위가 아니며, 하한 기준이 더 클 수 있습니다.", "",
           f"- 거래 의도 검색 비중: {two('buyer')}",
           f"- 브랜드 지명까지 거래 의도로 볼 때: {two('buyer_plus_brand')}",
           f"- 충돌 그룹 제외(엄격): {two('strict')} · 충돌 그룹 볼륨 {two('conflict')}",
@@ -280,8 +280,8 @@ def report(a, out, rows, s2_req, s2_cost, ref_month, lm):
           "## 상한 기준에서 뒤집히는 순위·판정", ""]
     same = all(r["group_volume_lo"] == r["group_volume_hi"] for r in reps)
     L += [f"- ⚠ {f}" for f in flips] or [
-        ("- 비교할 차이 없음 — 중복 행을 합친 뒤 모든 그룹에서 하한 = 상한이다. «중복이 없다»·«결론이 견고하다»는 뜻이 아니다"
-         if same else "- 없음 — 하한·상한 어느 쪽이든 순위·판정이 같다")]
+        ("- 비교할 차이 없음: 중복 행을 합친 뒤 모든 그룹에서 하한 = 상한입니다. «중복이 없다»·«결론이 견고하다»는 뜻이 아닙니다"
+         if same else "- 없음: 하한·상한 어느 쪽이든 순위·판정이 같습니다")]
     L += merged_rows(out)
     L += ["", "## 티어 분포 (그룹 볼륨 비중 [추정] · 하한 / 상한)", "",
           "| 티어 | 전체 | 브랜드 포함 | 논브랜드 | 가중 CPC 하한 / 상한 [추정] |", "|---|---:|---:|---:|---:|"]
@@ -295,7 +295,7 @@ def report(a, out, rows, s2_req, s2_cost, ref_month, lm):
         if rs:
             L.append(f"- {TIER_KO[t]}: " + " · ".join(f"{r['keyword']} {r['group_volume_lo']:,} ({share(r['group_volume_lo'], tv):.0%})"
                                                      for r in rs[:3]))
-    L += ["", "## 미분류 상위 (하한 순) — 브랜드 사전 누락 의심부터 본다", ""]
+    L += ["", "## 미분류 상위 (하한 순 · 브랜드 사전 누락 의심부터)", ""]
     L += [f"- {r['keyword']} ({rng(r['group_volume_lo'], r['group_volume_hi'])})" for r in top_unc] or ["- 없음"]
     L += ["", f"## 2단 조회 대상 (하한 기준 게이트): {len(stage2)}개 → `all` 10 × {len(stage2)} = {10 * len(stage2):,} 크레딧 "
           f"[가정: 게이트 {int(a.stage2_gate):,} · 최대 {a.stage2_cap}개]"]
@@ -317,11 +317,11 @@ def merged_rows(out, k=10):
         if r["dup_of"] and r["in_scope"] == "yes":
             b[r["dup_of"]].append(r)
     if not b:
-        return ["", "## 같은 검색으로 합친 행 [추정]", "", "- 없음 — 지표 완전 일치 묶음이 없다(규칙이 보는 범위 안에서)"]
+        return ["", "## 같은 검색으로 합친 행 [추정]", "", "- 없음: 지표 완전 일치 묶음이 없습니다(규칙이 보는 범위 안에서)"]
     vol = lambda rs: sum(num(r["volume_total"]) or 0 for r in rs)
     items = sorted(b.items(), key=lambda x: -vol(x[1]))
-    L = ["", f"## 같은 검색으로 합친 행 [추정] — {len(items)}묶음 · {sum(len(v) for v in b.values())}행 · "
-         f"{int(sum(vol(v) for v in b.values())):,}건을 대표 행 하나로 셌다", ""]
+    L = ["", f"## 같은 검색으로 합친 행 [추정]: {len(items)}묶음 · {sum(len(v) for v in b.values())}행 · "
+         f"{int(sum(vol(v) for v in b.values())):,}건을 대표 행 하나로 셈", ""]
     L += [f"- {rep} ← " + ", ".join(r["keyword"] for r in rs) + f" (합친 {int(vol(rs)):,}건)" for rep, rs in items[:k]]
     if len(items) > k:
         L.append(f"- … 외 {len(items) - k}묶음 (`intent_class.csv`의 `dup_of`)")
@@ -331,7 +331,7 @@ def merged_rows(out, k=10):
 def reconcile(a, rows):
     """요청↔응답 대조 (계약 §1) — 과금은 요청 키워드 수, 미반환은 «0»이 아니라 [데이터 공백]."""
     if not a.requested:
-        return ["## 요청↔응답 대조", "", "- 요청 목록 미제공(--requested) — 미반환 키워드를 확인할 수 없다 [데이터 공백]", ""]
+        return ["## 요청↔응답 대조", "", "- 요청 목록 미제공(--requested): 미반환 키워드를 확인할 수 없습니다 [데이터 공백]", ""]
     data, req, cost = load_resp(a.requested)
     req = list(dict.fromkeys(req if req is not None else [x if isinstance(x, str) else x.get("keyword") for x in data]))
     cfg = json.load(open(a.themes, encoding="utf-8"))
@@ -351,12 +351,12 @@ def reconcile(a, rows):
     uv = sum(num(r.get("volume_total")) or 0 for r in unreq)
     L = ["## 요청↔응답 대조 (canonical)", "",
          f"- 1단 과금: 요청 {len(req)}개 × 1 = {len(req):,}크레딧" + (f" (응답 cost_detail {cost:,})" if cost is not None else "")
-         + " — 응답 행 수와 무관",
-         f"- 미반환 {len(miss)}개 [데이터 공백] — «결측 0»이 아니다(과금은 됐다)"
+         + " · 응답 행 수와 무관",
+         f"- 미반환 {len(miss)}개 [데이터 공백]: «결측 0»이 아닙니다(과금은 됐습니다)"
          + (": " + ", ".join(miss[:15]) + (" …" if len(miss) > 15 else "") if miss else ""),
          f"- 표기가 바뀌어 반환 {len(ren)}개" + (": " + ", ".join(f"{k} → {'/'.join(v)}" for k, v in ren[:10])
                                              + (" …" if len(ren) > 10 else "") if ren else ""),
-         f"- 요청하지 않은 행 {len(unreq)}개 · {int(uv):,}건 (과금 안 됨 — 분류·중복 판정에 그대로 들어갔다)", ""]
+         f"- 요청하지 않은 행 {len(unreq)}개 · {int(uv):,}건 (과금 안 됨 · 분류·중복 판정에 그대로 들어감)", ""]
     return L
 
 
@@ -365,7 +365,7 @@ def stage2_summary(out, reps, s2_req, s2_cost, lm, themes):
     L = [""]
     if s2_req is None:
         s2_req = [k for k in lm]   # request_detail이 없는 저장본 — 반환 행 기준(미반환은 알 수 없다)
-        L.append(f"## 2단 실행(응답 기준): 반환 {len(s2_req)}개 · 요청 목록(request_detail) 없음 — 미반환 확인 불가 [데이터 공백]"
+        L.append(f"## 2단 실행(응답 기준): 반환 {len(s2_req)}개 · 요청 목록(request_detail) 없음 · 미반환 확인 불가 [데이터 공백]"
                  + (f" · {s2_cost:,}크레딧(cost_detail)" if s2_cost is not None else ""))
     else:
         subs = json.load(open(themes, encoding="utf-8")).get("rules", {}).get("변형치환", {})
@@ -375,9 +375,9 @@ def stage2_summary(out, reps, s2_req, s2_cost, lm, themes):
                  + (f"{s2_cost:,}크레딧(cost_detail)" if s2_cost is not None else f"{10 * len(s2_req):,}크레딧(10 × 요청)")
                  + f" · 미반환 {len(miss)}개 [데이터 공백]" + (": " + ", ".join(miss[:10]) if miss else ""))
     chk = [r["lm_check"] for r in out if r["lm_check"] in ("일치", "불일치")]
-    L += ["", f"## LM intents 대조 (규칙 분류는 바꾸지 않는다 · intents는 0/1 플래그 [실제 데이터])", "",
+    L += ["", f"## LM intents 대조 (규칙 분류는 바꾸지 않음 · intents는 0/1 플래그 [실제 데이터])", "",
           (f"- 거래·탐색 티어 대조: 일치 {chk.count('일치')} / {len(chk)}" if chk else
-           "- 거래·탐색 티어 대조: 해당 없음 — 2단 대상은 미분류·충돌 그룹이라 아래 요약으로 본다")]
+           "- 거래·탐색 티어 대조: 해당 없음. 2단 대상은 미분류·충돌 그룹이라 아래 요약으로 봅니다")]
     tgt = [r for r in reps if r["lm_reading"] and (r["tier"] == "unclassified" or r["conflict"])]
     if tgt:
         tot = sum(r["group_volume_lo"] for r in tgt)
@@ -389,7 +389,7 @@ def stage2_summary(out, reps, s2_req, s2_cost, lm, themes):
                  + " · ".join(f"{k} {n}그룹 {(v / tot if tot else 0):.0%}" for k, (n, v) in sorted(agg.items(), key=lambda x: -x[1][1])))
         L += [f"  - {r['keyword']} ({r['tier']}{' · 충돌 ' + r['conflict'] if r['conflict'] else ''}) → LM {r['lm_reading']}"
               for r in tgt[:10]]
-        L.append("- 사전 보강 후보: LM이 «거래»로 읽는 미분류 헤드는 거래 마커 누락일 수 있다 — 사전을 고친 뒤 재실행 [추정]")
+        L.append("- 사전 보강 후보: LM이 «거래»로 읽는 미분류 헤드는 거래 마커 누락일 수 있습니다. 사전을 고친 뒤 다시 돌립니다 [추정]")
     return L
 
 

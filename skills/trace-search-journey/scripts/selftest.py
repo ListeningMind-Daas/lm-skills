@@ -220,7 +220,7 @@ def main():
                               ("`time_point` = curr", "헤더에 time_point 실제 값이 없다 (P2)"),
                               ("시드가 낀 인접", "단계 간 전이에서 시드가 낀 인접을 빼지 않았다 (P2)"),
                               ("시드 제외", "단계 분포에서 시드 자신을 빼지 않았다 (P2)"),
-                              ("요청 limit이 시드마다 다르다", "limit이 다른 시드를 경고 없이 나란히 두었다 (P2)"),
+                              ("요청 limit이 시드마다 다릅니다", "limit이 다른 시드를 경고 없이 나란히 두었다 (P2)"),
                               ("보류한 출발 후보", "path_plan 보류 후보가 요약에 없다 (P2)"),
                               ("hold_volume", "보류 후보 표에 판정이 없다 (P2)"),
                               ("[실제 데이터] · 식 재계산 합", "크레딧 소진 줄에 라벨이 없다 (P2)")):
@@ -260,7 +260,7 @@ def main():
                           f"rc={rc} {out[-300:]}"))
         rc, out = run([f"{S}/journey_paths.py", "--run", "선크림=resp_sun.json", "--stages", no_rule,
                        "--category", "sun1", "--out-dir", "out_sun1", "--allow-seed-variant"], tmp)
-        if rc or "어느 경로에도 없다" not in (tmp / "out_sun1" / "journey_summary_sun1.md").read_text(encoding="utf-8"):
+        if rc or "어느 경로에도 없습니다" not in (tmp / "out_sun1" / "journey_summary_sun1.md").read_text(encoding="utf-8"):
             fails.append(("v0.3-1", "--allow-seed-variant로 진행했는데 요약에 시드 미발견 경고가 없다", out[-300:]))
         rc, out = run([f"{S}/journey_paths.py", "--run", "선크림=resp_sun.json", "--stages", with_rule,
                        "--category", "sun", "--out-dir", "out_sun"], tmp)

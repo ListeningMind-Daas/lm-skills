@@ -267,8 +267,8 @@ def main():
     L = [f"# 검색 여정 요약 — {cat}", ""]
     tps = sorted({str(r["time_point"]) for r in runs if r["time_point"]}) or ["(응답에 없음)"]
     L.append(f"- 조회일: {a.queried_at or '(미기재)'} · 데이터 시점: `time_point` = {', '.join(tps)}"
-             " (월 그레인 스냅샷 · 조회일과 다르다) [실제 데이터]")
-    L.append("- 이 표는 **세션 인접 검색**의 집계다. 개인 여정·구매·전환이 아니다.")
+             " (월 그레인 스냅샷 · 조회일과 다름) [실제 데이터]")
+    L.append("- 이 표는 **세션 인접 검색**의 집계입니다. 개인 여정·구매·전환이 아닙니다.")
     L.append("")
     spent_m = sum(r["measured"] for r in runs if isinstance(r["measured"], (int, float)))
     spent_f = sum(r["formula"] for r in runs)
@@ -285,25 +285,25 @@ def main():
     L.append(f"- 이번 분석 path_finder 소진(실측 합): {spent_m} [실제 데이터] · 식 재계산 합: {spent_f} [추정]")
     lims = sorted({r["limit"] for r in runs if r["limit"] is not None})
     if len(lims) > 1:
-        L.append(f"- ⚠️ 요청 limit이 시드마다 다르다({', '.join(map(str, lims))}) — 반환 규모가 달라 시드 간 비중·순위를 "
-                 "나란히 비교하지 않는다 [가정]")
+        L.append(f"- ⚠️ 요청 limit이 시드마다 다릅니다({', '.join(map(str, lims))}). 반환 규모가 달라 시드 간 비중·순위를 "
+                 "나란히 비교하지 않습니다 [가정]")
     mism = [r["seed"] for r in runs if isinstance(r["measured"], (int, float)) and r["measured"] != r["formula"]]
     if mism:
-        L.append(f"- ⚠️ 실측과 식이 다른 시드: {', '.join(mism)} — 과금 단위(고유 키워드) 가정을 재확인할 것")
+        L.append(f"- ⚠️ 실측과 식이 다른 시드: {', '.join(mism)}. 과금 단위(고유 키워드) 가정을 다시 확인합니다")
     trunc = [r["seed"] for r in runs if r["truncated"]]
     if trunc:
-        L.append(f"- ⚠️ 절단: {', '.join(trunc)} — 반환 경로 수가 limit에 닿았다. 아래 비중은 **반환분 기준**이며 "
-                 "이 시드의 경로 전체로 일반화하지 않는다. limit을 올려도 수렴 여부는 비용을 치러야 알 수 있다.")
+        L.append(f"- ⚠️ 절단: {', '.join(trunc)}. 반환 경로 수가 limit에 닿았습니다. 아래 비중은 **반환분 기준**이며 "
+                 "이 시드의 경로 전체로 일반화하지 않습니다. limit을 올려도 수렴 여부는 비용을 치러야 알 수 있습니다.")
     for r in runs:
         if r["usable"] and r["seed_found"] == 0:
             vs = ", ".join(f"«{v}» {k}경로" for v, k in r["variants"].items())
-            L.append(f"- ⚠️ 시드 «{r['seed']}»가 어느 경로에도 없다 — 이 시드의 인접은 전부 off_seed다"
+            L.append(f"- ⚠️ 시드 «{r['seed']}»가 어느 경로에도 없습니다. 이 시드의 인접은 전부 off_seed입니다"
                      + (f". 한 글자 다른 표기: {vs} · 제안 규칙 {json.dumps(r['v_rules'], ensure_ascii=False)}"
                         if r["variants"] else "") + " [데이터 공백]")
         elif r["v_only"]:
             vs = ", ".join(f"«{v}» {k}경로" for v, k in r["variants"].items())
-            L.append(f"- ⚠️ 시드 «{r['seed']}»: 시드 없이 한 글자 다른 표기만 있는 경로 {r['v_only']}개({vs}) — "
-                     f"같은 검색이면 변형치환 {json.dumps(r['v_rules'], ensure_ascii=False)}를 더해 다시 집계한다 [가정]")
+            L.append(f"- ⚠️ 시드 «{r['seed']}»: 시드 없이 한 글자 다른 표기만 있는 경로 {r['v_only']}개({vs}). "
+                     f"같은 검색이면 변형치환 {json.dumps(r['v_rules'], ensure_ascii=False)}를 더해 다시 집계합니다 [가정]")
     if a.plan or a.plan_full:
         plan = list(csv.DictReader(open(a.plan, encoding="utf-8-sig"))) if a.plan else []
         held = [p for p in plan if p.get("decision", "").startswith("hold")]
@@ -317,14 +317,14 @@ def main():
                         or p.get("decision") == "hold_unrequested":      # 요청하지 않은 변형 행은 출발 후보가 아니다
                     continue
                 held.append(dict(p, decision=f"excluded_from_plan (전체 계획: {p.get('decision', '')})",
-                                 note=("좁힌 계획에서 뺀 후보 — 부르지 않았다. " + (p.get("note") or "")).strip()))
+                                 note=("좁힌 계획에서 뺀 후보 · 부르지 않음. " + (p.get("note") or "")).strip()))
         L.append("")
         L.append("## 보류한 출발 후보 (" + " · ".join(pathlib.Path(x).name for x in (a.plan, a.plan_full) if x) + ")")
         L.append("")
         if not held:
-            L.append(f"- 이 계획에는 보류 행이 없다(계획 {len(plan)}행). 후보 일부만 남긴 metrics로 계획을 세웠다면 "
-                     "빠진 후보는 여기 보이지 않는다 — 전체 계획을 `--plan-full`로 주거나 "
-                     "`path_budget.py --seeds … --seeds-only`로 한 계획에 남긴다")
+            L.append(f"- 이 계획에는 보류 행이 없습니다(계획 {len(plan)}행). 후보 일부만 남긴 metrics로 계획을 세웠다면 "
+                     "빠진 후보는 여기 보이지 않습니다. 전체 계획을 `--plan-full`로 주거나 "
+                     "`path_budget.py --seeds … --seeds-only`로 한 계획에 남깁니다")
         else:
             L.append("| 후보 | volume_avg | 판정 | 비고 |")
             L.append("|---|---:|---|---|")
@@ -332,14 +332,14 @@ def main():
                 vol = p.get("volume_avg") or "—"
                 L.append(f"| {p['keyword']} | {vol} | {p['decision']} | {p.get('note', '')} |")
             L.append("")
-            L.append("- volume_avg는 [실제 데이터], 판정은 [가정](게이트·예산), 볼륨 없음·합쳐짐·미반환은 [데이터 공백]. "
-                     "비수기 조회라면 hold_volume 후보는 계절 탓일 수 있다")
+            L.append("- volume_avg는 [실제 데이터], 판정은 [가정](게이트·예산), 볼륨 없음·합쳐짐·미반환은 [데이터 공백]입니다. "
+                     "비수기 조회라면 hold_volume 후보는 계절 탓일 수 있습니다")
     L.append("")
     for r in runs:
         L.append(f"## {r['seed']}")
         L.append("")
         if r["usable"] == 0:
-            L.append("- [데이터 공백] 사용 가능한 경로가 없다 (빈 응답 또는 2단계 미만 경로뿐).")
+            L.append("- [데이터 공백] 사용 가능한 경로가 없습니다(빈 응답 또는 2단계 미만 경로뿐).")
             L.append("")
             continue
         L.append(f"- 사용 경로 {r['usable']} · 시드가 경로 안에 있는 경로 {r['seed_found']} · "
@@ -349,9 +349,9 @@ def main():
                  f"가장 큰 줄기 {top_n}/{r['usable']}경로 «{' → '.join(r['example'][c] for c in top_stem)}» "
                  "[실제 데이터 · 로컬 집계]")
         if top_n > 1:
-            L.append("- ⚠️ 경로 여러 개가 같은 줄기를 공유하고 끝만 갈라진다 — 인접 수(path_count)는 «세션 빈도»보다 "
-                     "«그 줄기 아래 갈래 수»로 커질 수 있다. 순위를 말할 때 CSV의 stem_count(그 인접이 나온 서로 다른 "
-                     "줄기 수)를 함께 본다 [추정]")
+            L.append("- ⚠️ 경로 여러 개가 같은 줄기를 공유하고 끝만 갈라집니다. 인접 수(path_count)는 «세션 빈도»보다 "
+                     "«그 줄기 아래 갈래 수»로 커질 수 있습니다. 순위를 말할 때 CSV의 stem_count(그 인접이 나온 서로 다른 "
+                     "줄기 수)를 함께 봅니다 [추정]")
         cls = r["classify"]
         seed_c = canon(r["seed"])
         stage_paths = collections.Counter()
@@ -359,8 +359,8 @@ def main():
             if c != seed_c:                     # 시드 자신은 매 경로에 나와 분포를 시드 라벨로 끌고 간다
                 stage_paths[cls(c)[0]] += n
         L.append("")
-        L.append(f"- 시드 «{r['seed']}»(단계: {cls(seed_c)[0]}) 자신은 아래 단계 분포·단계 간 전이에서 뺐다 — "
-                 f"출현 {r['node_paths'].get(seed_c, 0)}경로. 시드 전후는 «바로 다음/앞 검색» 표로 본다")
+        L.append(f"- 시드 «{r['seed']}»(단계: {cls(seed_c)[0]}) 자신은 아래 단계 분포·단계 간 전이에서 뺐습니다"
+                 f"(출현 {r['node_paths'].get(seed_c, 0)}경로). 시드 전후는 «바로 다음/앞 검색» 표로 봅니다")
         L.append("")
         L.append("### 단계 분포 (시드 제외 · 키워드 출현 경로 수 합 기준) [추정 · 규칙 분류]")
         L.append("")
@@ -380,7 +380,7 @@ def main():
         L.append(f"### 단계 간 전이 상위 (시드가 낀 인접 {seed_edges}건 제외 · 남은 {rest}건 기준) [추정 · 규칙 분류]")
         L.append("")
         if not rest:
-            L.append("- [데이터 공백] 시드가 끼지 않은 인접이 없다")
+            L.append("- [데이터 공백] 시드가 끼지 않은 인접이 없습니다")
         else:
             L.append("| from → to | 인접 수 | 비중 |")
             L.append("|---|---:|---:|")
@@ -393,7 +393,7 @@ def main():
             L.append(f"### {title} 상위 [실제 데이터 · 로컬 집계]")
             L.append("")
             if not rows:
-                L.append("- [데이터 공백] 해당 방향 인접이 없다")
+                L.append("- [데이터 공백] 해당 방향 인접이 없습니다")
                 continue
             L.append("| 키워드 | 단계 | 인접 수 | 서로 다른 줄기 |")
             L.append("|---|---|---:|---:|")

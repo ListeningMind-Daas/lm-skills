@@ -29,27 +29,6 @@ MIT 라이선스입니다. 분석에 쓸 시장 데이터 묶음은 포함돼 �
 | `read-search-context` | 시드 검색어 하나의 앞뒤에 붙는 검색을 세션 인접 경로로 세어 갈래로 묶고, 갈래마다 무엇을 하려는 검색인지 검색 결과 화면 근거와 함께 [추정]으로 적는다 — 작년 같은 시기와의 비교는 검색량으로만 · 경로 맵 · HTML 리포트 (예산 게이트 포함) | path_finder · keyword_info · serp |
 | `lm-skill-creator` | 같은 규율을 지키는 새 스킬을 만든다 · 기존 스킬을 감사한다 | — |
 
-### 이전 카탈로그와의 대응
-
-v1.5의 태스크 스킬 12종은 이전에 카드로 공개했던 카탈로그 12종을 `lm-skill-creator` 골격으로 다시 만든 것입니다. 각 스킬 문서의 «카드 NN»은 아래 번호를 가리킵니다.
-
-| 카드 | 이전 이름 | 이 저장소의 스킬 |
-|---|---|---|
-| 01 | map-your-market | `map-your-market` |
-| 02 | decode-why-people-search | `decode-search-intent` |
-| 03 | see-the-full-buying-path | `trace-search-journey` |
-| 04 | discover-hidden-sub-markets | `discover-sub-markets` |
-| 05 | spot-trends-6-months-early | `spot-trends` |
-| 06 | track-your-true-market-share | `track-search-share` |
-| 07 | separate-buyers-from-browsers | `separate-buyers-from-browsers` |
-| 08 | find-what-customers-actually-want | `find-customer-needs` |
-| 09 | benchmark-competitors-live | `benchmark-competitors` |
-| 10 | validate-ideas-before-you-build | `validate-product-ideas` |
-| 11 | compare-markets-across-countries | `compare-markets-across-countries` |
-| 12 | plug-into-your-ai-agents | `plug-into-your-ai-agents` |
-
-이름을 바꾼 것은 데이터가 뒷받침하지 못하는 약속(«전체 구매 경로», «진짜 점유율», «실시간», «6개월 앞서»)을 빼기 위해서입니다. 검색 데이터는 월 단위이고, 점유는 검색량 기준 근사이며, 여정은 같은 세션에서 앞뒤로 이어진 검색만 잡습니다.
-
 `shared/`에는 모든 스킬이 공유하는 데이터 계약(`lm-data-contract.md`)과 스크립트, 그리고 리포트를 내는 스킬이 쓰는 렌더링 계약(`references/report-contract.md`)과 공통 렌더러(`scripts/render_report.py`), 우리 회사 맥락으로 도는 스킬이 쓰는 맥락 파일 스키마(`references/context-schema.md`)가 있습니다. 회사 맥락이 담긴 스킬 폴더와 `work/` 실행 결과는 공개 키트에 올리지 않습니다. 각 스킬 폴더에는 그 스킬이 쓰는 것의 사본이 들어 있습니다(에이전트는 스킬 폴더 밖을 읽지 않습니다). 처음 실린 12종은 데이터 계약과 스크립트만 씁니다. 리포트를 내는 스킬은 렌더링 계약과 공통 렌더러 사본을 함께 싣고, 한 장의 문장을 해석 · 검토 · 조립으로 내는 스킬은 공통 검사(`scripts/analysis_gate.py`) 사본도 싣습니다. 새 스킬에는 `lm-skill-creator`의 `--report` · `--context`가 이 자산을 복사합니다. `shared/verify_shared.py`가 사본이 낡지 않았는지 해시로 검사합니다.
 
 HTML 리포트를 내는 스킬 7종은 회사에 맞추는 자리 세 개를 같은 방식으로 받습니다. 회사 분류 사전(엑셀 · CSV · JSON)은 `scripts/client_dict.py`로 스킬 사전에 합칩니다. 같은 항목은 회사 사전을 따르고, 리포트 데이터 범위에 출처가 적힙니다(`references/themes-schema.md`). 업종 표현 규칙은 맥락 파일 `assets/context.json`의 `guardrails`에 둡니다. 그러면 해석 검토의 기준에 실립니다(`report-contract.md` §7-1, 검색 맥락 스킬은 제외). 회사 색 · 글꼴은 `assets/report-style.css`에 둡니다(`report-contract.md` §8).

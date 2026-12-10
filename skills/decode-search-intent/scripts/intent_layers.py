@@ -214,11 +214,11 @@ def upstream_lines(fire, up, truncated):
     L = [f"- 절단 호출 {len(truncated)}건 · 시드 밖 L1·L2 논브랜드 그룹 {len(up)}개 (기준 {UPSTREAM_MIN}개 미만) [가정]"]
     if fire:
         cand = ", ".join(f"«{r['keyword']}»" for r in up[:2]) or "없음 — 사전 L1·L2 패턴을 먼저 보강"
-        L.append(f"- **발동** — 보강 시드 후보(시드 밖 L1·L2 볼륨 상위 2): {cand}. 1회만 돌리고 라벨 `R2·<시드>`로 기록한다")
+        L.append(f"- **발동**: 보강 시드 후보(시드 밖 L1·L2 볼륨 상위 2): {cand}. 1회만 돌리고 라벨 `R2·<시드>`로 기록합니다")
     elif not truncated:
-        L.append("- 미발동 — 절단 호출이 없다")
+        L.append("- 미발동: 절단 호출이 없습니다")
     else:
-        L.append(f"- 미발동 — 시드 밖 L1·L2 그룹이 {len(up)}개로 기준 이상. 절단 경고(L1·L2 하한)는 유지한다")
+        L.append(f"- 미발동: 시드 밖 L1·L2 그룹이 {len(up)}개로 기준 이상입니다. 절단 경고(L1·L2 하한)는 유지합니다")
     return L
 
 
@@ -447,17 +447,17 @@ def cmd_report(a):
              f"시계열·지표 일치 규칙) [추정] · 경계 밖 {len(excl)}행 제외(볼륨 {sum(r['_vol'] for r in excl):,.0f}) [가정]")
     L.append(f"- 남은 행 → canonical {len(reps)}그룹 · 그룹 볼륨 **하한 {grp_sum:,.0f} ~ 상한 {grp_sum_hi:,.0f}** "
              "(하한 = 표기변형 그룹 최댓값 · 상한 = 그룹 합) [추정]")
-    L.append("- 시계열이 다른 표기변형이 같은 검색인지 다른 검색인지 응답으로는 알 수 없다. 비중·순위는 **하한 기준**이고, "
-             "상한 기준에서 순위가 뒤집히는 구분은 ⚠️로 표시한다")
+    L.append("- 시계열이 다른 표기변형이 같은 검색인지 다른 검색인지 응답으로는 알 수 없습니다. 비중·순위는 **하한 기준**이고, "
+             "상한 기준에서 순위가 뒤집히는 구분은 ⚠️로 표시합니다")
     if not have_dup:
-        L.append("- ⚠️ 유니버스에 `dup_of`가 없어 같은 검색의 중복을 가리지 못했다 — 하한이 부풀었을 수 있다 [데이터 공백]")
+        L.append("- ⚠️ 유니버스에 `dup_of`가 없어 같은 검색의 중복을 가리지 못했습니다. 하한이 부풀었을 수 있습니다 [데이터 공백]")
     for b, kws in blocked.items():
-        L.append(f"- 브랜드 가드: 짧은 브랜드 «{b}»가 단어 밖에서만 걸린 {len(kws)}행은 브랜드로 세지 않았다 [가정]")
+        L.append(f"- 브랜드 가드: 짧은 브랜드 «{b}»가 단어 밖에서만 걸린 {len(kws)}행은 브랜드로 세지 않았습니다 [가정]")
     if missing1 or missing2:
         L.append(f"- 미반환 [데이터 공백]: 1단 {len(missing1)}개"
                  + (f"({', '.join(missing1[:5])})" if missing1 else "")
                  + f" · 2단 {len(missing2)}개" + (f"({', '.join(missing2[:5])})" if missing2 else "")
-                 + " — 요청했으나 응답에 없다(과금은 요청 수 기준). 결측 0으로 세지 않는다")
+                 + ". 요청했으나 응답에 없습니다(과금은 요청 수 기준). 결측 0으로 세지 않습니다")
     L.append("")
     L.append("## 확장 절단 점검\n")
     L.append("| 호출 | 요청 limit | 반환 | 판정 |\n|---|---:|---:|---|")
@@ -465,8 +465,8 @@ def cmd_report(a):
         L.append(f"| {label} | {lim if lim is not None else '—'} | {n} | "
                  f"{'절단 — 상위 볼륨 표본, 분포 확정 보류' if t else '미절단'} |")
     if truncated:
-        L.append(f"\n> 절단 {truncated}건. 아래 분포는 «시장 의도 구성»이 아니라 **볼륨 상위 표본의 구성**이다. "
-                 "꼬리(대개 니즈·목표층)가 잘렸으므로 L1·L2 비중은 하한으로 읽는다.")
+        L.append(f"\n> 절단 {truncated}건. 아래 분포는 «시장 의도 구성»이 아니라 **볼륨 상위 표본의 구성**입니다. "
+                 "꼬리(대개 니즈·목표층)가 잘렸으므로 L1·L2 비중은 하한으로 읽습니다.")
     L.append("\n## 상류 보강 판정 (STEP 4.5)\n")
     L += upstream_lines(fire, up, trunc_labels)
     flips = []
@@ -491,7 +491,7 @@ def cmd_report(a):
                 flips.append(f"{title}·{scope}")
                 L.append(f"\n> ⚠️ 순위 뒤집힘({scope}): 상한(표기변형 합) 기준이면 "
                          + ", ".join(f"«{k}» {dd[k][5]}→{dd[k][6]}위" for k in moved)
-                         + ". 결론은 하한 순위로 쓰되 이 사실을 함께 적는다.")
+                         + ". 결론은 하한 순위로 쓰되 이 사실을 함께 적습니다.")
     fac, fac_hi, fac_b = defaultdict(float), defaultdict(float), defaultdict(float)
     for r in reps:
         for f in set(r["layer_facets"].split("|")) - {""}:
@@ -503,8 +503,8 @@ def cmd_report(a):
     for f in sorted(fac, key=lambda k: -fac[k]):
         L.append(f"| {f} | {fac[f] / (grp_sum or 1):.1%} | {fac_hi[f] / (grp_sum_hi or 1):.1%} "
                  f"| {fac_b.get(f, 0) / (grp_sum or 1):.1%} |")
-    L.append("\n> «시드 표현 제외»는 시드에 들어 있는 사전 표현(예: 시드 `탈모샴푸`의 `탈모`)만으로 걸린 층을 뺀 값이다. "
-             "니즈 근거로는 이 열을 쓴다 — 시드 토큰은 모든 반환에 들어가 포함률을 자명하게 만든다.")
+    L.append("\n> «시드 표현 제외»는 시드에 들어 있는 사전 표현(예: 시드 `탈모샴푸`의 `탈모`)만으로 걸린 층을 뺀 값입니다. "
+             "니즈 근거로는 이 열을 씁니다. 시드 토큰은 모든 반환에 들어가 포함률을 자명하게 만듭니다.")
     L.append("\n## 하한·상한 순위 뒤집힘\n")
     L.append(f"- {'⚠️ ' + ' · '.join(flips) + ' 분포에서 뒤집힘 — 위 표의 ⚠️ 참조' if flips else '없음 — 하한·상한 어느 쪽이든 같은 순위'} [추정]")
     L.append("\n## API 의도 라벨과의 교차확인\n")
@@ -513,11 +513,11 @@ def cmd_report(a):
     else:
         L.append(f"- 단계 규칙 vs `intents` 플래그 일치율: {agree_rate:.1%} ({len(agree)}그룹 대조) [추정] — "
                  "그 단계의 플래그(탐색=i · 비교=c · 구매=t)가 1이면 일치")
-        L.append(f"- `intents`는 0/1 플래그다. 2개 이상 켜진 그룹 {multi}개 — 어느 하나로 고르지 않고 해당 플래그만 본다 [실제 데이터]")
-        L.append("- `n`(내비게이션)만 켜진 그룹과 단계 미분류 그룹은 대조에서 뺐다")
+        L.append(f"- `intents`는 0/1 플래그입니다. 2개 이상 켜진 그룹 {multi}개: 어느 하나로 고르지 않고 해당 플래그만 봅니다 [실제 데이터]")
+        L.append("- `n`(내비게이션)만 켜진 그룹과 단계 미분류 그룹은 대조에서 뺐습니다")
         if len(agree) < AGREE_MIN_N:
-            L.append(f"- ⚠️ 대조 {len(agree)}그룹 < {AGREE_MIN_N} — 표본이 작아 일치율을 결론에 쓰지 않는다. "
-                     "2단 대상을 늘리거나(`pick --per-layer`) 불일치 그룹을 하나씩 읽는다 [가정]")
+            L.append(f"- ⚠️ 대조 {len(agree)}그룹 < {AGREE_MIN_N}: 표본이 작아 일치율을 결론에 쓰지 않습니다. "
+                     "2단 대상을 늘리거나(`pick --per-layer`) 불일치 그룹을 하나씩 읽습니다 [가정]")
     L.append("\n## 라벨\n")
     L.append("- [실제 데이터] 검색량·API `intents` 플래그·기준월 · [추정] 층·단계 분류, 일치율, 같은 검색의 중복 판정, "
              "그룹 볼륨 하한(최댓값)·상한(합)과 그에 기댄 비중·순위(규칙 기반 집계) · "

@@ -6,7 +6,7 @@
   "skill_desc",
   "response_format"
  ],
- "hidden_params_note": "user_query(사용자 질의 원문)는 에이전트 대화 원문을 API로 보내므로 도구에 노출하지 않는다 — 필요하면 사람이 결정해 Runtime(pass_params=…)으로 연다. is_skills·skill_desc는 명세상 ListeningMind 자체 스킬·MCP 경유 호출의 이력 표시용이고, response_format=download_url은 data 대신 다운로드 메타만 돌려줘 응답 주석·검증이 돌지 않아 노출하지 않는다",
+ "hidden_params_note": "user_query(사용자 질의 원문)는 에이전트 대화 원문을 API로 보내므로 도구에 노출하지 않는다 — 필요하면 사람이 결정해 Runtime(pass_params=…)으로 연다. is_skills·skill_desc는 명세상 호출 이력에 붙는 표시용이라 이 키트에서 쓰지 않고, response_format=download_url은 data 대신 다운로드 메타만 돌려줘 응답 주석·검증이 돌지 않아 노출하지 않는다",
  "tools": {
   "/keyword_info": {
    "name": "lm_keyword_info",

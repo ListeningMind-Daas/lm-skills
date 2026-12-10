@@ -275,7 +275,7 @@ def main():
             order = [r["layer"] for r in csv.DictReader(open(t / "layer_signals.csv", encoding="utf-8-sig"))]
             if order.index("제품 탐색") > order.index("목표"):
                 fails.append(("idea_signals", "층 정렬이 하한 기준이 아니다", str(order)))
-            if "하한 122,150 ~ 상한 162,150" not in card or "순위가 뒤집힌다" not in card \
+            if "하한 122,150 ~ 상한 162,150" not in card or "순위가 뒤집힙니다" not in card \
                     or "볼륨(건) [추정] 하한 ~ 상한" not in card or "[파생]" in card:
                 fails.append(("idea_signals", "카드에 «하한 ~ 상한» 범위·뒤집힘 경고·[추정] 라벨이 없다", card[:600]))
             B = {r["brand"]: r for r in csv.DictReader(open(t / "brand_share.csv", encoding="utf-8-sig"))}
@@ -333,7 +333,7 @@ def main():
             if rc or PX.get("문제", {}).get("excluded_keywords") != "3" \
                     or "제외한 검색 (동음이의·무관" not in cpx:
                 fails.append(("idea_signals", "exclude 패턴이 집계에서 빠지지 않았다 (P1-1)", o[-300:] + str(PX.get("문제"))))
-            if "미검토 프록시" not in PX.get("목표", {}).get("proxy_flag", "") or "인용하지 않는다" not in cpx:
+            if "미검토 프록시" not in PX.get("목표", {}).get("proxy_flag", "") or "인용하지 않습니다" not in cpx:
                 fails.append(("idea_signals", "미검토 프록시가 좌우하는 층을 표시하지 않았다 (P1-1)", str(PX.get("목표"))))
             lx["reviewed"] = ["다이어트 아이스크림", "아이스크림 다이어트"]
             (t / "layers_reviewed.json").write_text(json.dumps(lx, ensure_ascii=False), encoding="utf-8")

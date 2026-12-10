@@ -148,9 +148,9 @@ def main():
             lim = pilot_limit if pilot_limit is not None else ""
             if mismatch:
                 equalize = (kw, planned_each, cum)
-                note = (f"파일럿 limit {pilot_limit} ≠ 본 limit {a.limit} — 이 시드의 비중을 다른 시드와 나란히 비교하지 않는다. "
+                note = (f"파일럿 limit {pilot_limit} ≠ 본 limit {a.limit} · 이 시드의 비중은 다른 시드와 나란히 비교하지 않음. "
                         f"본 limit으로 다시 부르는 계획 {planned_each}"
-                        + (" — 예산 부족으로 재호출 보류" if a.recall_pilot else " (--recall-pilot)"))
+                        + (" · 예산 부족으로 재호출 보류" if a.recall_pilot else " (--recall-pilot)"))
         elif is_pilot:
             decision = "call"
             cum += planned
@@ -158,19 +158,19 @@ def main():
                     f"파일럿 비용 {pilot_cost}은 이미 소진")
         elif c["status"] == "pin_missing":
             decision, pu, planned = "hold_not_in_metrics", "", ""
-            note = "고정 시드(--seeds)인데 출발 후보 응답에 없다 — ads_metrics를 먼저 받아 게이트를 판정한다 [데이터 공백]"
+            note = "고정 시드(--seeds)인데 출발 후보 응답에 없음 · ads_metrics를 먼저 받아 게이트 판정 필요 [데이터 공백]"
         elif c["status"] == "merged":
             decision, pu, planned = "hold_merged", "", ""
-            note = f"응답에서 «{c['into']}»와 한 행으로 합쳐짐 — 자기 볼륨 없음 [데이터 공백], 따로 부르지 않는다"
+            note = f"응답에서 «{c['into']}»와 한 행으로 합쳐짐: 자기 볼륨 없음 [데이터 공백], 따로 부르지 않음"
         elif c["status"] == "not_returned":
             decision, pu, planned = "hold_not_returned", "", ""
             note = "요청했으나 응답에 없음 — 미반환 [데이터 공백] (과금은 됨)"
         elif c["status"] == "unrequested":
             decision, pu, planned = "hold_unrequested", "", ""
-            note = "요청하지 않은 변형 행 — 출발 후보가 아니다"
+            note = "요청하지 않은 변형 행: 출발 후보 아님"
         elif a.seeds_only and not pinned:
             decision, pu, planned = "hold_not_selected", "", ""
-            note = "--seeds 밖 후보 — 이번 계획에서 부르지 않는다(사용자 지정 범위)"
+            note = "--seeds 밖 후보: 이번 계획에서 부르지 않음(사용자 지정 범위)"
         elif v is None:
             decision = "hold_no_volume"
         elif not gate:
@@ -183,7 +183,7 @@ def main():
         if pinned and decision.startswith("hold") and decision != "hold_not_in_metrics" and not note:
             why = {"hold_no_volume": "볼륨 없음", "hold_volume": f"볼륨 게이트({a.min_volume}) 미달",
                    "hold_budget": f"계획 {planned}이 남은 예산 {a.budget - cum}을 넘음"}.get(decision, decision)
-            note = f"고정 시드(--seeds)지만 {why} — 게이트·예산은 고정 시드에도 적용된다"
+            note = f"고정 시드(--seeds)지만 {why}: 게이트·예산은 고정 시드에도 적용"
         elif pinned and decision == "call" and not note:
             note = "고정 시드(--seeds)"
         if c["requested"] and c["requested"] != kw and not note:
