@@ -4,12 +4,14 @@
 usage: status.py <run>
 Reads only files in the run folder (and whether LM_API_BASE / LM_API_KEY are set - never their values); makes no calls.
 Order: budget R1 -> R0 -> R1 -> subcategories (+ client dictionary) -> budget R2 -> R2 -> brand list confirmed
-       -> R3 plan -> budget R3 -> R3 -> classify -> reference month -> budget volume -> 48-month volumes -> excel
+       -> R3 plan -> budget R3 -> R3 -> classify -> reference month -> budget volume -> 48-month volumes
+       -> brand gaps (final) -> excel   (brand gaps also run before the brand list stop)
 """
 import glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aliases import applied, reviewed
 from knowledge import checked as knowledge_checked
+import brand_gaps
 from seedlib import r1_seeds, ctx_seeds, head_words
 import dict_merge
 
@@ -108,6 +110,13 @@ if not applied(run, "brand"):
 need_dict()
 conf = meta.get("brands_confirmed", False)
 print(f"brand list confirmed by user: {conf} | makers {len(T.get('makers', []))}")
+if not conf:  # brand gaps need a classification of what R1 + R2 brought, with the makers written so far
+    _cp, _tp = os.path.join(W, "classified.json"), os.path.join(Cu, "taxonomy.json")
+    _newest = max([os.path.getmtime(f) for f in g("r[12]_*.json")] + [os.path.getmtime(_tp)])
+    if not os.path.exists(_cp) or os.path.getmtime(_cp) < _newest:
+        nxt("BEFORE the brand stop: merge.py <run> && classify.py <run> (0 credits), then brand_gaps.py scan <run> --stage brand")
+if not conf and brand_gaps.unresolved(run, "brand"):
+    nxt("BEFORE the brand stop: " + brand_gaps.stop_text(run, "brand", brand_gaps.unresolved(run, "brand")))
 if not conf:
     nxt("STOP NOW - run say.py brands <run> --lang kr and write only its REPLY TEXT as your reply. Never build "
         "the brand / product line table yourself (no script of your own, no summary). Wait for the user; apply the answer "
@@ -191,6 +200,6 @@ if OUT in ("report", "both"):
             "assets/coverage-report.template.md with work/universe/summary.json and work/coverage.txt only")
 if OUT == "report":
     nxt("present keyword_universe.csv · trend.csv · coverage_report.md with say.py deliver_report <run> - nothing else")
-nxt("vol.py parse -> classify.py -> build_xlsx.py -> recalc.py -> fix_outline.py --run <run> --lang kr: "
+nxt("vol.py parse -> classify.py -> brand_gaps.py check <run> --stage final (resolve every word it lists) -> build_xlsx.py -> recalc.py -> fix_outline.py --run <run> --lang kr: "
     "present that file with the text it prints - nothing else" + (" (and the CSV + report files, say.py deliver "
     "adds one line for them)" if OUT == "both" else ""))

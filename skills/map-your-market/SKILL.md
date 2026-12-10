@@ -24,7 +24,7 @@ description: |
   답하지, 구조나 순서를 답하지 않는다. 환경 변수 `LM_API_BASE` · `LM_API_KEY`가 있어야 한다.
 license: MIT
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -371,7 +371,7 @@ R0은 `r1` 예산으로 돈다(R0 + R1). R0과 R1이 따로 호출되면 `--r0`�
 
 ### 브랜드 · 제품 라인 목록 — LLM 초안 → **사용자 확정**
 
-R1 · R2 결과에서 브랜드와 제품 라인을 taxonomy `makers`로 뽑고, `say.py brands <run>`이 출력하는 표로 보인다(표는 taxonomy에서 만든다 — 직접 쓰지 않는다).
+R1 · R2 결과에서 브랜드와 제품 라인을 taxonomy `makers`로 뽑는다. 아는 이름만 적지 말고 논브랜드에 남은 낱말을 `brand_gaps.py scan <run> --stage brand`로 보고 채운 뒤(«분류 점검» 3), `say.py brands <run>`이 출력하는 표로 보인다(표는 taxonomy에서 만든다 — 직접 쓰지 않는다).
 - 브랜드 칸에는 브랜드만. 나라 · 가격대 · 세그먼트 묶음을 넣지 않는다.
 - **모든 브랜드**에 회사를 `company`로 적는다. 회사 이름만으로 검색되는 회사는 변형과 함께 taxonomy `companies`에 둔다.
 - **회사 열을 쓸지는 코드가 정한다**(taxonomy `company_column`: 기본 `auto`). 확정 목록에서 한 회사가 브랜드를 둘 이상 가지면 보이고, 회사마다 브랜드가 하나면 보이지 않는다. 회사 열을 묻거나 말하지 않는다. 사용자가 먼저 원하거나 원하지 않는다고 할 때만 `on` / `off`.
@@ -424,7 +424,13 @@ python3 {SKILL_DIR}/scripts/status.py <run>      # «collection R0~R3 complete»
 `classify.py`의 대조(수집 = 분류 · 남김 + 제외 = 수집)는 건수만 본다. 내용은 이 셋으로 본다.
 1. **중복 점검** — 한 제품이 두 라인으로 갈렸나(브랜드 이름이 라인으로 들어가 같은 제품이 둘로 나뉨 → 그 이름을 브랜드로)? 다른 제품이 한 라인에 잘못 합쳐졌나?
 2. **빈틈 점검** — 필요한 검색어가 제외 시트에 잘못 갔나? «유형 미지정»에 남은 것 중 분류할 수 있는 것이 있나? 확정 라인의 검색어가 0이거나 아주 적나?
-3. **최종 점검** — 1 · 2를 고친 뒤 `classify.py`를 다시 돌려 대조가 통과하고 1 · 2가 풀렸는지 본 뒤 검색량으로 간다.
+3. **논브랜드에 남은 브랜드 점검(`brand_gaps.py`)**. 분류는 taxonomy `makers`에 있는 이름만 브랜드로 본다. 목록에 없는 브랜드는 그 검색어가 모두 논브랜드로 간다. `brand_gaps.py scan <run> --stage brand`가 논브랜드 검색어에서 taxonomy가 이미 설명하는 말(넓은 키워드 · 세부 카테고리 · 유형 · `nonbrand_terms`)을 빼고 맨 앞에 남는 낱말을 모아 보인다(«<이름> 선크림» → «<이름>»). 기준선을 넘는 낱말은 모두 정한다. 기준선은 브랜드 목록 멈춤 앞에서는 그 낱말이 이끄는 검색어 수가 논브랜드 검색어의 0.2% 이상(최소 3개), 엑셀 앞에서는 최근 12개월 검색량이 논브랜드 검색량의 0.2% 이상이다(0.2%는 [가정] · `--min-share` 또는 taxonomy `brand_gap_min_share`).
+   - 브랜드 · 제품 라인 · 회사 → taxonomy `makers`(표기 변형은 aliases, 라인은 브랜드 아래).
+   - 매장 · 쇼핑몰 · 플랫폼 → 유형의 판단 낱말(판매처). 브랜드도 `nonbrand_terms`도 아니다.
+   - 그 밖에 브랜드가 아닌 말(나라 · 사람 · 용도 · 피부 타입 · 꾸밈말) → taxonomy `nonbrand_terms`.
+   - 낱말만으로 브랜드인지 모르면 출력의 예시 검색어를 보거나 사용자에게 묻는다. 짐작으로 넣지 않는다.
+   - 이 점검은 브랜드 목록 멈춤(`say.py brands`) 앞에서(`--stage brand`) 한 번, 엑셀 앞에서(`--stage final`) 한 번 한다. 브랜드 목록 멈춤 앞에서는 R1 · R2 결과를 먼저 `merge.py` → `classify.py`로 나눈다(0크레딧). 남은 낱말이 있으면 `status.py`는 브랜드 목록 멈춤으로 가지 않고, `build_xlsx.py`는 검색량이 든 최종 엑셀을 쓰지 않는다(0크레딧 · 매번 새로 계산한다).
+4. **최종 점검** — 1~3을 고친 뒤 `classify.py`를 다시 돌려 대조가 통과하고 1~3이 풀렸는지 본 뒤 검색량으로 간다.
 
 고치는 길은 둘이다:
 - **사전으로 고칠 수 있는 것**(잘못 합침 · 갈림 · 잘못 제외 · 유형 미지정) → taxonomy.json을 고치고 `classify.py`를 다시. 검색어를 손으로 옮기지 않는다.
@@ -506,6 +512,7 @@ python3 {SKILL_DIR}/scripts/classify.py <run> && python3 {SKILL_DIR}/scripts/cov
 
 ```bash
 python3 {SKILL_DIR}/scripts/classify.py <run>
+python3 {SKILL_DIR}/scripts/brand_gaps.py check <run> --stage final   # 논브랜드에 남은 브랜드 낱말이 없어야 최종 엑셀을 쓴다
 python3 {SKILL_DIR}/scripts/build_xlsx.py <run> --lang kr          # 기본 출력: <run>/out/ · 파일 이름은 코드가 정한다
 python3 <xlsx 스킬>/scripts/recalc.py <out.xlsx> 280                 # 안전용(합계는 이제 숫자로 쓴다)
 python3 {SKILL_DIR}/scripts/fix_outline.py <out.xlsx> --run <run> --lang kr   # 항상 마지막: 링크 · 버튼을 고치고 보낼 글을 출력
@@ -528,7 +535,7 @@ python3 {SKILL_DIR}/scripts/export_universe.py <run> [--out <폴더>] [--gate 30
 - **리포트 숫자는 `summary.json`과 `work/coverage.txt`에서만 옮긴다.** `build_universe.py`가 출력하는 «논브랜드 비중 · 테마 구성»은 문자열 매칭 값이라 쓰지 않는다.
 
 **브랜드 보강 게이트 ⚠️ 리포트를 쓰기 전에** — 논브랜드 비중이 이 지도의 결론(신규 진입 여지)인데, 그 값은 브랜드 사전이 얼마나 찼느냐로 정해진다.
-`keyword_universe.csv`에서 `brand`가 빈 행을 `volume_total` 내림차순으로 **상위 50개** `[가정]` 본다. 그 안에 브랜드 · 제품 라인 이름이 있으면 taxonomy `makers`에 넣고(**판매 채널 이름은 브랜드가 아니다** — 유형의 판단 낱말로 둔다) `classify.py` → `export_universe.py`를 다시 돌린다.
+`keyword_universe.csv`에서 `brand`가 빈 행을 `volume_total` 내림차순으로 **상위 50개** `[가정]` 본다. `brand_gaps.py scan <run> --stage final`이 그 앞말 후보를 먼저 뽑아 준다(«분류 점검» 3). 그 순서는 최근 12개월 검색량 기준이라 `volume_total` 순과 다를 수 있으니, 상위 50개는 따로 본다. 그 안에 브랜드 · 제품 라인 이름이 있으면 taxonomy `makers`에 넣고(**판매 채널 이름은 브랜드가 아니다** — 유형의 판단 낱말로 둔다) `classify.py` → `export_universe.py`를 다시 돌린다.
 상위 50개 논브랜드에 브랜드가 없을 때 통과한다. 리포트에 **보강 전후 브랜드 수와 논브랜드 비중**을 함께 적는다. 기록이 없으면 논브랜드 비중 · 기회 후보를 결론으로 쓰지 않고 «브랜드 사전 미보강 · 논브랜드 과대 가능 [데이터 공백]»으로 적는다.
 
 `assets/coverage-report.template.md`를 채워 `coverage_report.md`로 둔다. 머리 첫 줄에 **T1의 3종**(데이터 기준월 / 조회일 / 지연)을 적는다. **조회일을 데이터 시점으로 쓰지 않는다.** 본문 순서는 고정이다:
@@ -605,9 +612,10 @@ python3 {SKILL_DIR}/scripts/merge.py <run> && python3 {SKILL_DIR}/scripts/classi
 - **전년 동기 비교** 열 — 최근 3개월 vs 전년 같은 3개월(`work/yoy.json`). 어느 창이든 결측 달이 있으면 빈칸. 마지막 달이 미완결로 보이면 창을 한 달 앞당기고 달 머리에 표시하며 목차에 적는다.
 - **같은 검색** 열 — 48개월 시계열이 다른 검색어와 완전히 같으면 그 검색어를 보인다(`work/dedup.json`). 행은 남고, 그룹 합계는 둘이 같은 그룹이면 한 번만 센다.
 - **목차**에 데이터 기준월(마지막 달 미완결 여부), 쓴 고객사 사전 파일, 이 실행의 크레딧(`cost_detail.total_cost` 합)이 적힌다.
-- 세부 카테고리는 모든 시트에서 taxonomy 순서(«… 일반»은 맨 뒤). 묶음 머리 행에 그룹 합계(48개월 합과 달마다, 숫자로)가 있다 — 검색량이 있는 최종 파일에만.
+- **합계 열과 정렬은 최근 12개월**(데이터 기준월까지 · `build_xlsx.py` `RECENT`). 48개월 전체 합은 오래된 수요가 섞여 지금의 크기를 흐린다. 그 기간에 값이 없으면 빈칸이고, 목차에 기간을 적는다. 월 열은 48개월 그대로 둔다.
+- 세부 카테고리는 모든 시트에서 taxonomy 순서(«… 일반»은 맨 뒤). 묶음 머리 행에 그룹 합계(최근 12개월 합과 달마다, 숫자로)가 있다 — 검색량이 있는 최종 파일에만.
 - 목차를 뺀 모든 시트의 오른쪽 위(C1)에 «← 목차» 링크. 유형별 시트만 세부 카테고리마다 나뉘고, 브랜드 · 논브랜드는 늘 한 시트다.
-- 열은 묶음 행이 이미 보이는 것을 빼고 둔다. 논브랜드 · 유형별: 검색어 · 48개월 합 · 전년 동기 비교 · 48개 월 열. 브랜드: 검색어 · 세부 카테고리 · 검색량 · 전년 동기 비교. 전체 검색어: 검색어 · 세부 카테고리 · 회사(쓸 때만) · 브랜드 · 제품/라인 · 유형 · 상세 묶음 · 검색량 · 전년 동기 비교 · 같은 검색. 제외 검색어: 검색어 · 사유. 다른 축 열은 사용자가 요청했을 때만.
+- 열은 묶음 행이 이미 보이는 것을 빼고 둔다. 논브랜드 · 유형별: 검색어 · 최근 12개월 합 · 전년 동기 비교 · 48개 월 열. 브랜드: 검색어 · 세부 카테고리 · 검색량 · 전년 동기 비교. 전체 검색어: 검색어 · 세부 카테고리 · 회사(쓸 때만) · 브랜드 · 제품/라인 · 유형 · 상세 묶음 · 검색량 · 전년 동기 비교 · 같은 검색. 제외 검색어: 검색어 · 사유. 다른 축 열은 사용자가 요청했을 때만.
 - **유형은 3층** — 유형(디자인) → 상세 묶음(색) → 상세 항목(검정). 상세 묶음은 **데이터에 실제로 나온 판단 낱말로만** 만든다(taxonomy-guide «needs»).
 
 ## 산출물 — CSV 컬럼
@@ -764,6 +772,7 @@ unzip -q <올린 zip 경로> -d <작업 폴더> && python3 {SKILL_DIR}/scripts/s
 | `scripts/qf_more.py` | 쿼리파인더 파일 가져오기 · 검색량 시드 계획 | 수집 · 검색량 |
 | `scripts/coverage.py` · `seeds_next.py` | 커버리지 판정(전체 · 논브랜드) · 확장 라운드 계획 | 커버리지 판정 |
 | `scripts/export_universe.py` | CSV 두 개와 리포트 숫자(`summary.json`) | 리포트 |
+| `scripts/brand_gaps.py` | 논브랜드 검색어 맨 앞에 남은 브랜드 같은 낱말 찾기(0크레딧) | 브랜드 목록 멈춤 앞 · 엑셀 앞 |
 | `scripts/build_xlsx.py` · `fix_outline.py` | 엑셀 · 링크 고치기 | 엑셀 |
 | `scripts/check_refmonth.py` · `coverage_curve.py` · `build_universe.py` · `trend_yoy.py` · `series_dedup.py` | 공유 계산(데이터 계약 정본 스크립트 사본) | 검색량 · 판정 · 리포트 |
 | `scripts/selftest.py` · `selftest_dataset.py` | 합성 픽스처로 문서 예시 · 전체 흐름 검증(0크레딧) | 배포 전 |

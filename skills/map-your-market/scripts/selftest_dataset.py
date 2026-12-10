@@ -128,6 +128,25 @@ def main():
     for i, s in enumerate(T["subcategories"], 1):
         lab = re.sub(r"[^0-9A-Za-z가-힣]", "", s["name"])
         run("lm_api.py", "intent", R, f"r2_{i:02d}_{lab}.json", "--seeds", "|".join(s.get("seeds") or s["patterns"]), env=env, code=0)
+    # brand stop before any classification: status.py must say «classify first», not crash (on a copy)
+    Rb = os.path.join(tmp, "beer-kr-brandstop")
+    shutil.copytree(R, Rb)
+    for f in ("classified.json",):
+        if os.path.exists(os.path.join(Rb, "work", f)):
+            os.remove(os.path.join(Rb, "work", f))
+    for st in ("seed", "sub", "brand"):
+        json.dump({"applied": True, "reviewed": True}, open(os.path.join(Rb, "work", f"alias_{st}.json"), "w"))
+    mb = json.load(open(os.path.join(Rb, "run.json"), encoding="utf-8"))
+    mb["said"] = list(dict.fromkeys(mb.get("said", []) + ["subcats"]))
+    json.dump(mb, open(os.path.join(Rb, "run.json"), "w"), ensure_ascii=False)
+    r = run("status.py", Rb, env=env)
+    check(r.returncode == 0 and "Traceback" not in r.stderr and "classify.py" in r.stdout and "brand stop" in r.stdout,
+          "brand gaps: status.py at the brand stop asks for classify first (no crash)")
+    run("merge.py", Rb, env=env, code=0)
+    run("classify.py", Rb, env=env, code=0)
+    r = run("status.py", Rb, env=env)
+    check(r.returncode == 0 and ("brand_gaps.py scan" in r.stdout or "say.py brands" in r.stdout),
+          "brand gaps: after classify, status.py checks brand gaps before the brand table")
     run("merge.py", R, env=env, code=0)
     r = run("classify.py", R, env=env, code=0)
     check(r.returncode == 0, "classify after R2")
@@ -167,6 +186,24 @@ def main():
     b = json.load(open(os.path.join(R, "work", "budget.json")))
     check(b.get("ads_info_unit") == 1, "vol: unit = 1 credit per keyword (fixture)")
     out = os.path.join(tmp, "out")
+    # brand gaps: the final Excel is refused while brand-like words lead non-brand keywords; resolving them lets it through
+    run("vol.py", "parse", R, env=env, code=0)
+    run("classify.py", R, env=env, code=0)
+    r = run("build_xlsx.py", R, "--lang", "kr", "--out", os.path.join(tmp, "out_gap"), env=env)
+    check(r.returncode != 0 and "brand_gaps.py scan" in (r.stdout + r.stderr) and not glob.glob(os.path.join(tmp, "out_gap", "*.xlsx")),
+          "brand gaps: final Excel refused while unresolved words are left")
+    sys.path.insert(0, HERE)
+    import brand_gaps
+    left = [c["word"] for c in brand_gaps.unresolved(R, "final")]
+    tp = os.path.join(R, "curate", "taxonomy.json")
+    T = json.load(open(tp, encoding="utf-8"))
+    T["nonbrand_terms"] = left  # the fixture's words are made up: all «not a brand»
+    json.dump(T, open(tp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    run("classify.py", R, env=env, code=0)
+    check(run("brand_gaps.py", "check", R, "--stage", "final", env=env).returncode == 0, "brand gaps: check passes once every word is resolved")
+    check(brand_gaps.leading("라온해 선크림 추천", brand_gaps._plain({"seed": "선크림"}), []) == "라온해" and
+          brand_gaps.leading("양라온 선크림", brand_gaps._plain({"seed": "선크림"}), [re.compile("양")]) == "양라온",
+          "brand gaps: the leading word is a whole word (a short pattern inside it does not explain it)")
     r = run("build_xlsx.py", R, "--lang", "kr", "--out", out, env=env, code=0)
     xl = glob.glob(os.path.join(out, "*.xlsx"))
     check(r.returncode == 0 and xl and "검색량조회전" not in xl[0], "build_xlsx: final file with volume")
@@ -178,6 +215,17 @@ def main():
         check(any("사용 크레딧" in t for t in toc), "Excel: credits used (ledger) in Contents")
         allh = [c.value for c in wb["전체 목록"][2]]
         check("전년 동기 대비" in allh, "Excel: year-on-year column")
+        check("최근 12개월 합계" in allh and "48개월 합계" not in allh, "Excel: total column is the recent 12 months")
+        if "최근 12개월 합계" in allh:
+            ti = allh.index("최근 12개월 합계")
+            mi = [i for i, h in enumerate(allh) if isinstance(h, str) and re.match(r"^\d{4}-\d{2}", h)]
+            ok = True
+            for row in wb["전체 목록"].iter_rows(min_row=3, values_only=True):
+                last = [row[i] for i in mi[-12:] if isinstance(row[i], (int, float))]
+                if row[ti] != (sum(last) if last else None):
+                    ok = False; break
+            check(ok and len(mi) > 0, "Excel: total = sum of the last 12 month columns (blank when none)")
+        check(any("최근 12개월 합계" in t for t in toc), "Excel: total period written in Contents")
         rules = [str(c.value) for row in wb["분류 기준"].iter_rows() for c in row if c.value]
         check("출처" in rules and "고객사 사전" in rules, "Excel: source column in classification rules")
         check(any("0건인 항목" in t for t in rules) and "없는브랜드" in rules, "Excel: client entries with 0 keywords listed")

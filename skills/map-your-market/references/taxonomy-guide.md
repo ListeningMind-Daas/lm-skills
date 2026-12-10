@@ -38,6 +38,7 @@
   "fallback_need": "type unspecified",
   "companies": [ {"name": "회사A", "aliases": ["회사A", "회사 에이", "company a"], "label_kr": "회사A"} ],
   "exclude": [ {"reason": "games / toys", "patterns": ["레이싱\\s*게임", "다이캐스트", "1\\s*64"]} ],
+  "nonbrand_terms": ["대용량", "일본", "임산부"],
   "display": {"kr": {"design / style": "디자인·스타일", "boxy": "각진 형태", "color": "색상", "black": "검정", "matte black": "무광 검정", "type unspecified": "유형 미지정", "games / toys": "게임·완구"}}
 }
 ```
@@ -150,6 +151,10 @@
 - 판단어가 다른 낱말 속에 숨어 맞지 않는지 확인한다. 실제 유형의 사례: 타이어 회사 이름 `abc` ⊂ 자동차 브랜드 `abcd` · 순위 낱말 `랭크` ⊂ 모델 별칭 `랭크A` · 매장 이름 `suv 랜드` ⊂ 모델명 `suv 랜드A` · `model` ⊂ 라인명 `model x` → 부정 전방탐색으로 막는다(`abc(?!d)`, `랭크(?!a)`).
 - 판단어가 없는 키워드는 그대로 `fallback_need`에 남긴다. **다른 유형에 억지로 넣지 않는다.**
 - 키워드 1개 = 유형 1개. 두 유형의 낱말이 함께 나오면 순서상 앞선 유형이 이긴다.
+
+### nonbrand_terms (브랜드가 아닌 낱말)
+
+`brand_gaps.py`가 논브랜드 검색어 맨 앞에서 찾은 낱말 중 브랜드가 아닌 것(나라 · 사람 · 용도 · 피부 타입 · 꾸밈말)을 적는다. 매장 · 판매처는 여기가 아니라 유형의 판단 낱말로 둔다(아래 makers 규칙). 그냥 문자열이고 분류에는 쓰지 않는다. 다음 점검에서 그 낱말을 후보로 다시 보이지 않게 할 뿐이다. 브랜드 · 라인 · 회사는 여기에 두지 않고 `makers`로 간다. 기준선은 `brand_gap_min_share`(기본 0.002)로 실행마다 바꿀 수 있다.
 
 ### exclude
 

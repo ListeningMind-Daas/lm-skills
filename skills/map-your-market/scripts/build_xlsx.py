@@ -42,6 +42,7 @@ ap.add_argument("--lang", default="kr", choices=["kr"])  # 키트 화면은 한�
 ap.add_argument("--out", help="folder (or a path whose folder is used); the file name is always set here")
 a = ap.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
+import sys; sys.path.insert(0, HERE)
 L = json.load(open(os.path.join(HERE, "..", "assets", "labels", f"keyword-dataset.{a.lang}.json"), encoding="utf-8"))
 T = json.load(open(os.path.join(a.run, "curate", "taxonomy.json"), encoding="utf-8"))
 # once every keyword has been sent to keyword_info and every response is saved, the volume always goes in first:
@@ -67,6 +68,11 @@ if _kw and (_nb or _qf) and _nv >= _nb and all(x["kw"] in _req or _n(x["kw"]) in
         if _r.returncode:
             raise SystemExit(f"STOP: {_cmd[0]} failed before building the final file:\n{_r.stdout}{_r.stderr}")
 C = json.load(open(os.path.join(a.run, "work", "classified.json"), encoding="utf-8"))
+if C.get("months"):  # final file: no brand may be left on the non-brand sheet (brand_gaps.py · computed now)
+    from brand_gaps import unresolved as _gaps, stop_text as _gap_text
+    _left = _gaps(a.run, "final")
+    if _left:
+        raise SystemExit("NOT YET: " + _gap_text(a.run, "final", _left))
 months, rows = C["months"], C["rows"]
 if not months:
     months = []
@@ -120,9 +126,13 @@ def brand_label(r):
     return maker_kr.get(m, m)
 
 
+RECENT = 12  # 합계 열과 정렬 기준은 최근 12개월(데이터 기준월까지) — 48개월 전체 합은 오래된 수요가 섞인다
+R0 = max(0, NM - RECENT)  # months[R0:] = 최근 12개월 (48개월보다 짧으면 받은 달 전부)
+
+
 def total(r):
-    """48개월 합. 값이 있는 달이 하나도 없으면 빈칸(None) — 0 으로 쓰지 않는다(계약 T6)."""
-    v = [x for x in (r["vol"] or []) if x is not None]
+    """최근 12개월 합. 그 기간에 값이 있는 달이 하나도 없으면 빈칸(None) — 0 으로 쓰지 않는다(계약 T6)."""
+    v = [x for x in (r["vol"] or [])[R0:] if x is not None]
     return sum(v) if v else None
 
 
@@ -137,7 +147,7 @@ def group_key(rs):
 
 CO_ON = company_on(T)
 FACETS = [f["name"] for f in T.get("facets", []) if f.get("column")]  # only axes the USER asked to see as columns
-_C = L["cols"]  # 검색어 · 세부 카테고리 · 회사 · 브랜드 · 제품·라인 · 브랜드 구분 · 유형 · 세부 그룹 · 세부 항목 · 판정어 · 48개월 합계
+_C = L["cols"]  # 검색어 · 세부 카테고리 · 회사 · 브랜드 · 제품·라인 · 브랜드 구분 · 유형 · 세부 그룹 · 세부 항목 · 판정어 · 최근 12개월 합계
 TOTAL_LABEL = _C[-1]
 COLDEF = {
     "kw": (_C[0], lambda r: r["kw"], 34),
@@ -170,7 +180,7 @@ SPEC_EXCL = spec("kw")
 
 
 def ncls(sp):
-    return len(sp) + (1 if NM else 0)  # classification columns + the 48-month total (final file only)
+    return len(sp) + (1 if NM else 0)  # classification columns + the recent-12-month total (final file only)
 
 
 def ncol(sp):
@@ -280,7 +290,7 @@ def nested_sheet(wb, name, rs, levels, orders=None, sp=None):
                 # 값이 있는 검색어만 더한다. 그 달에 값이 있는 검색어가 하나도 없으면 빈칸(계약 T6)
                 col = [[r["vol"][j] for r in cnt if r["vol"] and r["vol"][j] is not None] for j in range(NM)]
                 months_sum = [sum(c) if c else None for c in col]
-                known = [x for x in months_sum if x is not None]
+                known = [x for x in months_sum[R0:] if x is not None]  # 합계 열 = 최근 12개월
                 vals = [sum(known) if known else None] + months_sum
                 for k, v in enumerate(vals):
                     c = ws.cell(row=top, column=ncls(sp) + k, value=v)
@@ -438,6 +448,8 @@ toc.cell(row=row, column=1, value=L["integrity"].format(total=total, kept=len(ke
 row += 2
 toc.cell(row=row, column=1, value=L["how_title"]).font = F_G0; row += 1
 _how = list(L["how"])
+if NM:
+    _how.append(L["total_note"].format(n=NM - R0, span=f"{months[R0]}~{months[-1]}"))
 if YOY.get("window"):
     _how.append(L["yoy_note"].format(cur=f"{YOY['window'][0]}~{YOY['window'][-1]}", prev=f"{YOY['prev_window'][0]}~{YOY['prev_window'][-1]}"))
 if DUP:
