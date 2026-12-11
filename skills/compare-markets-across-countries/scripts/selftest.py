@@ -239,6 +239,21 @@ def main():
             if "기준어 선택에 의존" not in out or uc["index_reading"] != "비중(≤1)":
                 fails.append(("compare", "지수 읽는 법·기준어 의존 표기 없음 (P1-5)", str(uc)))
 
+        # v1.5.1: 행마다 마지막 달이 다르면 그 나라 기준월은 모든 행이 가진 달(계약 v1.6) — 한 행만 한 달 더 와도 창이 밀리지 않는다
+        uj = json.loads((tmp / "all_us.json").read_text(encoding="utf-8"))
+        rows_ = uj["data"] if isinstance(uj, dict) else uj
+        r0 = next(r for r in rows_ if r.get("monthly_volume"))
+        last = max(x["month"] for x in r0["monthly_volume"])
+        y_, m_ = int(last[:4]), int(last[5:7]) + 1
+        nxt = f"{y_ + (m_ > 12)}-{(m_ - 1) % 12 + 1:02d}"
+        r0["monthly_volume"] = r0["monthly_volume"] + [dict(r0["monthly_volume"][-1], month=nxt)]
+        (tmp / "all_us_mixed.json").write_text(json.dumps(uj, ensure_ascii=False), encoding="utf-8")
+        rc, out = run([f"{S}/cross_country.py", "compare", "--concepts", "concepts.json",
+                       "--metrics", "us=all_us_mixed.json", "--queried-at", "2026-09-28", "-o", "cc_mixed.csv"], tmp)
+        mixed = read(tmp / "cc_mixed.csv") if not rc else []
+        if rc or not mixed or any(r["data_ref_month"] != last for r in mixed):
+            fails.append(("compare", "행마다 마지막 달이 다를 때 모든 행이 가진 달을 기준월로 쓰지 않는다 (v1.5.1)", out[-300:]))
+
         # P1-4: 비수기 임계를 올리면 같은 창이 비수기로 표시된다
         rc, out = run([f"{S}/cross_country.py", "compare", "--concepts", "concepts.json",
                        "--metrics", "us=all_us.json", "--queried-at", "2026-09-28",

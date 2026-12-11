@@ -18,7 +18,7 @@ description: |
   예측하지 않는다** — 그런 요청에는 현재 격차와 시즌 차이까지만 답하고 예측은 하지 않는다고 말한다.
 license: MIT
 metadata:
-  version: "1.5.0"
+  version: "1.5.1"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly; traps=T1,T2,T3,T4,T5,T6 -->
@@ -216,7 +216,7 @@ python3 scripts/cross_country.py compare --concepts concepts.json \
 
 스크립트가 하는 일(모두 결정적 규칙):
 
-1. **공통 창 정렬(T1)** — 국가별 기준월 중 가장 이른 달을 공통 기준월로 쓴다. 한 나라만 한 달
+1. **공통 창 정렬(T1)** — 나라마다 기준월은 모든 행이 가진 달(행마다 마지막 달 중 가장 이른 달)이고, `check_refmonth.py`와 같다. 국가별 기준월 중 가장 이른 달을 공통 기준월로 쓴다. 한 나라만 한 달
    늦게 끝나면 그 나라만 계절이 한 칸 밀린 채 비교된다.
 2. **마지막 달 제외(T2)** — 공통 기준월을 기본으로 **제외**하고 그 전 달에서 창을 끝낸다
    (`--include-last-month`로 뒤집을 수 있다. 뒤집으면 리포트에 명시한다). 출력 첫 줄에 처리 방식이 찍힌다.

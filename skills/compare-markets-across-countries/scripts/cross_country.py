@@ -203,8 +203,13 @@ def series(row):
 
 
 def ref_month(rows):
-    ms = [r["month"] for d in rows for r in (d.get("monthly_volume") or [])]
-    return max(ms) if ms else None   # 배열 순서를 가정하지 않는다
+    """그 나라의 데이터 기준월 = 모든 행이 가진 달(행마다 마지막 달 중 가장 이른 달 · 계약 v1.6).
+
+    행마다 마지막 달이 다를 수 있다 — 네이버 값만 있는 한국 행, 일부 행만 한 달 더 온 일본 응답처럼.
+    전 행의 최댓값을 쓰면 대부분 행에 없는 달이 기준월이 되어 check_refmonth.py · trend_yoy.py 와 어긋난다."""
+    lasts = [max(r["month"] for r in d["monthly_volume"] if isinstance(r, dict))
+             for d in rows if any(isinstance(r, dict) for r in (d.get("monthly_volume") or []))]
+    return min(lasts) if lasts else None   # 배열 순서를 가정하지 않는다
 
 
 def pearson(x, y):
