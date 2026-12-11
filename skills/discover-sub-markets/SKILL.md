@@ -2,7 +2,7 @@
 name: discover-sub-markets
 description: |
   시드 품목 1개의 연관 검색어(`intent_finder`)를 한정어로 나눠 **하위 시장(유형)** 을 찾고,
-  유형별 논브랜드 검색량 · 시드 낱말 포함 비중 · 전년 동기 추세로 **«시드 낱말로는 잘 안 보이지만
+  유형별 논브랜드 검색량 · 시드 낱말 포함 비중 · 12개월 증감으로 **«시드 낱말로는 잘 안 보이지만
   규모가 있는» 숨은 하위 시장**을 가려낸다. 하위 시장은 품목 안에서 소비자가 서로 견주는 대체 제품 단위다
   (선크림 → 선스틱 · 선쿠션 · 무기자차). 시드에 대한 질문 · 행위(«선크림 바르는 법»)는 하위 시장이 아니라
   관심 주제로 따로 적는다. 커넥터는 `intent_finder` + `keyword_info`.
@@ -18,7 +18,7 @@ description: |
   판정은 `spot-trends`로 간다. 이 스킬은 품목 하나를 유형으로 나누고 유형을 판정한다.
 license: MIT
 metadata:
-  version: "2.0.1"
+  version: "2.1.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -49,9 +49,9 @@ metadata:
 | T5 표기변형 canonical 정규화 · 하한/상한 병기 | STEP 3 · STEP 5 (`*_lo` · `*_hi` · `verdict_flip` · `rank_flip`) | ✅ |
 | T1 기준월 · 지연 3종 표기 | STEP 1 (시드 `all`) · STEP 5 (`--seed-all`, 없으면 종료 코드 3) | ✅ |
 | T2 마지막 달 완결성 점검 | STEP 6 | ✅ |
-| T3 volume_trend 대신 전년 동기 비교 | STEP 6 · STEP 7 | ✅ |
+| T3 volume_trend 대신 monthly_volume 직접 계산(12개월 증감 · 보조 석 달 비교) | STEP 6 · STEP 7 | ✅ |
 | T4 기저 볼륨 게이트 | STEP 5 (`--size-gate`) · STEP 7 (`--yoy-gate`) | ✅ |
-| T6 결측 월 처리 | STEP 6 · STEP 7 (`yoy_uncomputable_n`) | ✅ |
+| T6 결측 월 처리 | STEP 6 · STEP 7 (`yoy_12m_missing_n` · `yoy_uncomputable_n`) | ✅ |
 | T7 절단(limit) 검사 — 절단이면 판정 보류 | STEP 3 · STEP 5 (연관 검색어 반환 수 = limit 이면 `⚠️ 절단`) | ✅ |
 | T8 논브랜드 분리 산출 | STEP 4 · STEP 5 (`nonbrand_*` · 브랜드 시드 경고) | ✅ |
 
@@ -65,7 +65,7 @@ metadata:
 | `intent_finder` | STEP 2 시드의 연관 검색어(검색량 순 · `limit`이 반환 수 상한) | `30 + 2 × 반환 키워드` (반환 0건이면 0) |
 | `keyword_info` (`ads_metrics`) | STEP 2 연관 검색어 전량의 검색량 | `1 × 요청 키워드` (한 호출 1,000개까지) |
 | `intent_finder` + `ads_metrics` | STEP 5 유형 확장 — 고른 유형만, 사용자 동의 후. «숨은 하위 시장» 판정은 확장한 유형에서만 나온다 | 유형당 `30 + 2 × 반환 + 1 × 반환` |
-| `keyword_info` (`all`) | STEP 6 유형 대표 검색어만 — `monthly_volume`으로 전년 동기 추세 | `10 × 키워드` |
+| `keyword_info` (`all`) | STEP 6 유형 대표 검색어만 — `monthly_volume`으로 12개월 증감 | `10 × 키워드` |
 
 `intent_finder`는 키워드 문자열만 돌려준다 — 검색량은 `keyword_info`로 다시 받는다. `keyword_info`는 **요청한 키워드 수로
 과금**한다. 응답에서 빠진 키워드도 과금되고, 요청하지 않은 표기변형이 함께 와도 과금되지 않는다. 빠진 키워드는
@@ -277,9 +277,9 @@ python3 scripts/trend_yoy.py all_plus_seed.json -o trend.csv --gate 3000
   파일마다 기준월이 다르면 경고한다. S = 0이면 `merge-all seed_all.json`만으로 시드 추세를 볼 수 있다.
 - **기준월 (T1)**: 리포트 헤더에 `데이터 기준월 / 조회일 / 지연` 세 값을 적는다. `ads_metrics`의 `volume_total`
   (12개월 합)도 조회일이 아니라 이 기준월에서 끝난다.
-- **마지막 달 (T2)**: `check_refmonth.py`가 최신 월의 미완결 의심 건수를 낸다. 유형 추세는 **마지막 달을 뺀
-  전년 동기 비교**(`yoy_ex_last_month`)로 본다.
-- **`volume_trend` 금지 (T3)**: 추세는 `monthly_volume`의 전년 동기 3개월 비교로만 판단한다.
+- **마지막 달 (T2)**: `check_refmonth.py`가 최신 월의 미완결 의심 건수를 낸다. 유형 추세는 12개월 합이라 마지막 달은
+  한 달 몫이다. 의심 건수가 많으면 리포트에 적고, 석 달 보조 지표(`yoy_ex_last_month` · 마지막 달 제외)와 견준다.
+- **`volume_trend` 금지 (T3)**: 추세는 `monthly_volume`에서 직접 계산한 값으로만 판단한다.
 - **결측 월 (T6)**: `nv_code: 1`인 달은 `total` 키 자체가 없다. 비교 창에 결측이 있는 키워드는 0으로 합산하지 않고
   «계산 불가»로 남긴다.
 
@@ -289,14 +289,22 @@ python3 scripts/trend_yoy.py all_plus_seed.json -o trend.csv --gate 3000
 python3 scripts/submarkets.py types --pool pool.json --metrics metrics.json \
     --labels labels.json --task classify_task.json \
     --seed 선크림 --alias 썬크림 --alias "자외선 차단제" --lang kr --seed-all seed_all.json \
-    --trend trend.csv -o submarkets.csv --keywords-out submarket_keywords.csv \
+    --trend trend.csv --series all_plus_seed.json -o submarkets.csv --keywords-out submarket_keywords.csv \
     --attributes-out attributes.csv --mix-out mix.csv
 ```
 
-`--trend`가 있으면 2단 대상을 **다시 고르지 않는다** — `stage2_keywords.json`을 덮어쓰지 않고 크레딧도 다시 안내하지 않는다.
-유형 추세 `yoy_ex_last_median` = 그 유형의 2단 조회 검색어 중 **전년 동기 3개월 검색량이 `--yoy-gate`(기본 3,000) 이상**이고
-결측이 없는 것들의 `yoy_ex_last_month` 중앙값이다. `trend_status`가 상태를 한 단어로 적는다 —
-`판정` · `게이트 미달` · `계산 불가` · `게이트 미달·계산 불가` · `추세 미조회`. 표본이 1~2개인 유형의 추세는 «방향 참고»로만 쓴다.
+`--trend` 나 `--series`가 있으면 2단 대상을 **다시 고르지 않는다** — `stage2_keywords.json`을 덮어쓰지 않고 크레딧도 다시 안내하지 않는다.
+
+- **유형 추세(기본) `yoy_12m`** = 그 유형의 2단 조회 검색어(같은 검색의 중복은 대표 표기 하나) 월별 검색량을 더해,
+  **최근 12개월 합(기준월까지) ÷ 그 전 12개월 합 − 1**. 두 창 어디든 결측 달이 있는 검색어는 빼고 `yoy_12m_missing_n`에 센다.
+  전 12개월 합이 `--yoy-gate × 4`(기본 12,000) 미만이면 계산하지 않는다(기저 0 폭발 차단). 합은 `yoy_12m_cur` · `yoy_12m_prev`,
+  더한 검색어 수는 `yoy_12m_n`. 원천은 `--series`(STEP 6 의 `all_plus_seed.json`)다.
+- **왜 12개월인가**: 석 달 창은 계절 품목에서 비수기 창이 되고, 검색어 1~3개의 증감 중앙값은 대표 검색어와 반대 방향이 될 수 있다.
+  12개월 합은 계절을 한 바퀴 다 담고, 큰 검색어가 큰 몫을 갖는다.
+- **보조 `yoy_ex_last_median`** = 전년 동기 3개월 검색량이 `--yoy-gate`(기본 3,000) 이상이고 결측이 없는 검색어들의
+  `yoy_ex_last_month`(마지막 달 제외 석 달) 중앙값. 최근 석 달의 방향을 볼 때만 쓰고 유형 추세로 적지 않는다.
+- `trend_status`가 유형 추세의 상태를 한 단어로 적는다 — `판정` · `게이트 미달` · `계산 불가` · `추세 미조회`
+  (`--series` 없이 `--trend`만 주면 석 달 보조 지표의 상태: `게이트 미달·계산 불가` 포함). 검색어 1~2개로 낸 추세는 «방향 참고»로만 쓴다.
 
 ### STEP 8 · 리포트
 
@@ -309,7 +317,7 @@ python3 scripts/submarkets.py types --pool pool.json --metrics metrics.json \
   후보 기준(비교 최소 횟수 · 검색량 상위 수 · 자동으로 올렸는지) · 게이트 값 4종 · 분류를 누가 했는지(하위 에이전트 · 본 에이전트)
 - 브랜드 시드 의심이 떴다면 첫 문단에 그 사실과 대체 시드 제안
 - **하위 시장 표**: 유형 이름[추정] · 근거 표기 · 판정(숨은 하위 시장 · 하위 시장) · 논브랜드 검색량 «하한 X ~ 상한 Y»[추정] ·
-  시드 낱말 포함 비중 · 비교 등장 수 · 추세(`trend_status`) · 확장 여부
+  시드 낱말 포함 비중 · 비교 등장 수 · 12개월 증감(`yoy_12m` · 더한 검색어 수 `yoy_12m_n` · 없으면 `trend_status`) · 확장 여부
 - 속성 수요 표(`attributes.csv`): 대상 · 고민 · 기능 등 — 하위 시장과 섞지 않는다
 - 구성 표(`mix.csv`): 유형 있음 · 속성만 · 브랜드 등 · 관심 주제 · 구매 단계 · 미분류의 검색어 수와 검색량 —
   관심 주제의 상위 검색어(예: 바르는 법)는 여기에 적고 하위 시장이라고 부르지 않는다
@@ -330,7 +338,8 @@ submarkets_{seed}.csv
   share_of_types_lo, cmp_n, overlap_n, head_keyword, head_volume, top_keywords,
   missing_metrics, dup_rows, seedless_n, expand_advice,
   submarket_type_hi, verdict_flip, rank_in_type_lo, rank_in_type_hi, rank_flip,
-  trend_status, yoy_ex_last_median, yoy_n, yoy_gated_n, yoy_uncomputable_n,
+  trend_status, yoy_12m, yoy_12m_cur, yoy_12m_prev, yoy_12m_n, yoy_12m_missing_n,
+  yoy_ex_last_median, yoy_n, yoy_gated_n, yoy_uncomputable_n,
   last_month_flag_n, data_ref_month
 
 submarket_keywords_{seed}.csv
@@ -365,7 +374,7 @@ submarket_report_{seed}.md
 - 표 칸 · 차트 라벨 · 각주는 명사형으로 짧게 쓴다(예: «전년 대비 −12%»).
 - 한 메시지는 완결된 한 문장이다. 메시지가 둘이면 불릿으로 나눈다. 결론을 먼저 쓰고 근거를 뒤에 둔다.
 - 해석 · 가설은 문장 끝에 (해석) · (가설)을 붙이고 인과를 단정하지 않는다.
-- 변화는 현재형으로 쓰고 비교 기준을 적는다(예: «전년 같은 석 달보다 늘고 있습니다»).
+- 변화는 현재형으로 쓰고 비교 기준을 적는다(예: «그 전 12개월보다 늘고 있습니다»).
 - 권고에는 시기 표현을 넣지 않고 순서(먼저 · 그다음)로 쓴다. 데이터 기간 표기는 그대로 둔다.
 - 줄표 · 수사 · 은유를 쓰지 않는다. 검색량 단위는 «건»이다.
 - 검색어 · 검색 결과 화면 인용은 원문 그대로 둔다.
@@ -374,7 +383,7 @@ submarket_report_{seed}.md
 
 | 라벨 | 이 스킬에서의 적용 |
 |---|---|
-| `[실제 데이터]` | 연관 검색어 목록 · `volume_total` · `monthly_volume`, 그리고 그로부터의 직접 집계(검색어 수 · 비교 등장 수 · 전년 동기 비교) |
+| `[실제 데이터]` | 연관 검색어 목록 · `volume_total` · `monthly_volume`, 그리고 그로부터의 직접 집계(검색어 수 · 비교 등장 수 · 12개월 증감 · 전년 동기 비교) |
 | `[추정]` | 꼬리 규칙 갈래 · STEP 4 분류(유형 · 속성 · 브랜드 판정과 유형 이름) · 표기변형 그룹을 거친 검색량 `*_lo` / `*_hi`와 같은 검색의 중복 판정(규칙 기반 집계 — 하한~상한 범위로만 인용) |
 | `[가정]` | 게이트(`size-gate` · `hidden-share` · `expand-min` · `yoy-gate`) · 후보 기준(`cmp-min` · `top` · `top-free` · `max-candidates`) · 판정 · 순위를 하한 기준으로 두는 규칙 · limit 선택 · 2단 대상 사전 게이트(`volume_avg × 3`) |
 | `[데이터 공백]` | 연관 검색어 반환 0건 · 지표 미반환 키워드(`missing_metrics`) · 결측 창으로 계산 불가한 추세 · 2단 조회를 하지 않은 유형의 추세 · 확장 조회를 하지 않은 유형의 검색량 |
@@ -387,7 +396,7 @@ submarket_report_{seed}.md
 - **연관 검색어는 검색량 순 상위만 온다.** limit 밖의 작은 유형, 시드 낱말 없이 검색되는 유형은 빠지거나 작게 잡힌다 —
   절단 경고와 확장 권고를 그대로 적는다.
 - 검색은 관심 신호이며 점유 · 규모는 «검색량 기준 근사»다. 검색량 단위는 건이지 사람 수가 아니다.
-- 과거 시점의 유형 구성 비교는 이 스킬 범위 밖이다 — 성장은 STEP 6 의 전년 동기로 본다.
+- 과거 시점의 유형 구성 비교는 이 스킬 범위 밖이다 — 성장은 STEP 7 의 12개월 증감으로 본다.
 - `demography`는 이 스킬의 산출물이 아니다. `all` 응답에 들어와도 일부 국가에서만 반환된다
   (계약 §2) — 미반환은 공백이 아니라 사양으로 적고, 성 · 연령 세분화를 이 스킬로 약속하지 않는다.
 - 판정 게이트 값은 품목마다 보정이 필요하다. 리포트에 쓴 값을 그대로 적는다.

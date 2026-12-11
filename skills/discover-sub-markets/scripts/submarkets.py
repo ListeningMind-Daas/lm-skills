@@ -29,7 +29,7 @@
   python3 submarkets.py check-labels --task classify_task.json --labels labels.json
   python3 submarkets.py types --pool pool.json --metrics metrics.json --labels labels.json --task classify_task.json \\
       --seed 선크림 --alias 썬크림 --lang kr --seed-all seed_all.json -o submarkets.csv
-  python3 submarkets.py types ... --trend trend.csv          # STEP 7 (2단 대상 재선정 없음)
+  python3 submarkets.py types ... --trend trend.csv --series all_plus_seed.json   # STEP 7 (12개월 증감 · 2단 대상 재선정 없음)
   python3 submarkets.py merge-all seed_all.json all.json -o all_plus_seed.json
 
 종료 코드: 0 정상 · 1 budget 상한 초과 · 2 입력 거부(빈 시드 · 빈 연관 검색어 · 분류 누락) · 3 types 기준월 없음.
@@ -63,7 +63,8 @@ COLUMNS = ["type_name", "submarket_type", "tokens", "n_keywords", "seed_word_sha
            "share_of_types_lo", "cmp_n", "overlap_n", "head_keyword", "head_volume", "top_keywords",
            "missing_metrics", "dup_rows", "seedless_n", "expand_advice",
            "submarket_type_hi", "verdict_flip", "rank_in_type_lo", "rank_in_type_hi", "rank_flip",
-           "trend_status", "yoy_ex_last_median", "yoy_n", "yoy_gated_n", "yoy_uncomputable_n",
+           "trend_status", "yoy_12m", "yoy_12m_cur", "yoy_12m_prev", "yoy_12m_n", "yoy_12m_missing_n",
+           "yoy_ex_last_median", "yoy_n", "yoy_gated_n", "yoy_uncomputable_n",
            "last_month_flag_n", "data_ref_month"]
 KW_COLUMNS = ["keyword", "kind", "types", "attributes", "brandish", "volume_total", "volume_avg",
               "canonical", "dup_of", "is_group_rep"]
@@ -142,6 +143,38 @@ def ref_month_of(path):
     lasts = [max(ms) for d in data if isinstance(d, dict)
              for ms in [[m.get("month") for m in (d.get("monthly_volume") or []) if isinstance(m, dict) and m.get("month")]] if ms]
     return min(lasts) if lasts else ""                    # 계약 v1.6 — 행마다 마지막 달 중 가장 이른 달
+
+
+def read_series(path):
+    """keyword_info(all) 응답 → {검색어: {달: 행}} (같은 검색어가 두 번 오면 처음 것)."""
+    if not path:
+        return {}
+    o = load_json(path)
+    data = o.get("data", o) if isinstance(o, dict) else o
+    out = {}
+    for d in data:
+        if isinstance(d, dict) and d.get("keyword") and d.get("monthly_volume"):
+            out.setdefault(d["keyword"], {m["month"]: m for m in d["monthly_volume"] if isinstance(m, dict) and m.get("month")})
+    return out
+
+
+def months_back(end, n):
+    """end로 끝나는 n개월 (오래된 달 → 최신 달)."""
+    y, m = int(end[:4]), int(end[5:7])
+    t = y * 12 + m - 1
+    return [f"{(t - i) // 12}-{(t - i) % 12 + 1:02d}" for i in range(n - 1, -1, -1)]
+
+
+def sum_months(series, months):
+    """(합계, 결측 달 수) — total 키가 없는 달은 0이 아니라 결측."""
+    tot = miss = 0
+    for mo in months:
+        r = series.get(mo)
+        if r is None or r.get("total") is None:
+            miss += 1
+        else:
+            tot += r["total"]
+    return tot, miss
 
 
 def read_trend(path):
@@ -485,7 +518,8 @@ def cmd_types(a):
         return 2
     V = Volumes(metrics, rules)
     trend, prev_col = read_trend(a.trend)
-    ref_months = {m for m in (ref_month_of(a.seed_all),) if m}
+    series = read_series(a.series)
+    ref_months = {m for m in (ref_month_of(a.seed_all), ref_month_of(a.series)) if m}
     ref_months |= {t["data_ref_month"] for t in trend.values() if t.get("data_ref_month")}
     ref_month = min(ref_months) if ref_months else ""   # 계약 v1.6 — 모든 입력이 가진 달
 
@@ -543,7 +577,24 @@ def cmd_types(a):
             if base is not None and base < a.yoy_gate:
                 gated += 1; continue
             ys.append(float(t["yoy_ex_last_month"]))
-        if not trend or not queried:
+        # 유형 추세(기본) — 최근 12개월 합 ÷ 그 전 12개월 합 − 1. 같은 검색의 중복은 대표 표기만 더한다.
+        c12 = p12 = n12 = miss12 = 0
+        if series and ref_month:
+            cur_m = months_back(ref_month, 12)
+            prev_m = months_back(months_back(ref_month, 13)[0], 12)
+            for k in reps:
+                if k not in series:
+                    continue
+                c, m1 = sum_months(series[k], cur_m)
+                pv, m2 = sum_months(series[k], prev_m)
+                if m1 or m2:
+                    miss12 += 1; continue
+                c12 += c; p12 += pv; n12 += 1
+        yoy12 = round(c12 / p12 - 1, 4) if n12 and p12 > 0 and p12 >= 4 * a.yoy_gate else ""
+        if series:
+            tstatus = ("판정" if yoy12 != "" else "게이트 미달" if n12 else
+                       "계산 불가" if miss12 else "추세 미조회")
+        elif not trend or not queried:
             tstatus = "추세 미조회" if trend else ""
         elif ys:
             tstatus = "판정"
@@ -572,7 +623,8 @@ def cmd_types(a):
             "head_keyword": hk, "head_volume": vol(metrics.get(hk)) if hk else "",
             "top_keywords": "|".join(reps[:5]), "missing_metrics": missing, "dup_rows": dups,
             "seedless_n": seedless_n, "expand_advice": expand, "submarket_type_hi": typ_hi, "verdict_flip": "예" if typ != typ_hi else "",
-            "trend_status": tstatus,
+            "trend_status": tstatus, "yoy_12m": yoy12, "yoy_12m_cur": c12 if n12 else "",
+            "yoy_12m_prev": p12 if n12 else "", "yoy_12m_n": n12, "yoy_12m_missing_n": miss12,
             "yoy_ex_last_median": round(statistics.median(ys), 4) if ys else "",
             "yoy_n": len(ys), "yoy_gated_n": gated, "yoy_uncomputable_n": unc, "last_month_flag_n": flags,
             "data_ref_month": ref_month,
@@ -658,7 +710,7 @@ def cmd_types(a):
     write(a.keywords_out, KW_COLUMNS, kw_rows)
     write(a.attributes_out, ATTR_COLUMNS, arows)
     write(a.mix_out, MIX_COLUMNS, mrows)
-    stage7 = bool(a.trend)
+    stage7 = bool(a.trend or a.series)
     if not stage7:
         json.dump(picks, open(a.pick_out, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
 
@@ -678,7 +730,8 @@ def cmd_types(a):
     cnt = Counter(r["submarket_type"] for r in out)
     print("유형 판정: " + " · ".join(f"{t} {cnt[t]}" for t in TYPE_ORDER if cnt[t]))
     for r in out:
-        yoy = (f"{r['yoy_ex_last_median']:+.0%}" if r["yoy_ex_last_median"] != ""
+        yoy = (f"12개월 {r['yoy_12m']:+.0%}" if r["yoy_12m"] != ""
+               else f"석 달 중앙값 {r['yoy_ex_last_median']:+.0%}" if r["yoy_ex_last_median"] != ""
                else (r["trend_status"] or "추세 미조회"))
         ss = f"{r['seed_word_share_lo']:.0%}" if r["seed_word_share_lo"] != "" else "-"
         print(f"  «{r['type_name']}» {r['submarket_type']} · 논브랜드 {r['nonbrand_volume_lo']:,} ~ "
@@ -786,7 +839,10 @@ def main():
                    help="시드 낱말 포함 비중이 이보다 작으면 «숨은 하위 시장» [가정]")
     t.add_argument("--expand-min", type=int, default=20, help="유형 검색어 중 시드 낱말 없는 것이 이보다 적으면 확장 권고 [가정]")
     t.add_argument("--type-limit", type=int, default=100, help="확장 권고 금액 계산용 intent_finder limit")
-    t.add_argument("--yoy-gate", type=int, default=3000, help="전년 동기 3개월 검색량 최소 — 기저 0 폭발 차단")
+    t.add_argument("--series", help="STEP 6 keyword_info(all) 병합 응답(all_plus_seed.json) — 유형 추세(12개월 합 대비) 원천. "
+                   "주면 2단 대상을 다시 쓰지 않는다")
+    t.add_argument("--yoy-gate", type=int, default=3000,
+                   help="기저 0 폭발 차단 — 검색어의 전년 동기 3개월 검색량 최소 · 유형 12개월 추세는 전 12개월 합이 이 값 × 4 이상일 때만 [가정]")
     t.add_argument("--pick", type=int, default=3, help="유형당 2단 조회 키워드 수")
     t.add_argument("-o", "--out", default="submarkets.csv")
     t.add_argument("--keywords-out", default="submarket_keywords.csv")

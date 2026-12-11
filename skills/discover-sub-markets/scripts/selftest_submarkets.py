@@ -316,7 +316,7 @@ def main():
 
         # STEP 7
         before = (tmp / "stage2_keywords.json").read_text(encoding="utf-8")
-        rc, out = run(base + ["--seed-all", "seed_all.json", "--trend", "trend.csv"], tmp)
+        rc, out = run(base + ["--seed-all", "seed_all.json", "--trend", "trend.csv", "--series", "all_plus_seed.json"], tmp)
         if rc:
             bad("types --trend", "비정상 종료", out[-300:])
         elif (tmp / "stage2_keywords.json").read_text(encoding="utf-8") != before or "10 × " in out:
@@ -328,6 +328,28 @@ def main():
                 bad("types --trend", "추세가 유형에 붙지 않았다", h)
             if h.get("yoy_uncomputable_n") != "1":
                 bad("types --trend", "결측 창 키워드를 계산 불가로 세지 않았다 (T6)", h.get("yoy_uncomputable_n"))
+            # 유형 추세(기본) = 12개월 합 대비 — 손 계산과 대조 · 결측 창 검색어(흔들의자 추천)는 빼고 센다
+            ser = {m["month"]: m.get("total") for m in series(max(VOL["흔들의자"] // 12, 1200), 1.5)}
+            ms = MONTHS[: MONTHS.index(LAST) + 1]
+            want = round(sum(ser[m] for m in ms[-12:]) / sum(ser[m] for m in ms[-24:-12]) - 1, 4)
+            got = h.get("yoy_12m", "")
+            if got == "" or abs(float(got) - want) > 1e-4 or h.get("yoy_12m_n") != "1" or h.get("yoy_12m_missing_n") != "1":
+                bad("types --series", "유형 12개월 증감이 손 계산(최근 12개월 합 ÷ 그 전 12개월 합 − 1)과 다르거나 결측 창 검색어를 빼지 않았다",
+                    {k: h.get(k) for k in ("yoy_12m", "yoy_12m_n", "yoy_12m_missing_n")} | {"want": want})
+        # 상태값 — 게이트 미달(× 4) · --series 만 준 경로 · 원천에 없는 유형(추세 미조회)
+        rc, out = run(base + ["--seed-all", "seed_all.json", "--series", "all_plus_seed.json", "--yoy-gate", "100000",
+                              "-o", "g.csv"], tmp)
+        if rc or (tmp / "stage2_keywords.json").read_text(encoding="utf-8") != before:
+            bad("types --series", "--series 만 줬을 때 비정상 종료하거나 2단 대상을 다시 쓴다", out[-300:])
+        else:
+            _, rows = read_csv(tmp / "g.csv")
+            st = {r["type_name"]: r["trend_status"] for r in rows}
+            if st.get("흔들의자") != "게이트 미달" or {r["type_name"]: r["yoy_12m"] for r in rows}.get("흔들의자") != "":
+                bad("types --series", "전 12개월 합이 --yoy-gate × 4 미만인데 «게이트 미달»로 두지 않았다", st)
+        rc, out = run(base + ["--seed-all", "seed_all.json", "--series", "seed_all.json", "-o", "n.csv"], tmp)
+        _, rows = read_csv(tmp / "n.csv") if not rc else (None, [])
+        if rc or {r["type_name"]: r["trend_status"] for r in rows}.get("흔들의자") != "추세 미조회":
+            bad("types --series", "월별 원천에 그 유형 검색어가 없는데 «추세 미조회»로 두지 않았다", out[-300:])
 
         # 산출물 컬럼 = 문서 (양방향)
         for marker, got in [("submarkets_{seed}.csv", cols), ("submarket_keywords_{seed}.csv", kc),
