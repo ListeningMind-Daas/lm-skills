@@ -302,6 +302,14 @@ def main():
         merged = json.loads((tmp / "all_plus_seed.json").read_text(encoding="utf-8")) if not rc else {}
         if rc or len(merged.get("data", [])) != 5:
             bad("merge-all", "시드 all 과 2단 all 을 키워드당 한 행으로 합치지 못했다", out[-200:])
+        # 계약 v1.6 — 행마다 마지막 달이 다르면 모든 행이 가진 달(가장 이른 마지막 달)이 그 파일의 기준월
+        mv = lambda last: [{"month": m, "volume": 100} for m in ("2026-08", "2026-09", "2026-10", "2026-11") if m <= last]
+        (tmp / "seed_uneven.json").write_text(json.dumps({"data": [{"keyword": "가", "monthly_volume": mv("2026-10")},
+                                                                  {"keyword": "나", "monthly_volume": mv("2026-11")}]}), encoding="utf-8")
+        (tmp / "all_even.json").write_text(json.dumps({"data": [{"keyword": "다", "monthly_volume": mv("2026-10")}]}), encoding="utf-8")
+        rc, out = run([SM, "merge-all", "seed_uneven.json", "all_even.json", "-o", "uneven_merged.json"], tmp)
+        if rc or "seed_uneven.json: 기준월 2026-10" not in out or "기준월이 다르다" in out:
+            bad("merge-all", "행마다 마지막 달이 다를 때 가장 이른 마지막 달을 기준월로 잡지 않는다 (계약 v1.6)", out[-300:])
         rc, out = run([f"{S}/trend_yoy.py", "all_plus_seed.json", "-o", "trend.csv", "--gate", "3000"], tmp)
         if rc:
             bad("trend_yoy", "병합 파일을 읽지 못한다", out[-300:])
