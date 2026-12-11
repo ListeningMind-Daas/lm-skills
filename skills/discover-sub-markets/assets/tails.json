@@ -1,0 +1,39 @@
+{
+ "_설명": "검색어 꼬리 규칙 — 품목과 무관하고 언어마다 하나다. 시드 낱말을 지운 나머지(한정어 부분)에 적용한다. 정규식은 대소문자를 무시한다. submarkets.py qualifiers 가 읽는다. 품목 낱말을 여기에 넣지 않는다 — 품목마다 다른 판정은 STEP 4 분류(labels.json)가 맡는다.",
+ "_범주": {
+  "topic": "관심 주제 — 시드가 행위 · 질문 · 정보원의 대상인 검색(쓰는 법 · 효과 · 고장 · 커뮤니티). 하위 시장이 아니다",
+  "buy": "구매 단계 — 고르기 · 가격 · 판매처 · 시기 표현. 하위 시장이 아니라 같은 시장의 구매 단계다",
+  "cmp": "비교 · 대체 — 견주는 검색. 여기에 함께 나온 낱말은 유형 후보의 근거가 된다",
+  "stop": "기능어 — 후보 낱말에서 뺀다",
+  "particle": "낱말 끝에 붙는 조사 — 비교 검색에서 낱말을 뽑을 때 떼어 낸다"
+ },
+ "_also": {
+  "kr": [
+   "us"
+  ],
+  "jp": [
+   "us"
+  ]
+ },
+ "kr": {
+  "topic": "바르|발라|바름|지우|씻|세안|세수|덧바|효과|부작용|단점|장점|뜻|원리|이유|필요|해야|하나|나요|인가|까$|면$|면\\s|하면|디시|더쿠|나무위키|지식인|블로그|유튜브|후기|리뷰|언제|얼마나|순서|방법|법$|사용법|하는|쓰는|만드는|만들기|매일|고장|수리|as$|a/s|에러|오류|분해|청소법|설명서|매뉴얼|안됨|안돼|안되|증상|원인|해결|성분표|유통기한|버리는|폐기|분리수거",
+  "buy": "추천|순위|랭킹|가격|가격대|최저가|할인|세일|특가|구매|구입|파는곳|판매|매장|기획|세트|1\\+1|정품|공홈|쿠폰|직구|중고|렌탈|대여|리퍼|면세|올리브영|쿠팡|다이소|하이마트|코스트코|이마트|홈플러스|네이버|11번가|g마켓|지마켓|무신사|20\\d\\d",
+  "cmp": "차이|비교|vs|대신|아니면|뭐가|어떤게|어느게|중에",
+  "stop": "및|또는|그리고|랑|이랑|와|과|의|에|용|좀|더|가장|제일|진짜|정말",
+  "particle": "이랑|랑|하고|이나|이냐|과|와|vs"
+ },
+ "us": {
+  "topic": "\\b(how|what|why|when|where|who|is|are|does|do|did|can|should|will|won'?t|isn'?t|not|no|fix|fixing|reset|repair|troubleshoot\\w*|turn|turning|login|log in|sign in|sign up|setup|set up|app|apps|channel|channels|show|shows|cast|episode|remote|manual|instructions|update|connect\\w*|wifi|sound|picture|flicker\\w*|lawsuit|meaning|definition|reddit|review|reviews|forum|wiki|ingredients?|expir\\w*|dispose|recycl\\w*|side effects?|benefits?|apply|applying|use|using|clean|cleaning)\\b",
+  "buy": "\\b(best|top|deals?|sale|sales|price|prices|pricing|cost|cheap|cheapest|affordable|buy|buying|walmart|costco|target|amazon|best ?buy|ebay|black friday|cyber monday|prime day|clearance|discount|coupon|refurbished|used|rent|rental|near me|in stock|20\\d\\d)\\b",
+  "cmp": "\\b(vs|versus|difference|differences|compare|compared|comparison|or|better|alternative|alternatives|instead)\\b",
+  "stop": "\\b(a|an|the|for|with|in|on|of|to|and|by|at|from|my|your|that|this|than|which|it|its|as|be|best)\\b",
+  "particle": ""
+ },
+ "jp": {
+  "topic": "使い方|塗り方|使う|塗る|効果|副作用|デメリット|メリット|意味|とは|理由|必要|いつ|どのくらい|順番|方法|やり方|落とし方|洗い方|故障|修理|エラー|分解|説明書|知恵袋|2ch|5ch|ブログ|口コミ|レビュー|評判|成分表|使用期限|捨て方|処分",
+  "buy": "おすすめ|オススメ|人気|ランキング|値段|価格|最安値|安い|セール|購入|販売|店舗|売ってる|売り場|楽天|アマゾン|amazon|ヤフー|ドンキ|ドラッグストア|コスト|中古|レンタル|20\\d\\d",
+  "cmp": "違い|比較|vs|どっち|代わり|それとも",
+  "stop": "の|と|や|に|で|を|は|が|も|用",
+  "particle": "と|や"
+ }
+}

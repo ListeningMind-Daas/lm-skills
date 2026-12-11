@@ -11,7 +11,7 @@ MIT 라이선스입니다. 분석에 쓸 시장 데이터 묶음은 포함돼 �
 | `map-your-market` | 넓은 키워드 하나에서 한 시장의 연관 검색어를 모아 세부 카테고리 · 브랜드 · 제품 라인 · 유형으로 분류하고 48개월 검색량을 붙인다 — 결과물은 분류 엑셀, CSV와 커버리지 리포트(수집이 경계에 닿았는지 확장 라운드로 판정 · 논브랜드 분리), 또는 둘 다 · 단계마다 견적과 상한 · 고객사 분류 사전 우선 | intent_finder · keyword_info |
 | `decode-search-intent` | 검색어를 니즈→목표→해결책→제품→브랜드 5층과 탐색·비교·구매 단계로 나눠 검색량 비중으로 보여준다 | intent_finder · keyword_info |
 | `trace-search-journey` | 이 검색 앞뒤에 무엇을 검색하는지 세션 인접 경로로 세어 단계 전이·다음 검색 표로 보여준다 (예산 게이트 포함) | path_finder · keyword_info |
-| `discover-sub-markets` | 공동검색 군집에서 브랜드 묶음·표기변형을 걸러내고, 시드와 떨어져 있지만 논브랜드 검색량이 있는 하위 시장 후보를 찾는다 | cluster_finder · keyword_info |
+| `discover-sub-markets` | 시드의 연관 검색어를 한정어로 나눠 하위 시장(제품 유형)을 찾고, 시드 낱말로는 잘 안 보이지만 논브랜드 검색량이 있는 숨은 하위 시장을 가려낸다 | intent_finder · keyword_info |
 | `spot-trends` | 시드 주변 급부상 이슈에서 후보를 받아 월별 검색량으로 라이징·하강 신호를 가려낸다 — 이슈 근거 첨부 · 검색량으로 아직 확인되지 않은 이슈는 따로 적는다 | trend_finder · keyword_info |
 | `track-search-share` | 브랜드별 검색 점유율(SoV)을 표기변형·품목 미특정 검색을 걷어내고 논브랜드를 분리해 산출한다 — 검색량 기준 근사, 판매 점유율 아님 | keyword_info · intent_finder |
 | `separate-buyers-from-browsers` | 키워드를 규칙 사전으로 거래 의도·브랜드 지명·탐색·구매 후·중고로 나눠, 거래 의도 검색의 비중을 보여준다 | keyword_info |
