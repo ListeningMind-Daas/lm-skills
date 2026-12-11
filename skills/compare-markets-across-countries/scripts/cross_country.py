@@ -19,7 +19,10 @@
 yoy_3m·시즌 프로필·CPC·경쟁도·성연령은 그룹 대표 행(volume_total 최대)에서 온다 — 하한 기준이며
 상한 시계열은 만들지 않는다(`yoy_basis`).
 
-두 하위 명령:
+세 하위 명령:
+
+  check   — API 호출 전(0크레딧) 마스터 점검: 개념 × 국가 표기 그룹 수 · 나라별 불균형 · 어순 변형 후보
+      python3 scripts/cross_country.py check --concepts concepts.json
 
   select  — 1단(ads_metrics) 응답으로 동의어를 검증하고, 2단(all)에 넣을 키워드만 고른다
       python3 scripts/cross_country.py select --concepts concepts.json \\
@@ -124,6 +127,65 @@ class Master:
     def requested(self, gl):
         return {canon(k, self.subs(gl)) for k, _, _ in self.raw_terms(gl)}
 
+    def coverage(self, gls):
+        """개념 × 국가마다 요청한 표기 그룹(canonical) 수와, 마스터에 없는 어순 변형 후보.
+
+        선크림 예시 실행은 개념마다 나라마다 표기 1개만 적었고, jp에 어순 변형을 더하자 지수가
+        크게 달라졌다. 표기 1개 칸의 지수는 하한일 뿐이고, 칸마다 표기 수가 다르면 국가 서열이 표기 수에서 나온다.
+        어순 변형 후보는 canonical 기준으로 한 번만 내고, 마스터 어디에든(다른 개념 · 기준어) 이미 있거나 제외어에 걸리면 내지 않는다."""
+        cells, order = {}, []
+        for gl in gls:
+            sub, taken, seen = self.subs(gl), self.requested(gl), set()
+            excl = [canon(x, self.subs(gl)) for x in self.exclude.get(gl, [])]
+            for c in self.concepts:
+                terms = [t["kw"] if isinstance(t, dict) else t for t in c.get("terms", {}).get(gl, [])]
+                cells[(c["id"], gl)] = len({canon(k, sub) for k in terms})
+                for k in terms:
+                    w = k.split()
+                    if len(w) != 2:
+                        continue
+                    rev = f"{w[1]} {w[0]}"
+                    rc = canon(rev, sub)
+                    if rc in taken or rc in seen or any(x in rc for x in excl):
+                        continue
+                    seen.add(rc)
+                    order.append(f"{gl}/{c['id']}: «{rev}»")
+        return cells, order
+
+
+def warn_coverage(m, gls):
+    """표기 그룹이 0 · 1개인 칸, 나라별 불균형, 어순 변형 후보를 알린다(경고만 — 멈추지 않는다)."""
+    cells, order = m.coverage(gls)
+    empty = [f"{gl}/{c['id']}" for c in m.concepts for gl in gls if cells[(c["id"], gl)] == 0]
+    thin = [f"{gl}/{c['id']}" for c in m.concepts for gl in gls if cells[(c["id"], gl)] == 1]
+    uneven = []
+    for c in m.concepts:
+        ns = {gl: cells[(c["id"], gl)] for gl in gls}
+        if len(set(ns.values())) > 1:
+            uneven.append(f"{c['id']}(" + " · ".join(f"{gl} {n}" for gl, n in ns.items()) + ")")
+    if empty:
+        print(f"⚠️ 표기가 없는 칸 {len(empty)}개 — 그 나라 개념 행은 [데이터 공백]이 된다(억지 번역으로 채우지 않는다): {', '.join(empty)}")
+    if thin:
+        print(f"⚠️ 표기 그룹이 1개뿐인 칸 {len(thin)}개 — 그 칸의 지수는 하한일 수 있다 [추정]: {', '.join(thin)}")
+    if uneven:
+        print(f"⚠️ 개념마다 나라별 표기 그룹 수가 다르다 — 국가 서열이 표기 수에서 나올 수 있다: {', '.join(uneven)}")
+    if order:
+        print(f"어순 변형 후보(마스터에 없음 · 1단 1크레딧씩): {', '.join(order)}")
+    return empty, thin, uneven, order
+
+
+def cmd_check(a):
+    """API 호출 전(0크레딧) 마스터 점검 — 표기 그룹 수 · 나라별 불균형 · 어순 변형 후보."""
+    m = Master(a.concepts)
+    gls = ([g.strip().lower() for g in a.countries.split(",") if g.strip()] if a.countries
+           else sorted({gl for c in m.concepts for gl in c.get("terms", {})}))
+    cells, _ = m.coverage(gls)
+    for c in m.concepts:
+        print(f"{c['id']:<20} " + " · ".join(f"{gl} {cells[(c['id'], gl)]}" for gl in gls))
+    if not any(warn_coverage(m, gls)):
+        print("표기 그룹 점검 통과 — 모든 칸에 2개 이상 · 나라별 수가 같다 · 어순 변형 후보 없음")
+    return 0
+
 
 def shift(month, n):
     y, m = int(month[:4]), int(month[5:7])
@@ -157,6 +219,7 @@ def pearson(x, y):
 # ── select ────────────────────────────────────────────────────────────
 def cmd_select(a):
     m = Master(a.concepts)
+    warn_coverage(m, list(pairs(a.screen, "--screen")))
     out_dir = pathlib.Path(a.out); out_dir.mkdir(parents=True, exist_ok=True)
     report, total_p, total_n, total_c, skipped, lost_forms = [], 0, 0, 0, [], []
     for gl, path in pairs(a.screen, "--screen").items():
@@ -512,6 +575,11 @@ def cmd_compare(a):
             print(f"  [{r['country']}] {r['concept_id']} 지수 하한 {r['index_vs_anchor_lo']} ~ 상한 {r['index_vs_anchor_hi']}")
     if flips:
         print(f"⚠️ 상한 기준에서 국가 순위가 뒤집힌다 — {' · '.join(flips)} (순위는 하한 기준 · 한쪽으로 단정하지 않는다)")
+    thin = [f"{r['country']}/{r['concept_id']}" for r in out
+            if r["concept_id"] != ANCHOR and r["groups_used"] == 1 and r["index_vs_anchor_lo"] != ""]
+    if thin:
+        print(f"⚠️ 표기 그룹 1개로 지수를 낸 칸 {len(thin)}개 — 하한일 수 있어 국가 서열 근거로 단독 사용하지 않는다 [추정]: "
+              + ", ".join(thin))
     print("yoy_3m·시즌·CPC·성연령은 그룹 대표 행 기준(하한 기준) — 상한 시계열은 만들지 않는다")
     ndup = sum(1 for r in kw_rows if r["dup_of"])
     print(f"같은 검색의 중복(시계열·지표 일치) {ndup}행은 한 번만 셌다 [추정]")
@@ -548,6 +616,9 @@ def main():
     s.add_argument("--screen", action="append", required=True, help="국가=ads_metrics 응답.json")
     s.add_argument("--gate", type=int, default=1200, help="2단 진입 최소 volume_total(12개월 합, 기본 1200)")
     s.add_argument("-o", "--out", default="stage2")
+    k = sp.add_parser("check", help="API 호출 전 마스터 점검(0크레딧) — 표기 그룹 수 · 어순 변형 후보")
+    k.add_argument("--concepts", required=True)
+    k.add_argument("--countries", help="쉼표로 구분한 국가(기본: 마스터의 모든 국가)")
     c = sp.add_parser("compare", help="2단 응답으로 국가 비교표 작성")
     c.add_argument("--concepts", required=True)
     c.add_argument("--metrics", action="append", required=True, help="국가=all 응답.json")
@@ -561,7 +632,7 @@ def main():
     c.add_argument("-o", "--out", default="cross_country.csv")
     c.add_argument("--keywords-out", help="키워드 단위 CSV (기본: <out>_keywords.csv)")
     a = ap.parse_args()
-    (cmd_select if a.cmd == "select" else cmd_compare)(a)
+    {"select": cmd_select, "check": cmd_check, "compare": cmd_compare}[a.cmd](a)
 
 
 if __name__ == "__main__":

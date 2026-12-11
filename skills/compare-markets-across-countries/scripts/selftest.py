@@ -125,6 +125,8 @@ def main():
         rc, out = run([f"{S}/cross_country.py", "select", "--concepts", "concepts.json",
                        "--screen", "kr=screen_kr.json", "--screen", "us=screen_us.json",
                        "--screen", "jp=screen_jp.json", "--gate", "1200", "-o", "stage2"], tmp)
+        if not rc and ("1개뿐인 칸" not in out or "us/handheld" not in out or "나라별 표기 그룹 수가 다르다" not in out):
+            fails.append(("select", "표기 그룹 경고(1개뿐인 칸 · 나라별 불균형)를 내지 않음 (v1.5)", out[-400:]))
         if rc:
             fails.append(("select", "비정상 종료", out))
         else:
@@ -148,6 +150,8 @@ def main():
                        "--metrics", "kr=all_kr.json", "--metrics", "us=all_us.json",
                        "--metrics", "jp=all_jp.json", "--queried-at", "2026-09-28",
                        "--yoy-gate", "3000", "-o", "cross_country_stick-vacuum.csv"], tmp)
+        if not rc and "표기 그룹 1개로 지수를 낸 칸" not in out:
+            fails.append(("compare", "표기 그룹 1개로 지수를 낸 칸을 경고하지 않음 (v1.5)", out[-400:]))
         if rc:
             fails.append(("compare", "비정상 종료", out))
         else:
@@ -266,6 +270,20 @@ def main():
                        "--screen", "us=screen_us.json", "--gate", "1200", "-o", "stage2_us_only"], tmp)
         if rc or "탈락 동의어 1개" not in out:   # cordless stick vacuum(응답에 없음)만
             fails.append(("select", "통과 그룹의 표기변형을 표현 부재 후보로 셌다 (P2)", out[-300:]))
+        # v1.5: 표기 그룹 점검 — 1개뿐인 칸 · 나라별 불균형 · 어순 변형 후보 (선크림 예시: 개념마다 표기 1개)
+        thin = {"category": "t", "rules": {}, "anchor": {"kr": ["선크림"], "jp": ["日焼け止め"]}, "exclude": {},
+                "concepts": [{"id": "stick", "label": "스틱", "terms": {
+                    "kr": [{"kw": "선스틱", "match": "음역"}, {"kw": "스틱 선크림", "match": "현지 고유"}],
+                    "jp": [{"kw": "日焼け止め スティック", "match": "현지 고유"}]}},
+                    {"id": "both", "label": "어순 둘 다", "terms": {
+                    "kr": [{"kw": "톤업 선크림", "match": "현지 고유"}, {"kw": "선크림 톤업", "match": "현지 고유"}],
+                    "jp": []}}]}
+        (tmp / "concepts_thin.json").write_text(json.dumps(thin, ensure_ascii=False), encoding="utf-8")
+        rc, out = run([f"{S}/cross_country.py", "check", "--concepts", "concepts_thin.json"], tmp)
+        if (rc or "1개뿐인 칸 1개" not in out or "jp/stick" not in out or "나라별 표기 그룹 수가 다르다" not in out
+                or "«スティック 日焼け止め»" not in out or "«선크림 스틱»" not in out
+                or "kr/both:" in out or "표기가 없는 칸 1개" not in out or "jp/both" not in out or "점검 통과" in out):
+            fails.append(("check", "표기 0 · 1개 칸 · 나라별 불균형 · 어순 변형 후보 판정이 틀림 (v1.5)", out[-400:]))
         # P2·P1-3 문서: 고정 지연 서술 금지
         doc = (HERE.parent / "SKILL.md").read_text(encoding="utf-8")
         if "약 2개월" in doc or "약 2개월" in (HERE.parent / "evals" / "evals.json").read_text(encoding="utf-8"):
@@ -321,7 +339,7 @@ def main():
                 print(f"      {detail.strip()[-300:]}")
         print("\n문서의 예시와 스크립트가 어긋나 있다. 배포 전에 고칠 것.")
         return 1
-    print("통과 — check_refmonth · cross_country(select·compare) · trend_yoy 계약 검증 완료 (API 호출 없음)")
+    print("통과 — check_refmonth · cross_country(check·select·compare) · trend_yoy 계약 검증 완료 (API 호출 없음)")
     return 0
 
 
