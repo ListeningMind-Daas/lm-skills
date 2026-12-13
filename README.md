@@ -29,9 +29,9 @@ MIT 라이선스입니다. 분석에 쓸 시장 데이터 묶음은 포함돼 �
 | `read-search-context` | 시드 검색어 하나의 앞뒤에 붙는 검색을 세션 인접 경로로 세어 갈래로 묶고, 갈래마다 무엇을 하려는 검색인지 검색 결과 화면 근거와 함께 [추정]으로 적는다 — 작년 같은 시기와의 비교는 검색량으로만 · 경로 맵 · HTML 리포트 (예산 게이트 포함) | path_finder · keyword_info · serp |
 | `lm-skill-creator` | 같은 규율을 지키는 새 스킬을 만든다 · 기존 스킬을 감사한다 | — |
 
-`shared/`에는 모든 스킬이 공유하는 데이터 계약(`lm-data-contract.md`)과 스크립트, 그리고 리포트를 내는 스킬이 쓰는 렌더링 계약(`references/report-contract.md`)과 공통 렌더러(`scripts/render_report.py`), 우리 회사 맥락으로 도는 스킬이 쓰는 맥락 파일 스키마(`references/context-schema.md`)가 있습니다. 회사 맥락이 담긴 스킬 폴더와 `work/` 실행 결과는 공개 키트에 올리지 않습니다. 각 스킬 폴더에는 그 스킬이 쓰는 것의 사본이 들어 있습니다(에이전트는 스킬 폴더 밖을 읽지 않습니다). 처음 실린 12종은 데이터 계약과 스크립트만 씁니다. 리포트를 내는 스킬은 렌더링 계약과 공통 렌더러 사본을 함께 싣고, 한 장의 문장을 해석 · 검토 · 조립으로 내는 스킬은 공통 검사(`scripts/analysis_gate.py`) 사본도 싣습니다. 새 스킬에는 `lm-skill-creator`의 `--report` · `--context`가 이 자산을 복사합니다. `shared/verify_shared.py`가 사본이 낡지 않았는지 해시로 검사합니다.
+`shared/`에는 모든 스킬이 공유하는 데이터 계약(`lm-data-contract.md`)과 스크립트, 그리고 리포트를 내는 스킬이 쓰는 렌더링 계약(`references/report-contract.md`)과 공통 렌더러(`scripts/render_report.py`), 회사 맥락을 읽는 스킬이 쓰는 맥락 파일 스키마(`references/context-schema.md`)가 있습니다. 회사 맥락이 담긴 스킬 폴더와 `work/` 실행 결과는 공개 키트에 올리지 않습니다. 각 스킬 폴더에는 그 스킬이 쓰는 것의 사본이 들어 있습니다(에이전트는 스킬 폴더 밖을 읽지 않습니다). 처음 실린 12종은 데이터 계약과 스크립트만 씁니다. 리포트를 내는 스킬은 렌더링 계약과 공통 렌더러 사본을 함께 싣고, 한 장의 문장을 해석 · 검토 · 조립으로 내는 스킬은 공통 검사(`scripts/analysis_gate.py`) 사본도 싣습니다. 새 스킬에는 `lm-skill-creator`의 `--report` · `--context`가 이 자산을 복사합니다. `shared/verify_shared.py`가 사본이 낡지 않았는지 해시로 검사합니다.
 
-HTML 리포트를 내는 스킬 7종은 회사에 맞추는 자리 세 개를 같은 방식으로 받습니다. 회사 분류 사전(엑셀 · CSV · JSON)은 `scripts/client_dict.py`로 스킬 사전에 합칩니다. 같은 항목은 회사 사전을 따르고, 리포트 데이터 범위에 출처가 적힙니다(`references/themes-schema.md`). 업종 표현 규칙은 맥락 파일 `assets/context.json`의 `guardrails`에 둡니다. 그러면 해석 검토의 기준에 실립니다(`report-contract.md` §7-1, 검색 맥락 스킬은 제외). 회사 색 · 글꼴은 `assets/report-style.css`에 둡니다(`report-contract.md` §8).
+HTML 리포트를 내는 스킬 7종은 회사 자료 세 가지(분류 사전 · 표현 규칙 · 색과 글꼴)를 같은 방식으로 받습니다. 회사 분류 사전(엑셀 · CSV · JSON)은 `scripts/client_dict.py`로 스킬 사전에 합칩니다. 같은 항목은 회사 사전을 따르고, 리포트 데이터 범위에 출처가 적힙니다(`references/themes-schema.md`). 업종 표현 규칙은 맥락 파일 `assets/context.json`의 `guardrails`에 둡니다. 그러면 해석 검토의 기준에 실립니다(`report-contract.md` §7-1, 검색 맥락 스킬은 제외). 회사 색 · 글꼴은 `assets/report-style.css`에 둡니다(`report-contract.md` §8).
 
 `lm-skill-creator`만은 예외로 **저장소 전체(클론)에서 실행**합니다 — 새 스킬 골격을 루트의 `shared/` 정본에서 복사해 만들기 때문입니다.
 
@@ -58,7 +58,7 @@ python3 ~/.claude/skills/map-your-market/scripts/selftest.py
 
 그다음 에이전트에게 평소 말로 요청하면 됩니다: "선크림 시장 지도 만들어줘".
 
-우리 회사 스킬을 만들 때는 이 폴더를 에이전트로 열고 **"스킬 만들자"**라고 보냅니다. 에이전트가 "무슨 스킬을 만들까요?"부터 묻고, 결정 · 우리 브랜드 · 경쟁 브랜드만 더 물은 뒤 나머지(스킬 이름 · 브랜드가 아닌 것 · 용어 · 표현 규칙 · 요청 예시 · 내부 지표 이름)는 초안으로 써서 확인을 받고 `work/<스킬 이름>/context.json`에 저장합니다. 메모나 파일을 따로 준비할 필요는 없습니다(API 호출 · 크레딧 없음 · 규칙은 `AGENTS.md`).
+회사 전용 스킬을 만들 때는 이 폴더를 에이전트로 열고 **"스킬 만들자"**라고 보냅니다. 에이전트가 "무슨 스킬을 만들까요?"부터 묻고, 결정 · 자사 브랜드 · 경쟁 브랜드만 더 물은 뒤 나머지(스킬 이름 · 브랜드가 아닌 것 · 용어 · 표현 규칙 · 요청 예시 · 내부 지표 이름)는 초안으로 써서 확인을 받고 `work/<스킬 이름>/context.json`에 저장합니다. 메모나 파일을 따로 준비할 필요는 없습니다(API 호출 · 크레딧 없음 · 규칙은 `AGENTS.md`).
 
 ## 크레딧을 쓰기 전에 알아야 할 것
 
