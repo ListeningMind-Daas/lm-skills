@@ -121,6 +121,134 @@ def clean_paths(resp):
     return out
 
 
+# ───────────────────────── 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제 (consulting-voice.md · 2026-12-13)
+# 숫자는 위 집계 값만 쓴다. 자사가 없으므로 «주목할 변화»는 주 분석 키워드의 바로 다음 검색 1위 하나다.
+# 이 스킬은 여정의 모양(어떤 경로인가)을 그리고, 그 모양의 이유(무엇을 하려는 검색인가)는 read-search-context 가 읽는다.
+# 두 스킬은 차례로 쓴다 · 후속 검증 과제 Q1 이 주 분석 키워드와 주요 경로를 read-search-context 로 넘긴다.
+THESIS_MAX, CHIP_MAX = 60, 32
+NEXT_SKILL = "read-search-context"
+
+
+def fit(cands, n):
+    """후보 문장 중 길이 n 이하인 첫 것 · 키워드가 길면 키워드를 뺀 문장으로 물러선다."""
+    return next((c for c in cands if len(c.replace("**", "")) <= n), cands[-1])
+
+
+def main_paths(r, k=3):
+    """주요 경로 · 시작 경로(앞 걸음) 상위 k개를 원문 표기로."""
+    return [f"{' → '.join(r['example'][c] for c in st)} ({n}경로)" for st, n in r["stems"].most_common(k)]
+
+
+def answer_step(a, runs, canon, cat):
+    main = next((r for r in runs if r["usable"] and r["seed_found"] and r.get("nxt")), None)
+    kpi = "사내 유입 · 클릭 (기준값은 사내 지표)"
+    tasks, qs, now, risks = [], [], [], []
+    if main:
+        seed, ex = main["seed"], main["example"]
+        n1, k1 = main["nxt"][0]
+        s1 = main["edge_stems"][(canon(seed), n1)]
+        thesis = fit([f"«{seed}» 검색 뒤 «{ex[n1]}» 지점에 맞춘 안내부터 파일럿합니다.",
+                      f"«{seed}» 다음 검색 1위 지점에 맞춘 안내부터 파일럿합니다.",
+                      "분석 키워드 다음 검색 1위 지점에 맞춘 안내부터 파일럿합니다."], THESIS_MAX)
+        focus = f"«{ex[n1]}» (분석 키워드 «{seed}» 바로 다음 검색 1위)"
+        tasks.append(("A1", "다음 검색 1위 대응 안내 파일럿", f"«{seed}» 검색 뒤 «{ex[n1]}» 지점", kpi,
+                      "적용 지점의 사내 유입이 기준값 이상인 경우 단계적 확대", "사내 유입이 기준값 미달인 경우 현행으로 원복"))
+        if main.get("prv"):
+            p1, kp = main["prv"][0]
+            tasks.append(("A2", "직전 검색 연결 콘텐츠 파일럿", f"«{ex[p1]}» 검색 뒤 «{seed}» 지점", kpi,
+                          "연결 콘텐츠의 사내 유입이 기준값 이상인 경우 단계적 확대", "사내 유입이 기준값 미달인 경우 현행으로 원복"))
+        now.append(f"«{seed}» 분석 경로 {main['usable']}개 중 분석 키워드 포함 {main['seed_found']}개 (조회 표본 기준)")
+        now.append(f"바로 다음 검색 1위 «{ex[n1]}» 인접 {k1}건 · 서로 다른 시작 경로 {s1}개")
+        if main.get("prv"):
+            now.append(f"바로 앞 검색 1위 «{ex[p1]}» 인접 {kp}건")
+        else:
+            now.append(f"가장 큰 공통 시작 경로 {main['top_stem'][1]}/{main['usable']}경로")
+        risks.append(f"조회 표본 {main['usable']}경로 기준, 조회 한도 도달로 표본 외 경로 미확인" if main["truncated"]
+                     else f"조회 표본 {main['usable']}경로 기준, 세션 인접 검색만 반영")
+        if s1 == 1 and k1 > 1:
+            risks.append("다음 검색 1위 인접이 한 시작 경로 아래 갈래에 집중")
+        else:
+            risks.append("단계 분류는 규칙 기반 추정, 사전 구성에 따른 민감도")
+        risks.append("검색 목적 · 구매 전환 미검토 (Q1 · Q3)")
+        handoff = {"q": "**다음 검색 1위**는 어떤 목적의 검색입니까?",
+                   "how": f"분석 키워드 «{seed}» 하나로 read-search-context 를 실행해 다음 검색별 검색 목적을 검색 결과 화면 근거로 확인합니다 "
+                          "(크레딧 소요 · 견적 승인 후).",
+                   "why": "이 리포트가 그린 경로의 이유(검색 목적)를 읽는 다음 단계입니다.",
+                   "run": f"python3 scripts/collect.py init --seed {seed} --gl {main['gl'] or '<국가>'} --limit <조회 한도> --budget <상한>",
+                   "branches": [("비교 · 선택 목적이 많은 경우", "A1 안내를 비교 정보 중심으로 유지"),
+                                ("다른 품목 · 브랜드 탐색 목적이 많은 경우", "A1 적용 대상을 해당 지점으로 재설정")],
+                   "skill": NEXT_SKILL,
+                   "pass": [{"label": "분석 키워드", "values": [seed]},
+                            {"label": "국가", "values": [main["gl"] or "확인 필요"]},
+                            {"label": "주요 경로", "values": main_paths(main)},
+                            {"label": "바로 다음 검색 상위", "values": [f"{ex[k]} ({n}건)" for k, n in main["nxt"][:3]]},
+                            {"label": "경로 표", "file": f"journey_edges_{cat}.csv"}]}
+        qs.append(handoff)
+        if main["truncated"]:
+            qs.append({"q": "표본을 늘려도 **다음 검색 상위 구성**이 유지됩니까?",
+                       "how": "같은 time_point로 조회 한도를 높여 표본 확대 재조회를 합니다 (크레딧 소요 · 50 + 40 × 고유 키워드 수).",
+                       "branches": [("상위 구성이 유지되는 경우", "A1 실행 순서 유지"),
+                                    ("1위가 바뀌는 경우", "A1 적용 대상을 새 1위 지점으로 재설정")],
+                       "skill": "", "via": "이 스킬 재실행 (trace-search-journey)", "pass": []})
+        qs.append({"q": "이 검색이 **자사 유입과 전환**으로 이어집니까?",
+                   "how": "A1 적용 지점의 사내 유입 · 전환 지표를 대조합니다 (비용 없음).",
+                   "branches": [("사내 지표가 기준값 이상인 경우", "A1 단계적 확대"), ("기준값 미달인 경우", "A1 현행으로 원복")],
+                   "skill": "", "via": "사내 지표 대조", "pass": []})
+        tag = "가설 기반 파일럿 · 사내 지표 검증"
+    else:
+        thesis = "분석 키워드 전후 검색이 확인되지 않아 표기 확인과 재집계부터 진행합니다."
+        focus, tag, handoff = "없음", "실행 과제 없음 · 표기 확인", None
+        now.append(f"분석 키워드 {len(runs)}개 · 분석 키워드를 지나는 다음 검색 없음")
+        risks.append("분석 키워드 전후 인접 미확인 [데이터 공백]")
+        qs.append({"q": "표기를 맞추면 **분석 키워드 전후 검색**이 나타납니까?",
+                   "how": "단계 사전 변형치환 규칙을 확인해 재집계하고(0크레딧), 그래도 없으면 다른 출발 후보로 재조회합니다.",
+                   "branches": [("전후 검색이 나타나는 경우", "이 리포트를 재집계"), ("나타나지 않는 경우", "다른 출발 후보로 재조회")],
+                   "skill": "", "via": "이 스킬 재집계 · 재조회 (trace-search-journey)", "pass": []})
+
+    L = ["", "## 핵심 판단과 실행 과제", "",
+         "### 전략적 핵심 판단", "", f"**{thesis}**", "", f"- 꼬리표: {tag}", f"- 주목할 변화: {focus}", "",
+         "### 경영진 요약", "", "**현황**", ""] + [f"- {x}" for x in now[:3]] + \
+        ["", "**우선 실행 과제**", ""] + ([f"- {t[0]} {t[2]} {t[1]}" for t in tasks[:3]] or ["- 표기 확인 후 재집계 (실행 과제 없음)"]) + \
+        ["", "**핵심 리스크**", ""] + [f"- {x}" for x in risks[:3]] + ["", "### 실행 과제", ""]
+    if tasks:
+        L += ["| ID | 실행 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
+              "|---|---|---|---|---|---|"] + [f"| {' | '.join(t)} |" for t in tasks]
+    else:
+        L.append("- 분석 키워드 전후 검색이 없어 실행 과제를 두지 않습니다.")
+    L += ["", "### 후속 검증 과제", ""]
+    for i, q in enumerate(qs, 1):
+        L.append(f"- **Q{i}.** {q['q']}")
+        L.append(f"  - 검증 방법: {q['how']}")
+        L.append("  - 판단 기준: " + " · ".join(f"{c} → {t}" for c, t in q["branches"]))
+        if q["skill"]:
+            L.append(f"  - 연계 스킬: `{q['skill']}` · 인계 항목: "
+                     + " · ".join(f"{p['label']} " + (", ".join(p["values"]) if "values" in p else f"`{p['file']}`") for p in q["pass"])
+                     + f" · 인계 파일: `next/{q['skill']}.json`")
+            L.append(f"  - 실행 방법: `{q['run']}`")
+            if q.get("why"):
+                L.append(f"  - 연계 이유: {q['why']}")
+        else:
+            L.append(f"  - 연계: {q.get('via', '사내 지표 대조')}")
+    return L, handoff
+
+
+def write_next(out, handoff, cat, runs):
+    """Q1 의 연계 스킬 · 인계 항목을 <출력 폴더>/next/read-search-context.json 으로(계약 §5 v1.5 · lm-skill-next/v1)."""
+    if not handoff:
+        return []
+    d = out / "next"
+    d.mkdir(exist_ok=True)
+    gl = next((r["gl"] for r in runs if r["gl"]), None)
+    f = d / f"{handoff['skill']}.json"
+    f.write_text(json.dumps({"schema": "lm-skill-next/v1", "to_skill": handoff["skill"], "from_skill": "trace-search-journey",
+                             "from_report": f"journey_summary_{cat}.md", "gl": gl, "latest_month": None,
+                             "time_point": next((r["time_point"] for r in runs if r["time_point"]), None),
+                             "questions": [{"question": handoff["q"].replace("**", ""),
+                                            "branches": [{"if": c, "then": t} for c, t in handoff["branches"]],
+                                            "pass": handoff["pass"]}]}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return [f"next/{f.name}"]
+
+
 def main():
     ap = argparse.ArgumentParser(description="path_finder 경로 → 전이·단계 집계 (0크레딧)")
     ap.add_argument("--run", action="append", required=True, help="시드=응답.json[@limit] (반복)")
@@ -264,51 +392,52 @@ def main():
             w.writeheader()
             w.writerows(rows)
 
-    L = [f"# 검색 여정 요약 — {cat}", ""]
+    L = [f"# 검색 여정 요약 · {cat}", ""]
     tps = sorted({str(r["time_point"]) for r in runs if r["time_point"]}) or ["(응답에 없음)"]
     L.append(f"- 조회일: {a.queried_at or '(미기재)'} · 데이터 시점: `time_point` = {', '.join(tps)}"
-             " (월 그레인 스냅샷 · 조회일과 다름) [실제 데이터]")
-    L.append("- 이 표는 **세션 인접 검색**의 집계입니다. 개인 여정·구매·전환이 아닙니다.")
+             " (월 단위 스냅샷 · 조회일과 다름) [실제 데이터]")
+    L.append("- 이 표는 **세션 인접 검색**의 집계이며, 개인 여정 · 구매 · 전환이 아닙니다.")
     L.append("")
     spent_m = sum(r["measured"] for r in runs if isinstance(r["measured"], (int, float)))
     spent_f = sum(r["formula"] for r in runs)
-    L.append("## 호출과 크레딧 [실제 데이터: 반환·절단·고유 키워드·실측 크레딧 · 추정: 식 재계산]")
+    L.append("## 호출과 크레딧 [실제 데이터: 반환 · 절단 · 고유 키워드 · 실측 크레딧 · 추정: 식 재계산]")
     L.append("")
-    L.append("| 시드 | gl | time_point | 요청 limit | 반환 경로 | 사용 경로 | 절단 | 고유 키워드 | 실측 크레딧 | 식 50+40×U |")
+    L.append("| 분석 키워드 | gl | time_point | 조회 한도(limit) | 반환 경로 | 분석 경로 | 절단 | 고유 키워드 | 실측 크레딧 | 식 50+40×U |")
     L.append("|---|---|---|---:|---:|---:|---|---:|---:|---:|")
     for r in runs:
-        tr = "판정 불가" if r["truncated"] is None else ("예 — 반환분 기준" if r["truncated"] else "아니오")
+        tr = "판정 불가" if r["truncated"] is None else ("예 · 반환분 기준" if r["truncated"] else "아니오")
         mc = r["measured"] if r["measured"] is not None else "(응답에 없음)"
         L.append(f"| {r['seed']} | {r['gl']} | {r['time_point']} | {r['limit'] if r['limit'] is not None else '?'} | "
                  f"{r['returned']} | {r['usable']} | {tr} | {r['unique_raw']} | {mc} | {r['formula']} |")
     L.append("")
-    L.append(f"- 이번 분석 path_finder 소진(실측 합): {spent_m} [실제 데이터] · 식 재계산 합: {spent_f} [추정]")
+    L.append(f"- 이번 분석 검색 경로 조회 소진(실측 합): {spent_m} [실제 데이터] · 식 재계산 합: {spent_f} [추정]")
     lims = sorted({r["limit"] for r in runs if r["limit"] is not None})
     if len(lims) > 1:
-        L.append(f"- ⚠️ 요청 limit이 시드마다 다릅니다({', '.join(map(str, lims))}). 반환 규모가 달라 시드 간 비중·순위를 "
-                 "나란히 비교하지 않습니다 [가정]")
+        L.append(f"- ⚠️ 조회 한도가 분석 키워드마다 다릅니다({', '.join(map(str, lims))}).")
+        L.append("  - 반환 규모가 달라 분석 키워드 간 비중 · 순위를 나란히 비교하지 않습니다 [가정].")
     mism = [r["seed"] for r in runs if isinstance(r["measured"], (int, float)) and r["measured"] != r["formula"]]
     if mism:
-        L.append(f"- ⚠️ 실측과 식이 다른 시드: {', '.join(mism)}. 과금 단위(고유 키워드) 가정을 다시 확인합니다")
+        L.append(f"- ⚠️ 실측과 식이 다른 분석 키워드: {', '.join(mism)}. 과금 단위(고유 키워드) 가정을 다시 확인합니다.")
     trunc = [r["seed"] for r in runs if r["truncated"]]
     if trunc:
-        L.append(f"- ⚠️ 절단: {', '.join(trunc)}. 반환 경로 수가 limit에 닿았습니다. 아래 비중은 **반환분 기준**이며 "
-                 "이 시드의 경로 전체로 일반화하지 않습니다. limit을 올려도 수렴 여부는 비용을 치러야 알 수 있습니다.")
+        L.append(f"- ⚠️ 절단: {', '.join(trunc)}. 반환 경로 수가 조회 한도에 도달했습니다.")
+        L.append("  - 아래 비중은 **반환분 기준**이며 이 분석 키워드의 경로 전체로 일반화하지 않습니다.")
+        L.append("  - 조회 한도를 높여야 수렴 여부를 확인할 수 있고, 이때 크레딧이 다시 듭니다.")
     for r in runs:
         if r["usable"] and r["seed_found"] == 0:
             vs = ", ".join(f"«{v}» {k}경로" for v, k in r["variants"].items())
-            L.append(f"- ⚠️ 시드 «{r['seed']}»가 어느 경로에도 없습니다. 이 시드의 인접은 전부 off_seed입니다"
+            L.append(f"- ⚠️ 분석 키워드 «{r['seed']}»가 어느 경로에도 없습니다. 이 키워드의 인접은 전부 분석 키워드를 지나지 않는 인접(off_seed)입니다"
                      + (f". 한 글자 다른 표기: {vs} · 제안 규칙 {json.dumps(r['v_rules'], ensure_ascii=False)}"
                         if r["variants"] else "") + " [데이터 공백]")
         elif r["v_only"]:
             vs = ", ".join(f"«{v}» {k}경로" for v, k in r["variants"].items())
-            L.append(f"- ⚠️ 시드 «{r['seed']}»: 시드 없이 한 글자 다른 표기만 있는 경로 {r['v_only']}개({vs}). "
-                     f"같은 검색이면 변형치환 {json.dumps(r['v_rules'], ensure_ascii=False)}를 더해 다시 집계합니다 [가정]")
+            L.append(f"- ⚠️ 분석 키워드 «{r['seed']}»: 분석 키워드 없이 한 글자 다른 표기만 있는 경로 {r['v_only']}개({vs}).")
+            L.append(f"  - 같은 검색이면 변형치환 {json.dumps(r['v_rules'], ensure_ascii=False)}를 더해 재집계합니다 [가정].")
     if a.plan or a.plan_full:
         plan = list(csv.DictReader(open(a.plan, encoding="utf-8-sig"))) if a.plan else []
         held = [p for p in plan if p.get("decision", "").startswith("hold")]
         if a.plan_full:
-            # 좁힌 계획에서 빠진 후보 — 실제로 부른 시드·좁힌 계획에 이미 있는 행은 뺀다
+            # 좁힌 계획에서 빠진 후보 · 실제로 부른 시드 · 좁힌 계획에 이미 있는 행은 뺀다
             covered = {canon(s) for s, _, _ in map(parse_run, a.run)}
             covered |= {canon(p["keyword"]) for p in plan}
             covered |= {canon(p.get("requested_keyword") or p["keyword"]) for p in plan}
@@ -317,41 +446,41 @@ def main():
                         or p.get("decision") == "hold_unrequested":      # 요청하지 않은 변형 행은 출발 후보가 아니다
                     continue
                 held.append(dict(p, decision=f"excluded_from_plan (전체 계획: {p.get('decision', '')})",
-                                 note=("좁힌 계획에서 뺀 후보 · 부르지 않음. " + (p.get("note") or "")).strip()))
+                                 note=("좁힌 계획에서 뺀 후보 · 조회 안 함. " + (p.get("note") or "")).strip()))
         L.append("")
         L.append("## 보류한 출발 후보 (" + " · ".join(pathlib.Path(x).name for x in (a.plan, a.plan_full) if x) + ")")
         L.append("")
         if not held:
-            L.append(f"- 이 계획에는 보류 행이 없습니다(계획 {len(plan)}행). 후보 일부만 남긴 metrics로 계획을 세웠다면 "
-                     "빠진 후보는 여기 보이지 않습니다. 전체 계획을 `--plan-full`로 주거나 "
-                     "`path_budget.py --seeds … --seeds-only`로 한 계획에 남깁니다")
+            L.append(f"- 이 계획에는 보류 행이 없습니다(계획 {len(plan)}행).")
+            L.append("  - 후보 일부만 남긴 검색량 표로 계획을 세웠다면 빠진 후보는 여기 보이지 않습니다.")
+            L.append("  - 전체 계획을 `--plan-full`로 주거나 `path_budget.py --seeds … --seeds-only`로 한 계획에 남깁니다.")
         else:
             L.append("| 후보 | volume_avg | 판정 | 비고 |")
             L.append("|---|---:|---|---|")
             for p in held:
-                vol = p.get("volume_avg") or "—"
+                vol = p.get("volume_avg") or "-"
                 L.append(f"| {p['keyword']} | {vol} | {p['decision']} | {p.get('note', '')} |")
             L.append("")
-            L.append("- volume_avg는 [실제 데이터], 판정은 [가정](게이트·예산), 볼륨 없음·합쳐짐·미반환은 [데이터 공백]입니다. "
-                     "비수기 조회라면 hold_volume 후보는 계절 탓일 수 있습니다")
+            L.append("- volume_avg는 [실제 데이터], 판정은 [가정](게이트 · 예산), 볼륨 없음 · 합쳐짐 · 미반환은 [데이터 공백]입니다.")
+            L.append("- 비수기 조회라면 hold_volume 후보는 계절 영향일 수 있습니다 (해석).")
     L.append("")
     for r in runs:
         L.append(f"## {r['seed']}")
         L.append("")
         if r["usable"] == 0:
-            L.append("- [데이터 공백] 사용 가능한 경로가 없습니다(빈 응답 또는 2단계 미만 경로뿐).")
+            L.append("- [데이터 공백] 분석 가능한 경로가 없습니다(빈 응답 또는 2단계 미만 경로뿐).")
             L.append("")
             continue
-        L.append(f"- 사용 경로 {r['usable']} · 시드가 경로 안에 있는 경로 {r['seed_found']} · "
+        L.append(f"- 분석 경로 {r['usable']} · 분석 키워드가 포함된 경로 {r['seed_found']} · "
                  f"표기변형 인접(전이에서 제외) {r['loops']}건 [실제 데이터 · 로컬 집계]")
         (top_stem, top_n), = r["stems"].most_common(1)
-        L.append(f"- 공통 줄기(앞 {a.stem_len}걸음, 정규화 표기): 서로 다른 줄기 {len(r['stems'])}개 · "
-                 f"가장 큰 줄기 {top_n}/{r['usable']}경로 «{' → '.join(r['example'][c] for c in top_stem)}» "
+        L.append(f"- 공통 시작 경로(앞 {a.stem_len}걸음, 정규화 표기): 서로 다른 시작 경로 {len(r['stems'])}개 · "
+                 f"가장 큰 시작 경로 {top_n}/{r['usable']}경로 «{' → '.join(r['example'][c] for c in top_stem)}» "
                  "[실제 데이터 · 로컬 집계]")
         if top_n > 1:
-            L.append("- ⚠️ 경로 여러 개가 같은 줄기를 공유하고 끝만 갈라집니다. 인접 수(path_count)는 «세션 빈도»보다 "
-                     "«그 줄기 아래 갈래 수»로 커질 수 있습니다. 순위를 말할 때 CSV의 stem_count(그 인접이 나온 서로 다른 "
-                     "줄기 수)를 함께 봅니다 [추정]")
+            L.append("- ⚠️ 여러 경로가 같은 시작 경로를 공유하고 끝만 갈라집니다 [추정].")
+            L.append("  - 인접 수는 세션 빈도보다 그 시작 경로 아래 갈래 수로 커질 수 있습니다.")
+            L.append("  - 순위를 말할 때 CSV의 stem_count(그 인접이 나온 서로 다른 시작 경로 수)를 함께 봅니다.")
         cls = r["classify"]
         seed_c = canon(r["seed"])
         stage_paths = collections.Counter()
@@ -359,10 +488,11 @@ def main():
             if c != seed_c:                     # 시드 자신은 매 경로에 나와 분포를 시드 라벨로 끌고 간다
                 stage_paths[cls(c)[0]] += n
         L.append("")
-        L.append(f"- 시드 «{r['seed']}»(단계: {cls(seed_c)[0]}) 자신은 아래 단계 분포·단계 간 전이에서 뺐습니다"
-                 f"(출현 {r['node_paths'].get(seed_c, 0)}경로). 시드 전후는 «바로 다음/앞 검색» 표로 봅니다")
+        L.append(f"- 분석 키워드 «{r['seed']}»(단계: {cls(seed_c)[0]})는 아래 단계 분포와 단계 간 전이에서 제외했습니다"
+                 f"(출현 {r['node_paths'].get(seed_c, 0)}경로).")
+        L.append("- 분석 키워드 전후 검색은 «바로 다음 · 바로 앞 검색» 표로 봅니다.")
         L.append("")
-        L.append("### 단계 분포 (시드 제외 · 키워드 출현 경로 수 합 기준) [추정 · 규칙 분류]")
+        L.append("### 단계 분포 (분석 키워드 제외 · 키워드 출현 경로 수 합 기준) [추정 · 규칙 분류]")
         L.append("")
         L.append("| 단계 | 출현 합 |")
         L.append("|---|---:|")
@@ -377,38 +507,44 @@ def main():
             mat[(cls(f)[0], cls(t)[0])] += n
         rest = sum(mat.values())
         L.append("")
-        L.append(f"### 단계 간 전이 상위 (시드가 낀 인접 {seed_edges}건 제외 · 남은 {rest}건 기준) [추정 · 규칙 분류]")
+        L.append(f"### 단계 간 전이 상위 (분석 키워드가 낀 인접 {seed_edges}건 제외 · 남은 {rest}건 기준) [추정 · 규칙 분류]")
         L.append("")
         if not rest:
-            L.append("- [데이터 공백] 시드가 끼지 않은 인접이 없습니다")
+            L.append("- [데이터 공백] 분석 키워드가 끼지 않은 인접이 없습니다.")
         else:
-            L.append("| from → to | 인접 수 | 비중 |")
+            L.append("| 출발 단계 → 도착 단계 | 인접 수 | 비중 |")
             L.append("|---|---:|---:|")
             for (f, t), n in mat.most_common(a.top):
                 L.append(f"| {f} → {t} | {n} | {n / rest:.1%} |")
         nxt = [(t, n) for (f, t), n in r["edges"].items() if f == seed_c]
         prv = [(f, n) for (f, t), n in r["edges"].items() if t == seed_c]
-        for title, rows in (("시드 바로 다음 검색", nxt), ("시드 바로 앞 검색", prv)):
+        r["nxt"] = sorted(nxt, key=lambda x: -x[1])
+        r["prv"] = sorted(prv, key=lambda x: -x[1])
+        r["top_stem"] = (top_stem, top_n)
+        for title, rows, key_of in (("분석 키워드 바로 다음 검색", r["nxt"], lambda k: (seed_c, k)),
+                                    ("분석 키워드 바로 앞 검색", r["prv"], lambda k: (k, seed_c))):
             L.append("")
             L.append(f"### {title} 상위 [실제 데이터 · 로컬 집계]")
             L.append("")
             if not rows:
-                L.append("- [데이터 공백] 해당 방향 인접이 없습니다")
+                L.append("- [데이터 공백] 해당 방향 인접이 없습니다.")
                 continue
-            L.append("| 키워드 | 단계 | 인접 수 | 서로 다른 줄기 |")
+            L.append("| 키워드 | 단계 | 인접 수 | 서로 다른 시작 경로 |")
             L.append("|---|---|---:|---:|")
-            for k, n in sorted(rows, key=lambda x: -x[1])[: a.top]:
-                key = (seed_c, k) if title == "시드 바로 다음 검색" else (k, seed_c)
-                L.append(f"| {r['example'][k]} | {cls(k)[0]} | {n} | {r['edge_stems'][key]} |")
+            for k, n in rows[: a.top]:
+                L.append(f"| {r['example'][k]} | {cls(k)[0]} | {n} | {r['edge_stems'][key_of(k)]} |")
         L.append("")
     L.append("## 라벨")
     L.append("")
-    L.append("- [실제 데이터] 경로 시퀀스 · 인접 쌍 수 · cost_detail")
+    L.append("- [실제 데이터] 경로 시퀀스 · 인접 쌍 수 · 호출 비용")
     L.append("- [추정] 단계 분류(단계 사전 규칙) · 단계 분포 · 단계 간 전이")
-    L.append("- [가정] 단계 정의와 순서 · 변형치환 규칙 · limit · 볼륨 게이트")
-    L.append("- [데이터 공백] 빈 응답 · 시드 미포함 경로 · 방향별 인접 없음")
-    L.append("- 공통 줄기 수·stem_count는 [실제 데이터 · 로컬 집계], 줄기 길이(앞 걸음 수)는 [가정]")
+    L.append("- [가정] 단계 정의와 순서 · 변형치환 규칙 · 조회 한도 · 볼륨 게이트")
+    L.append("- [데이터 공백] 빈 응답 · 분석 키워드 미포함 경로 · 방향별 인접 없음")
+    L.append("- 공통 시작 경로 수 · stem_count는 [실제 데이터 · 로컬 집계], 시작 경로 길이(앞 걸음 수)는 [가정]")
+    ans, handoff = answer_step(a, runs, canon, cat)
+    L += ans
     (out / f"journey_summary_{cat}.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    nxt_files = write_next(out, handoff, cat, runs)
 
     for r in runs:
         tr = "판정 불가" if r["truncated"] is None else ("절단" if r["truncated"] else "미절단")
@@ -417,7 +553,8 @@ def main():
               f"시드 발견 {r['seed_found']} · 줄기 {len(r['stems'])}")
         if r["usable"] and r["seed_found"] == 0:
             print(f"⚠️ 시드 «{r['seed']}»가 0경로에서 발견됐다 — 인접이 전부 off_seed다. 요약 경고를 볼 것", file=sys.stderr)
-    print(f"출력: journey_edges_{cat}.csv · journey_nodes_{cat}.csv · journey_summary_{cat}.md")
+    print(f"출력: journey_edges_{cat}.csv · journey_nodes_{cat}.csv · journey_summary_{cat}.md"
+          + (f" · 인계 파일 {', '.join(nxt_files)}" if nxt_files else ""))
     return 0
 
 

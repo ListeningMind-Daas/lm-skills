@@ -257,6 +257,26 @@ def write_review_task(out_dir, analysis_path, *, title, crit, facts, sections=()
     return f
 
 
+def revise_count(log) -> int:
+    """이번 회차의 REVISE 수 — 마지막 PASS 또는 사람의 승인(CYCLE) 뒤에 쌓인 것만 센다(2026-12-13 사용자 결정).
+    지난 회차에 통과한 뒤 다시 고친 문안이 옛 REVISE 때문에 첫 판정에서 멈추지 않게 한다."""
+    n = 0
+    for r in log:
+        v = r.get("verdict")
+        n = 0 if v in ("PASS", "CYCLE") else n + (v == "REVISE")
+    return n
+
+
+def start_cycle(out_dir, by, notes=""):
+    """사람이 세 번째 REVISE 뒤 고칠 방향을 승인했을 때 새 검토 회차를 연다. 판정이 아니다(통과로 치지 않는다)."""
+    f = pathlib.Path(out_dir) / "review.json"
+    log = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else []
+    log.append({"verdict": "CYCLE", "by": by, "date": datetime.date.today().isoformat(), "notes": notes or "사람 승인 · 새 검토 회차"})
+    f.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"새 검토 회차 → {f} · {by}")
+    return 0
+
+
 def record_review(out_dir, analysis_path, verdict, by, notes="", date=None):
     """판정을 review.json 에 더한다. 세 번째 REVISE 면 3 을 돌려준다(멈추고 사람에게 넘긴다)."""
     f = pathlib.Path(out_dir) / "review.json"
@@ -267,8 +287,8 @@ def record_review(out_dir, analysis_path, verdict, by, notes="", date=None):
         rec["rules"] = rs
     log.append(rec)
     f.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
-    n = sum(1 for r in log if r["verdict"] == "REVISE")
-    print(f"검토 기록 → {f} · {verdict} · 해석 지문 {log[-1]['sha']} · 지금까지 REVISE {n}번")
+    n = revise_count(log)
+    print(f"검토 기록 → {f} · {verdict} · 해석 지문 {log[-1]['sha']} · 이번 회차 REVISE {n}번")
     if verdict == "REVISE" and n >= 3:
         print("세 번째 REVISE 다 — 더 고치지 말고 멈춘 뒤 사람에게 넘긴다.", file=sys.stderr)
         return 3
@@ -282,7 +302,7 @@ def review_state(out_dir, analysis_path):
         return None
     sha, rs = sha_of(analysis_path), rules_sha(company_guardrails())
     # 회사 규칙이 있으면 같은 규칙으로 받은 판정만 센다(규칙을 바꾸거나 새로 넣으면 다시 검토받는다)
-    recs = [r for r in json.loads(f.read_text(encoding="utf-8")) if r.get("sha") == sha and (not rs or r.get("rules") == rs)]
+    recs = [r for r in json.loads(f.read_text(encoding="utf-8")) if r.get("verdict") in ("PASS", "REVISE") and r.get("sha") == sha and (not rs or r.get("rules") == rs)]
     return recs[-1] if recs else None
 
 
@@ -290,7 +310,7 @@ def review_table(rv):
     """부록에 넣는 검토 기록 표 블록."""
     rows = ([{"k": "판정", "v": rv["verdict"]}, {"k": "검토자", "v": rv["by"]}, {"k": "판정일", "v": rv["date"]}, {"k": "해석 파일 지문", "v": rv["sha"]}]
             + ([{"k": "회사 규칙 지문", "v": rv["rules"]}] if rv.get("rules") else [])
-            + ([{"k": "메모", "v": rv["notes"]}] if rv.get("notes") else [])) if rv else [{"k": "판정", "v": "기록 없음 · 쓰지 않은 검토자의 판정 전 초안"}]
+            + ([{"k": "메모", "v": rv["notes"]}] if rv.get("notes") else [])) if rv else [{"k": "판정", "v": "미기록 · 독립 검토 전 초안"}]
     return {"type": "table", "caption": "독립 검토 기록 · 문장을 쓰지 않은 검토자의 판정",
             "columns": [{"key": "k", "label": "항목"}, {"key": "v", "label": "내용"}], "rows": rows}
 
@@ -312,7 +332,15 @@ def add_review_args(sub, common):
     p.add_argument("--by", required=True)
     p.add_argument("--notes")
     p.add_argument("--date")
+    c = sub.add_parser("review-cycle", help="세 번째 REVISE 뒤 사람이 고칠 방향을 승인했을 때 새 검토 회차를 연다")
+    c.add_argument("result", help="계산 결과 파일(같은 폴더의 review.json 에 적는다)")
+    c.add_argument("--by", required=True, help="승인한 사람")
+    c.add_argument("--notes", help="승인한 고칠 방향")
     return p
+
+
+def cmd_review_cycle(a):
+    return start_cycle(pathlib.Path(a.result).resolve().parent, a.by, a.notes)
 
 
 def cmd_review(a):

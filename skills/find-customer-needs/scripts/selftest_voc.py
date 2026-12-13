@@ -16,6 +16,7 @@ STEP 6~7 예시 명령을 **문서에 적힌 그대로** 합성 픽스처로 실
   · 기저 게이트 미달을 추세 계산에서 빼는가 (T4)
   · 마지막 달 처리 방식·기준월·조회일·지연이 출력·md에 표기되는가 (T1·T2)
   · Pain이 Feature보다 먼저 선언돼 '충전 안됨'이 Pain으로 가는가 (배열 순서 규칙)
+  · md 끝에 결론과 실행 과제 · 후속 검증 과제가 있고, 리포트 글에 금지 어휘가 없는가 (consulting-voice.md)
 """
 import csv, json, pathlib, re, shlex, subprocess, sys, tempfile
 
@@ -278,6 +279,19 @@ def main():
         if code or mdp.split("## Pain · 논브랜드", 1)[-1].split("## ", 1)[0].count("[추정·분류]") != 1:
             fails.append(("Pain 표시", "--top-pain 1이 Pain 표를 1개로 줄이지 않음", ""))
 
+        # 결론과 실행 과제 · 후속 검증 과제(사용자 결정 2026-12-13) · 리포트 금지 어휘(consulting-voice.md)
+        for need in ("## 결론과 실행 과제", "**주목할 변화**", "### 전략적 핵심 판단", "**현황**",
+                     "**우선 실행 과제**", "**핵심 리스크**", "| A1 |", "확대 조건 (Scale)", "중단 조건 (Stop)",
+                     "### 후속 검증 과제", "연계 스킬: map-entry-situations", "연계 스킬: find-taste-words"):
+            if need not in md:
+                fails.append(("결론 단계", f"md에 «{need}»가 없음", ""))
+        fails += answer_shape(md, "결론 단계")
+        hits = voice_hits(md)
+        if hits:
+            fails.append(("문체", "md에 금지 어휘가 있음(consulting-voice.md)", hits[:5]))
+        if "«소음·진동 불편» 불편" in md:
+            fails.append(("문체", "니즈 항목 이름과 축 낱말이 겹쳐 쓰였다(«… 불편» 불편)", ""))
+
         # P2 마지막 달 미완결 의심 건수를 md에 적는다
         if not re.search(r"마지막 달 미완결 의심: [1-9]\d*/", md):
             fails.append(("P2", "md에 마지막 달 미완결 의심 건수가 없음(기준선에 마지막 달 급락을 넣었다)", ""))
@@ -369,6 +383,57 @@ def check_doc_text(text):
     for bad in ("약 2개월", "[파생]"):
         if bad in body:
             f.append(("문서", f"폐기된 서술이 남음: {bad}", ""))
+    return f
+
+
+# ── 리포트 문체 검사 (consulting-voice.md) ─────────────────────────────────
+# 금지 어휘는 키트의 shared/scripts/check_voice_examples.py 정본을 먼저 읽고, 스킬만 따로 설치된 경우 아래 사본을 쓴다.
+_VOICE_FALLBACK = ["몫", "이음", "닿은", "닿았", "닿는", "주인으로", "받은 경로", "요청 수", "요청한 수만큼", "진행 경로",
+                   "해석 단계", "석 달", "열두 달", "여섯 달", "넓히기", "늘리기", "멈추기", "무엇으로 잴까", "기록 없음",
+                   "시험 제작", "시험 게재", "시험으로", "한 편 시험", "작년", "몰림", "그 밖", "하한 합", "상한 합", "돌려준",
+                   "받은 검색", "받은 키워드", "API", "monthly_volume", "cost_detail", "ads_metrics", "data_type=",
+                   "keyword_info", "intent_finder", "path_finder", "cluster_finder", "trend_finder", "다음 검색 자리",
+                   "자리 후보", "—", "우리 ", "차감"]
+
+
+def voice_hits(text):
+    try:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "shared" / "scripts"))
+        from check_voice_examples import check_text   # noqa: E402
+        return check_text(text)
+    except ImportError:
+        out = []
+        for line in (x.strip() for x in text.split("\n")):
+            bare = re.sub(r"«[^»]*»", "«»", line)
+            out += [(w, line[:90]) for w in _VOICE_FALLBACK if w in bare]
+        return out
+
+
+def answer_shape(md, name):
+    """결론 단계의 길이 · 모양 — 핵심 판단 60자 · 경영진 요약 칸마다 셋 · 과제 이름 30자 · 후속 검증 칩 32자 «?» · 굵게."""
+    f = []
+    vis = lambda s: s.replace("**", "")
+    sec = md.split("## 결론과 실행 과제", 1)[-1]
+    th = [x for x in sec.split("### 전략적 핵심 판단", 1)[-1].split("\n") if x.strip()]
+    if not th or len(vis(th[0])) > 60 or th[0].rstrip().endswith("다.") is False:
+        f.append((name, "핵심 판단이 60자 이하 한 문장(합쇼체)이 아니다", th[:1]))
+    for cell in ("**현황**", "**우선 실행 과제**", "**핵심 리스크**"):
+        body = sec.split(cell, 1)[-1].split("**", 1)[0] if cell in sec else ""
+        items = [x for x in body.split("\n") if x.startswith("- ")]
+        if not items or len(items) > 3 or any(x.rstrip().endswith("다.") for x in items):
+            f.append((name, f"경영진 요약 {cell} 가 1~3개 명사형 항목이 아니다", items))
+    if "### 실행 과제" in sec:
+        rows = [x for x in sec.split("### 실행 과제", 1)[-1].split("###", 1)[0].split("\n") if re.match(r"^\| A\d", x)]
+        for r in rows:
+            nm = r.split("|")[2].strip()
+            if len(vis(nm)) > 30 or "파일럿" not in nm:
+                f.append((name, "실행 과제 이름이 30자 이하 «… 파일럿»이 아니다", nm))
+    chips = re.findall(r"^\d+\. (.+)$", sec.split("### 후속 검증 과제", 1)[-1], re.M)
+    if not chips:
+        f.append((name, "후속 검증 과제가 없다", ""))
+    for q in chips:
+        if len(vis(q)) > 32 or not q.endswith("?") or "**" not in q:
+            f.append((name, "후속 검증 칩이 32자 이하 «?» 질문 · 핵심어 굵게가 아니다", q))
     return f
 
 

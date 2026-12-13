@@ -18,9 +18,12 @@ description: |
 
   후보군이 없어도 된다 — 시드 하나로 `trend_finder`가 이슈 후보를 만든다. 사용자가 후보 목록을
   주면 그것을 쓰고 `trend_finder`는 근거로만 붙인다. 카테고리 전체 유니버스가 필요하면 `map-your-market`.
+
+  다음 단계: 알림의 후속 검증 과제가 상승이 생기는 구매 상황은 `map-entry-situations`로, 상승이 브랜드 간
+  검색 점유를 바꾸는지는 `track-search-share`로 넘긴다(인계 파일 `next/<스킬>.json`).
 license: MIT
 metadata:
-  version: "1.7.1"
+  version: "1.8.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=trend_finder,keyword_info; flags=monthly; traps=T1,T2,T3,T4,T5,T6 -->
@@ -54,7 +57,9 @@ metadata:
 | `scripts/check_refmonth.py` | 데이터 기준월·지연·마지막 달 완결성 | STEP 4 |
 | `scripts/issue_candidates.py` | **issue_list 응답 → 후보 목록(시드 포함)·이슈 근거 CSV·수집 사실 `issue_meta.json` · 크레딧 대조 · 범위 밖 제외 · 범위 안 이슈 수로 넓힘 판정 · 띄어쓴 시드 경고 · ads_metrics 스크린(표기변형 묶음·같은 검색 병합)** (이 스킬 고유) | STEP 1~3 |
 | `scripts/trend_signals.py` | **4지표 스코어링 · 두 모드 비교 · 작은 풀 감지와 절대 기준 등급 · 이슈 근거 결합(`--evidence`)·미확인 사유 분리(`--issue-meta`)** (이 스킬 고유) | STEP 5~6 · STEP 7 |
-| `scripts/write_alert.py` | `trend_alert_{category}.md`를 CSV·`issue_meta.json` 값만으로 작성 — 판정 행 전체 · 신생·저기저 절 · 미확인 절 (이 스킬 고유) | STEP 8 |
+| `scripts/write_alert.py` | `trend_alert_{category}.md`를 CSV·`issue_meta.json` 값만으로 작성 — 판정 행 전체 · 신생·저기저 절 · 미확인 절 · 핵심 판단과 실행 과제 · 인계 파일 `next/<스킬>.json` (이 스킬 고유) | STEP 8 |
+| `scripts/voice_check.py` | 알림 md 금지 어휘 검사(`consulting-voice.md` 어휘 표 · 키트 안에서는 공유 검사기 목록을 쓴다) | 스킬 수정 후 |
+| `references/consulting-voice.md` | 리포트 문체 · 어휘 정본 사본 | 알림 문장 |
 | `scripts/series_dedup.py` | 표기 정규화·같은 검색의 중복 판정 (공유 — `trend_signals.py`·`issue_candidates.py`가 import) | STEP 1 · STEP 5~6 |
 | `scripts/trend_yoy.py` | 개별 키워드 전년 동기 검증 (교차확인용) | STEP 7 |
 | `scripts/build_universe.py` | (선택) 후보군 CSV 재조립 · 그룹 볼륨 하한~상한 출력 | STEP 6 |
@@ -312,7 +317,7 @@ CSV의 `group_prev_year_lo`·`group_prev_year_hi`에 남긴다. 같은 검색의
 최근 창 · 전년 동기 창 · 최신 월 볼륨 · 검색 시작 월(`first_active_month`) · 성장률(참고) · 이슈 점수. **등급은 주지 않는다** —
 기저가 작으면 성장률이 기저 효과로 부푼다. «신생 키워드 감지» 요청은 이 절이 답한다. 실측(러닝화·캠핑 의자):
 전년 창 기저가 작다가 최근 창에 크게 늘어난 모델, 전년 0에서 올해 검색이 시작된 신제품이
-이 절에 해당한다 — «검색량 미확인»으로 적으면 틀린다. 구분은 `기저 게이트 미달` · `전년 동기 0 — 신생`(결측 월 수 병기)이다.
+이 절에 해당한다 — «검색량 미확인»으로 적으면 틀린다. 구분은 `기저 게이트 미달` · `전년 동기 0 · 신생`(결측 월 수 병기)이다.
 
 ### 이슈 신호만 · 검색량 미확인 — 버리지 않고 따로 적는다
 
@@ -349,7 +354,7 @@ trend_finder의 이슈 문자열은 기사·콘텐츠의 표현이지 사람들�
 ```bash
 python3 scripts/write_alert.py trend_signals.csv --category "KR 선스틱" --queried-at 2026-09-28 \
     --gate 3000 --refmonth-check check_refmonth.txt [--include-last-month] [--note "가정: …"] \
-    -o trend_alert_sunstick.md [--issue-only trend_signals_issue_only.csv --issue-meta issue_meta.json]
+    -o trend_alert_sunstick.md [--issue-only trend_signals_issue_only.csv --issue-meta issue_meta.json] [--gl kr]
 ```
 
 CSV·`issue_meta.json` 값만 옮긴다(수기 수치 없음). 신호 CSV에 이슈 근거가 붙어 있는데 `--issue-only`·`--issue-meta`가
@@ -358,6 +363,11 @@ CSV·`issue_meta.json` 값만 옮긴다(수기 수치 없음). 신호 CSV에 이
 `--no-refmonth-check`를 주고, 헤더에 «미점검 [데이터 공백]»이 적힌다.
 판정 행은 **등급 유무와 관계없이 전부** 수치와 함께 싣는다(등급이 없으면 «하한 미달» 등 이유가 비고에 남는다). 헤더의 지연은 `data_ref_month`와 조회일의 차로 계산하고,
 `--include-last-month` 표시가 CSV의 창과 어긋나면 멈춘다.
+
+알림 끝에 **핵심 판단과 실행 과제**를 쓴다(아래 «리포트 문체»). 주목할 변화는 등급 1위(S → A → B, 같으면 성장률 순) 하나이고,
+등급 신호가 없으면 신생·저기저 1위, 그것도 없으면 «모니터링 유지»로 결론 낸다. 후속 검증 과제 Q1 은 `map-entry-situations`(카테고리 키워드 ·
+국가 · 상승 검색어), Q2 는 등급 신호가 있을 때 `track-search-share`(같은 항목 · 브랜드 · 제품명 후보는 사람이 확인)로 이어지고,
+`<출력 폴더>/next/<스킬>.json`(`lm-skill-next/v1`)을 쓴다. 국가는 `--gl`로 준다(없으면 «확인 필요»).
 
 ## 산출물
 
@@ -405,7 +415,12 @@ trend_alert_{category}.md   (write_alert.py)
   범위 밖 제외 목록 · 시드 포함 · 스크린 요약 · 표기변형 묶음·같은 검색 병합) ·
   «판정 행 전체»(등급 유무와 관계없이 · 4지표 · 최근 창/전년 창 · 가속도 %p · 비고=하한 미달·잠정(다른 모드 등급·성장률)·그룹 내 부호 갈림·등급 기준) ·
   등급 신호의 이슈 근거 · «신생·저기저 급등 후보»(측정 볼륨 · 검색 시작 월 · 성장률 참고 · 등급 없음) ·
-  «이슈 신호만 · 검색량 미확인»(사유별 건수 · 스크린 탈락은 volume_avg · 기준월 이후의 뜻) · 라벨 규약 · 한계
+  «이슈 신호만 · 검색량 미확인»(사유별 건수 · 스크린 탈락은 volume_avg · 기준월 이후의 뜻) · 라벨 규약 · 한계 ·
+  핵심 판단과 실행 과제(전략적 핵심 판단 · 경영진 요약 · 실행 과제 표 · 후속 검증 과제)
+
+next/<스킬>.json   (write_alert.py · lm-skill-next/v1 · map-entry-situations · track-search-share)
+  schema, to_skill, from_skill, from_report, gl, latest_month,
+  questions[question, branches[if, then], pass[label, values]]
 ```
 
 `issue_evidence.csv` 컬럼 뜻 — `variants` 병합된 표기(« / »로 구분) · `issue_score_max` 병합 항목 중 최고 점수 ·
@@ -418,16 +433,27 @@ trend_alert_{category}.md   (write_alert.py)
 
 ## 리포트 문체
 
-리포트(·알림)의 글은 아래 규칙으로 쓴다. 스크립트가 써 넣는 문장도 같은 규칙을 따른다.
+알림(`trend_alert_{category}.md`)의 글은 `references/consulting-voice.md`(컨설팅 리포트 문체 · 어휘 정본)를 따른다.
+스크립트가 써 넣는 문장도 같은 규칙을 따르고, `selftest_issues.py` · `selftest_trends.py`가 알림 문장의 금지 어휘를 검사한다.
 
-- 본문 문장(요약 · 해석 · 시사점 · 권고 · 한계)은 합쇼체(~습니다 · ~입니다)로 끝낸다. 한 리포트 안에서 '~다'체와 섞지 않는다.
-- 표 칸 · 차트 라벨 · 각주는 명사형으로 짧게 쓴다(예: «전년 대비 −12%»).
+- 본문 문장은 합쇼체(~습니다 · ~입니다)로 끝낸다. 한 리포트 안에서 '~다'체와 섞지 않는다.
+- 표 칸 · 차트 라벨 · 각주 · 경영진 요약은 명사형으로 짧게 쓴다(예: «전년 동기 3개월 대비 -12%»).
 - 한 메시지는 완결된 한 문장이다. 메시지가 둘이면 불릿으로 나눈다. 결론을 먼저 쓰고 근거를 뒤에 둔다.
 - 해석 · 가설은 문장 끝에 (해석) · (가설)을 붙이고 인과를 단정하지 않는다.
-- 변화는 현재형으로 쓰고 비교 기준을 적는다(예: «전년 같은 석 달보다 늘고 있습니다»).
-- 권고에는 시기 표현을 넣지 않고 순서(먼저 · 그다음)로 쓴다. 데이터 기간 표기는 그대로 둔다.
-- 줄표 · 수사 · 은유를 쓰지 않는다. 검색량 단위는 «건»이다.
-- 검색어 · 검색 결과 화면 인용은 원문 그대로 둔다.
+- 변화는 현재형으로 쓰고 비교 기준을 적는다(예: «전년 동기 3개월보다 늘고 있습니다»). 기간은 3개월 · 12개월로 쓴다.
+- 권고에는 시기 표현을 넣지 않고 순서로 쓴다. 데이터 기간 표기는 그대로 둔다.
+- 업무 용어로 쓴다: 파일럿 · 확대 조건 · 중단 조건 · 측정 지표 · 모니터링 · 따라서 · 자사 · 미반영.
+  데이터 · 도구 이름(급상승 이슈 조회 · 검색량 조회 도구 이름 · 응답 필드 이름)은 문장에 쓰지 않는다. 줄표 · 수사 · 은유를 쓰지 않는다. 검색량 단위는 «건»이다.
+- 검색어 · 검색 결과 화면 인용은 원문 그대로 «»에 둔다.
+
+**마지막 단계 · 핵심 판단과 실행 과제** (사용자 결정 2026-12-13)
+
+1. 전략적 핵심 판단: 결론 한 문장(60자 이하) · 무엇을 어디에 하는지만. 단서는 꼬리표로.
+2. 경영진 요약: 현황 · 우선 실행 과제 · 핵심 리스크, 칸마다 셋까지 개조식 명사형.
+3. 실행 과제: ID · 과제 이름(30자 이하 · «… 파일럿») · 적용 대상 (Scope) · 측정 지표 (KPI) · 확대 조건 (Scale) · 중단 조건 (Stop).
+   기준값은 사내 지표로 두고 숫자를 지어내지 않는다.
+4. 후속 검증 과제: 관련 질문 칩(32자 이하 · «?»로 끝 · 판단 핵심어 `**굵게**`)마다 검증 방법 · 판단 기준(결과 → 바뀌는 과제) · 연계 스킬과 인계 항목.
+   자사 브랜드가 없으므로 주목할 변화는 하나다(등급 1위 → 없으면 신생·저기저 1위).
 
 ## 4-Label
 

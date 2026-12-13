@@ -127,7 +127,7 @@ def mini_analysis(cands):
             "support": ["받은 경로에서 자리별 경로 수를 세었습니다.", "자리마다 지난 경로가 작습니다."],
             "messages": msgs,
             "implication": {"html": "경쟁 브랜드에 먼저 닿는 자리를 진입 지점 후보로 먼저 검토하기를 권합니다.", "unreviewed": ["콘텐츠 · 광고 비용"]},
-            "actions": [{"id": "A1", "title": "진입용 비교 · 선택 가이드 제작", "target": "검색 여정 전체", "why": "자리별 처음 닿는 브랜드 차이",
+            "actions": [{"id": "A1", "title": "진입용 비교 · 선택 가이드 파일럿", "target": "검색 여정 전체", "why": "자리별 처음 닿는 브랜드 차이",
                          "metric": "검색어 유입(사내 지표)", "expand": "다시 받은 경로에서 같은 순서", "stop": "다시 받은 경로에서 순서 변경"}]}
 
 
@@ -390,7 +390,7 @@ def main():
         rc, out = run([f"{S}/render_report.py", "report.json", "-o", "report.html"], t)
         ok(rc == 0 and "⚠" not in out, "report.json 이 렌더링 계약을 어기거나 경고를 낸다", out)
         ok("판정 전 초안" in rep.get("boundary", "") and (rep.get("meta") or {}).get("review") == "none"
-           and "기록 없음" in json.dumps(rep["sections"][-1], ensure_ascii=False), "검토 기록이 없는데 «검토 전 초안» 표시 · 부록 검토 표가 없다", rep.get("boundary"))
+           and "미기록" in json.dumps(rep["sections"][-1], ensure_ascii=False), "검토 기록이 없는데 «검토 전 초안» 표시 · 부록 검토 표가 없다", rep.get("boundary"))
         for b in consulting_problems(rep):
             ok(False, "컨설팅 한 장(0.2.0)", b)
         flow = next((b for b in rep["sections"][0]["blocks"] if b.get("type") == "chart"), {"data": {"nodes": [], "marks": []}})
@@ -519,6 +519,19 @@ def main():
        "assets/report.example.json 에 초안 표시가 남아 있다", ex.get("boundary"))
     banned = [w for w in ("합성", "used_credits", "monthly_used", "user_type", "LM-API-KEY", "/Users/", "99_Scratch", "운영 서버", "dev") if w in ex_txt]
     ok(not banned, "assets/report.example.json 에 싣지 않는 문자열이 있다", banned)
+    # 화면 어휘(consulting-voice.md §2) — 렌더한 견본의 보이는 글자에 업무 말이 아닌 낱말이 없다(검토 기록 메모는 원문 기록이라 뺀다)
+    import html as _html
+    with tempfile.TemporaryDirectory() as td:
+        rc, out = run([f"{S}/render_report.py", str(ROOT / "assets" / "report.example.json"), "-o", str(pathlib.Path(td) / "ex.html")], ROOT)
+        page = (pathlib.Path(td) / "ex.html").read_text(encoding="utf-8") if rc == 0 else ""
+    vis = _html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S)))
+    for r_ in (b.get("rows") or [] for s_ in ex.get("sections") or [] for b in s_.get("blocks") or [] if b.get("caption", "").startswith("독립 검토")):
+        for row in r_:
+            vis = vis.replace(_html.unescape(str(row.get("v") or "")), "")
+    words = [w for w in ("몫", "이음", "자리", "닿", "진행 경로", "해석 단계") if w in vis]
+    ok(rc == 0 and not words, "렌더한 견본의 화면 글자에 업무 말이 아닌 낱말이 있다(consulting-voice.md §2)", words or out[-300:])
+    for line in ("문안 길이 초과", "thesis 없음", "⚠"):
+        ok(line not in out, f"견본 렌더 출력에 «{line}»이 있다(consulting-voice.md)", out[-300:])
 
     if fails:
         print(f"selftest_leaks 실패 {len(fails)}건")

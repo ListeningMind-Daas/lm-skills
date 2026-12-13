@@ -26,5 +26,100 @@
   "by": "문장을 쓰지 않은 검토 에이전트",
   "date": "2026-12-08",
   "notes": "사람 승인 뒤 재검토 1회째. 기준 열 가지 모두 통과 · 걸린 것 없음. 참고: 메시지 3 so_what 의 (가설) 표시는 (해석)으로도 읽힘 · «사전에 없는»이 메시지 3에 세 번"
+ },
+ {
+  "sha": "4ff01b6f96c56f50",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "화면 문안 검토 1회차: 소수 첫째 지점 · 미도달 단정 · 선점 주어 · 작은 표본 비중 · 키워드별 조회 한도 표기"
+ },
+ {
+  "sha": "4ff01b6f96c56f50",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "화면 문안 검토 2회차: PPT 결론의 A2 미명시 · 확대/중단 조건 수준 없음"
+ },
+ {
+  "sha": "9fb6a9fed737a2fc",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "화면 문안 검토 3회차: 지점 판정 기준 문장(한 브랜드 70%)이 TH_G2 정의(자사 · 경쟁 합)와 다름 · 미도달 위주 라벨"
+ },
+ {
+  "verdict": "CYCLE",
+  "by": "사람(사용자 승인 2026-12-13)",
+  "date": "2026-12-13",
+  "notes": "세 가지 수정 승인 · 4회차"
+ },
+ {
+  "sha": "9fb6a9fed737a2fc",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "4회차(새 회차 1): 지점 판정 기준 문장과 TH_G1 · TH_G2 정의 불일치 · «이 검색» 지시 대상"
+ },
+ {
+  "sha": "9fb6a9fed737a2fc",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "새 회차 2: 흐름도 «검색량 없음»(미조회와 구분 안 됨)"
+ },
+ {
+  "sha": "9fb6a9fed737a2fc",
+  "verdict": "PASS",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "새 회차 3: 화면 문안 통과"
+ },
+ {
+  "verdict": "CYCLE",
+  "by": "사람(사용자 승인 2026-12-13)",
+  "date": "2026-12-13",
+  "notes": "부록 지표 이름 · 후속 질문 분기 승인"
+ },
+ {
+  "sha": "9fb6a9fed737a2fc",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "회차 1: 비중이 두 분모를 가리킴(TH_LEAK · TH_HOLD 산술식 · 지점 뒤 경쟁 선점 비중)"
+ },
+ {
+  "sha": "9fb6a9fed737a2fc",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "회차 2: 반올림 방식 · 후보 기준 3 문구 · 후속 과제 3 갈래"
+ },
+ {
+  "sha": "d5589ae0ec2b8bc0",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "회차 3: 직행 연결 표 «일반 검색» 라벨 · «흐름 수» 열 정의 · 리스크 첫 문장 두 메시지"
+ },
+ {
+  "verdict": "CYCLE",
+  "by": "사람(사용자 승인 2026-12-13)",
+  "date": "2026-12-13",
+  "notes": "다섯 가지 수정 · 범위 한정 검토 승인"
+ },
+ {
+  "sha": "d5589ae0ec2b8bc0",
+  "verdict": "REVISE",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "범위 한정 검토: 후속 질문 1 «2위 이하» 갈래가 동률 · 자사 검색 범위를 정하지 않음"
+ },
+ {
+  "sha": "d5589ae0ec2b8bc0",
+  "verdict": "PASS",
+  "by": "independent-general-purpose",
+  "date": "2026-12-13",
+  "notes": "범위 한정 검토(사람 결정) 2차: A2 갈래 범위 · 순위 지표 · 동률 처리 반영 · 흐름 수 정의 · 바뀐 문장 사실 일치 · 금지 어휘 0"
  }
 ]

@@ -288,7 +288,7 @@ def report(a, out, rows, s2_req, s2_cost, ref_month, lm):
     for t in TIERS:
         cells = [" / ".join(f"{share(ds[b][k][0][t], ds[b][k][1]):.1%}" if ds[b][k][1] else "–" for b in B) for k in scopes]
         L.append(f"| {TIER_KO[t]} | " + " | ".join(cells) + f" | {cpc['lo'][t]} / {cpc['hi'][t]} |")
-    L += ["", "## 티어별 상위 기여 검색어 (하한 기준 · 티어 볼륨 중 몫)", ""]
+    L += ["", "## 티어별 상위 기여 검색어 (하한 기준 · 티어 검색량 대비 비중)", ""]
     for t in TIERS:
         rs = [r for r in reps if r["tier"] == t]
         tv = sum(r["group_volume_lo"] for r in rs)
@@ -301,8 +301,9 @@ def report(a, out, rows, s2_req, s2_cost, ref_month, lm):
           f"[가정: 게이트 {int(a.stage2_gate):,} · 최대 {a.stage2_cap}개]"]
     if lm:
         L += stage2_summary(out, reps, s2_req, s2_cost, lm, a.themes)
-    L += ["", "라벨: 볼륨·CPC·경쟁도·LM intents = [실제 데이터] · 클래스·티어·그룹 하한·상한·비중·중복 판정 = [추정] · "
-          "마커 사전·클래스 순서·카테고리 경계·순위를 하한으로 매기는 것·게이트 = [가정] · 결측·미반환 = [데이터 공백]"]
+    L += ["", "라벨: 볼륨·CPC·경쟁도·검색 의도 플래그 = [실제 데이터] · 클래스·티어·그룹 하한·상한·비중·중복 판정 = [추정] · "
+          "마커 사전·클래스 순서·카테고리 경계·순위를 하한으로 매기는 것·게이트 = [가정] · 결측·미반환 = [데이터 공백]", ""]
+    L += answer_step(kpi, ds, reps, cpc, stage2, lm, ref_month)
     text = "\n".join(L) + "\n"
     if a.report:
         open(a.report, "w", encoding="utf-8").write(text)
@@ -350,7 +351,7 @@ def reconcile(a, rows):
     unreq = [r for r in rows if r["keyword"] not in req and canon(r["keyword"], subs) not in reqc]
     uv = sum(num(r.get("volume_total")) or 0 for r in unreq)
     L = ["## 요청↔응답 대조 (canonical)", "",
-         f"- 1단 과금: 요청 {len(req)}개 × 1 = {len(req):,}크레딧" + (f" (응답 cost_detail {cost:,})" if cost is not None else "")
+         f"- 1단 과금: 요청 {len(req)}개 × 1 = {len(req):,}크레딧" + (f" (응답 호출 비용 {cost:,})" if cost is not None else "")
          + " · 응답 행 수와 무관",
          f"- 미반환 {len(miss)}개 [데이터 공백]: «결측 0»이 아닙니다(과금은 됐습니다)"
          + (": " + ", ".join(miss[:15]) + (" …" if len(miss) > 15 else "") if miss else ""),
@@ -365,17 +366,17 @@ def stage2_summary(out, reps, s2_req, s2_cost, lm, themes):
     L = [""]
     if s2_req is None:
         s2_req = [k for k in lm]   # request_detail이 없는 저장본 — 반환 행 기준(미반환은 알 수 없다)
-        L.append(f"## 2단 실행(응답 기준): 반환 {len(s2_req)}개 · 요청 목록(request_detail) 없음 · 미반환 확인 불가 [데이터 공백]"
-                 + (f" · {s2_cost:,}크레딧(cost_detail)" if s2_cost is not None else ""))
+        L.append(f"## 2단 실행(응답 기준): 반환 {len(s2_req)}개 · 요청 목록 없음 · 미반환 확인 불가 [데이터 공백]"
+                 + (f" · {s2_cost:,}크레딧(호출 비용)" if s2_cost is not None else ""))
     else:
         subs = json.load(open(themes, encoding="utf-8")).get("rules", {}).get("변형치환", {})
         got = {canon(k, subs) for k in lm}
         miss = [k for k in s2_req if k not in lm and canon(k, subs) not in got]
         L.append(f"## 2단 실행(응답 기준): 요청 {len(s2_req)}개 → "
-                 + (f"{s2_cost:,}크레딧(cost_detail)" if s2_cost is not None else f"{10 * len(s2_req):,}크레딧(10 × 요청)")
+                 + (f"{s2_cost:,}크레딧(호출 비용)" if s2_cost is not None else f"{10 * len(s2_req):,}크레딧(10 × 요청)")
                  + f" · 미반환 {len(miss)}개 [데이터 공백]" + (": " + ", ".join(miss[:10]) if miss else ""))
     chk = [r["lm_check"] for r in out if r["lm_check"] in ("일치", "불일치")]
-    L += ["", f"## LM intents 대조 (규칙 분류는 바꾸지 않음 · intents는 0/1 플래그 [실제 데이터])", "",
+    L += ["", "## 검색 의도 플래그 대조 (규칙 분류는 바꾸지 않음 · 플래그는 0/1 [실제 데이터])", "",
           (f"- 거래·탐색 티어 대조: 일치 {chk.count('일치')} / {len(chk)}" if chk else
            "- 거래·탐색 티어 대조: 해당 없음. 2단 대상은 미분류·충돌 그룹이라 아래 요약으로 봅니다")]
     tgt = [r for r in reps if r["lm_reading"] and (r["tier"] == "unclassified" or r["conflict"])]
@@ -385,11 +386,97 @@ def stage2_summary(out, reps, s2_req, s2_cost, lm, themes):
         for r in tgt:
             for k in r["lm_reading"].split("+"):
                 agg[k][0] += 1; agg[k][1] += r["group_volume_lo"]
-        L.append(f"- 2단 대상(미분류·충돌) {len(tgt)}그룹 · 하한 {tot:,}건이 LM에서 읽히는 방식(플래그 중복 가능): "
+        L.append(f"- 2단 대상(미분류·충돌) {len(tgt)}그룹 · 하한 {tot:,}건이 검색 의도 플래그로 읽히는 방식(플래그 중복 가능): "
                  + " · ".join(f"{k} {n}그룹 {(v / tot if tot else 0):.0%}" for k, (n, v) in sorted(agg.items(), key=lambda x: -x[1][1])))
-        L += [f"  - {r['keyword']} ({r['tier']}{' · 충돌 ' + r['conflict'] if r['conflict'] else ''}) → LM {r['lm_reading']}"
+        L += [f"  - {r['keyword']} ({TIER_KO[r['tier']]}{' · 충돌 ' + '|'.join(TIER_KO.get(t, t) for t in r['conflict'].split('|')) if r['conflict'] else ''}) → {r['lm_reading']}"
               for r in tgt[:10]]
-        L.append("- 사전 보강 후보: LM이 «거래»로 읽는 미분류 헤드는 거래 마커 누락일 수 있습니다. 사전을 고친 뒤 다시 돌립니다 [추정]")
+        L.append("- 사전 보강 후보: 플래그가 «거래»로 읽는 미분류 헤드는 거래 마커 누락일 수 있습니다. 사전을 고친 뒤 다시 돌립니다 [추정]")
+    return L
+
+
+# ── 결론과 실행 과제 · 후속 검증 과제 (references/consulting-voice.md §3) ─────────
+# 숫자는 이 스크립트의 분포 · 비중(하한 기준)만 쓴다. 자사가 없으므로 «주목할 변화» 하나를 고른다.
+
+def _vis(s):
+    return s.replace("**", "")
+
+
+def fit(limit, *cands):
+    for c in cands:
+        if c and len(_vis(c)) <= limit:
+            return c
+    return cands[-1]
+
+
+def answer_step(kpi, ds, reps, cpc, stage2, lm, ref_month):
+    v, t = ds["lo"]["전체"]
+    sh = lambda tier: v[tier] / t if t else 0.0
+    buy = sorted((r for r in reps if r["tier"] == "buyer"), key=lambda r: -r["group_volume_lo"])
+    brw = sorted((r for r in reps if r["tier"] == "browser"), key=lambda r: -r["group_volume_lo"])
+    L = ["## 결론과 실행 과제", ""]
+    if not t:
+        return L + ["집계할 검색량이 없어 결론을 내지 않습니다.", ""]
+    focus = ("논브랜드 안 거래 의도 비중" if kpi["lo"]["nonbrand_buyer"] > kpi["lo"]["buyer"] else "거래 의도 검색 비중")
+    fv = kpi["lo"]["nonbrand_buyer"] if focus.startswith("논브랜드") else kpi["lo"]["buyer"]
+    L += [f"**주목할 변화**: {focus} 하한 기준 {fv:.1%}"
+          + (f" · 최대 기여 «{buy[0]['keyword']}» {buy[0]['group_volume_lo']:,}건" if buy else ""), "",
+          "### 전략적 핵심 판단", "",
+          ("거래 의도 상위 검색어에 구매 전환형 광고 · 안내를 파일럿합니다." if buy else
+           "거래 의도 검색이 없어 탐색 검색 대응 콘텐츠부터 파일럿합니다."), "",
+          "꼬리표: 검색량 기준 근사 · 사내 전환 지표 검증", "", "### 경영진 요약", ""]
+    now = [f"거래 의도 검색 비중 하한 기준 {kpi['lo']['buyer']:.1%} · 상한 기준 {kpi['hi']['buyer']:.1%}",
+           f"논브랜드 안 거래 의도 비중 하한 기준 {kpi['lo']['nonbrand_buyer']:.1%}",
+           f"탐색 검색 비중 하한 기준 {sh('browser'):.1%}"]
+    tasks = []
+    if buy:
+        tasks.append(("A1", "거래 의도 상위 검색어 전환형 광고 파일럿",
+                      f"«{buy[0]['keyword']}» 포함 거래 의도 상위 검색어 {min(len(buy), 10)}개",
+                      "전환율 · 클릭당 비용(CPC)" + (f", 현재 가중 CPC {cpc['lo']['buyer']}" if cpc["lo"]["buyer"] != "" else ""),
+                      "전환율이 기존 검색 광고 평균 이상인 경우 단계적 확대",
+                      "CPC가 기존 평균을 넘고 전환이 없는 경우 현행으로 원복"))
+    if brw:
+        tasks.append((f"A{len(tasks) + 1}", "탐색 상위 검색어 비교 콘텐츠 파일럿",
+                      f"«{brw[0]['keyword']}» 포함 탐색 상위 검색어 {min(len(brw), 10)}개",
+                      "콘텐츠 유입 · 상세 페이지 이동",
+                      "유입 대비 상세 페이지 이동이 사이트 평균 이상인 경우 단계적 확대",
+                      "유입 대비 상세 페이지 이동이 사이트 평균 미만인 경우 현행으로 원복"))
+    tid = {("buy" if "거래" in x[1] else "brw"): x[0] for x in tasks}
+    risk = ["검색량 기준 근사, 실제 구매 · 전환 미반영"]
+    if sh("unclassified"):
+        risk.append(f"미분류 · 헤드 비중 하한 기준 {sh('unclassified'):.1%}")
+    if not ref_month:
+        risk.append("데이터 기준월 미확인 (2단 조회 전)")
+    elif kpi["lo"]["conflict"]:
+        risk.append(f"의도 충돌 그룹 비중 하한 기준 {kpi['lo']['conflict']:.1%}")
+    L += ["**현황**", ""] + [f"- {x}" for x in now[:3]]
+    L += ["", "**우선 실행 과제**", ""] + ([f"- {x[0]} {x[1]}" for x in tasks] or ["- 실행 과제 없음 · 후속 검증 과제 우선"])
+    L += ["", "**핵심 리스크**", ""] + [f"- {x}" for x in risk[:3]] + [""]
+    if tasks:
+        L += ["### 실행 과제", "",
+              "| ID | 실행 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
+              "|---|---|---|---|---|---|"] + [f"| {' | '.join(x)} |" for x in tasks] + [""]
+    a2, a1 = tid.get("brw"), tid.get("buy")
+    qs = [("탐색 검색 뒤 **어디서 이탈**합니까?",
+           "탐색 상위 검색어를 출발점으로 검색 경로를 조회해 경쟁 브랜드 이탈 지점 확인",
+           (f"이탈 지점이 모이는 경우 {a2} 적용 대상을 그 지점으로 재설정 · 흩어진 경우 {a2} 유지" if a2 else
+            "이탈 지점이 모이는 경우 탐색 대응 과제 추가 · 흩어진 경우 추가하지 않음"),
+           "find-journey-leaks", "탐색 상위 검색어 · 브랜드 지명 검색어", "크레딧 소요 (연계 스킬 견적 기준)"),
+          ("거래 의도 검색어로 **광고 묶음**이 성립합니까?",
+           "거래 의도 검색어를 상품 · 채널별로 묶어 검색 광고 초안 작성",
+           (f"광고 묶음이 성립하는 경우 {a1} 단계적 확대 · 성립하지 않는 경우 {a1} 적용 대상 재설정" if a1 else
+            "광고 묶음이 성립하는 경우 전환형 광고 과제 추가 · 성립하지 않는 경우 추가하지 않음"),
+           "draft-search-campaigns", "거래 의도 검색어 · 검색량 · CPC", "크레딧 소요 (연계 스킬 견적 기준)")]
+    if stage2 and not lm:
+        qs.append(("**미분류 헤드 검색어**는 어떤 의도입니까?",
+                   "미분류 · 충돌 그룹의 검색 의도 플래그 조회 후 규칙 분류와 대조",
+                   "거래로 읽히는 경우 의도 사전 보강 후 거래 의도 과제 적용 대상 확대 · 정보로 읽히는 경우 탐색 과제 적용 대상에 추가",
+                   "separate-buyers-from-browsers (STEP 5 2단 조회)", "2단 조회 대상 검색어",
+                   f"크레딧 소요 · {10 * len(stage2):,}크레딧"))
+    L += ["### 후속 검증 과제", ""]
+    for i, (q, how, br, sk, pas, cost) in enumerate(qs, 1):
+        L += [f"{i}. {q}", f"   - 검증 방법: {how}", f"   - 판단 기준: {br}",
+              f"   - 연계 스킬: {sk} · 인계 항목: {pas}", f"   - 비용: {cost}"]
+    L += ["", "본 결론은 검색 관심 지표에 근거한 가설이며, 실제 구매 · 전환 · 사내 데이터는 포함하지 않았습니다.", ""]
     return L
 
 

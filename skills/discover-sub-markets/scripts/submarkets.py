@@ -30,6 +30,7 @@
   python3 submarkets.py types --pool pool.json --metrics metrics.json --labels labels.json --task classify_task.json \\
       --seed 선크림 --alias 썬크림 --lang kr --seed-all seed_all.json -o submarkets.csv
   python3 submarkets.py types ... --trend trend.csv --series all_plus_seed.json   # STEP 7 (12개월 증감 · 2단 대상 재선정 없음)
+  python3 submarkets.py types ... --report-out submarket_report.md --queried-at 2026-12-11   # STEP 8 리포트 md
   python3 submarkets.py merge-all seed_all.json all.json -o all_plus_seed.json
 
 종료 코드: 0 정상 · 1 budget 상한 초과 · 2 입력 거부(빈 시드 · 빈 연관 검색어 · 분류 누락) · 3 types 기준월 없음.
@@ -401,6 +402,9 @@ def cmd_qualifiers(a):
         w.writerows({c: s.get(c, "") for c in Q_COLUMNS} for s in cands)
     task = {
         "seed": a.seed, "aliases": a.alias or [], "lang": a.lang, "cmp_min": cmp_min,
+        "criteria": {"cmp_min_given": a.cmp_min, "cmp_min": cmp_min, "top": a.top, "top_free": a.top_free,
+                     "max_candidates": a.max_candidates, "raised": raised, "pool_n": len(pool),
+                     "truncated": [f"{p} 반환 {n:,}개 = limit {lim:,}" for p, n, lim in TRUNCATED]},
         "instruction": ("후보 낱말마다 label 하나를 정한다. 품목 지식이 아니라 아래 정의로 판정하고, 근거 칸(examples · cmp_n)을 "
                         "읽는다. 같은 유형의 다른 표기(스틱 · 선스틱 · 썬스틱)는 같은 type_name 으로 묶는다. 후보가 아닌 낱말도 "
                         "examples 에서 브랜드 · 채널 · 인물 · 서비스를 보면 labels 에 더해도 된다(논브랜드 집계가 정확해진다)."),
@@ -731,7 +735,7 @@ def cmd_types(a):
     print("유형 판정: " + " · ".join(f"{t} {cnt[t]}" for t in TYPE_ORDER if cnt[t]))
     for r in out:
         yoy = (f"12개월 {r['yoy_12m']:+.0%}" if r["yoy_12m"] != ""
-               else f"석 달 중앙값 {r['yoy_ex_last_median']:+.0%}" if r["yoy_ex_last_median"] != ""
+               else f"3개월 중앙값 {r['yoy_ex_last_median']:+.0%}" if r["yoy_ex_last_median"] != ""
                else (r["trend_status"] or "추세 미조회"))
         ss = f"{r['seed_word_share_lo']:.0%}" if r["seed_word_share_lo"] != "" else "-"
         print(f"  «{r['type_name']}» {r['submarket_type']} · 논브랜드 {r['nonbrand_volume_lo']:,} ~ "
@@ -764,7 +768,209 @@ def cmd_types(a):
                   f"{a.yoy_gate:,} [가정]: " + ", ".join(pick_gated[:5]) + (" …" if len(pick_gated) > 5 else ""))
         print(f"2단 조회(all) 대상 {len(picks)}개 → 10 × {len(picks)} = {10 * len(picks):,} 크레딧")
     print(f"→ {a.out} · {a.keywords_out} · {a.attributes_out} · {a.mix_out}" + ("" if stage7 else f" · {a.pick_out}"))
+    if a.report_out:
+        task = load_json(a.task)
+        miss = [k for k in pool if k not in metrics]
+        text = report_md(a, out, arows, mrows, ref_month, task, miss, bshare, ov, stage7, len(picks))
+        pathlib.Path(a.report_out).write_text(text, encoding="utf-8")
+        print(f"→ {a.report_out} (리포트 · 결론과 실행 과제 · 후속 검증 과제 포함)")
     return 0 if ref_month else 3
+
+
+# ── 리포트 (md) ─────────────────────────────────────────────────────────
+# 문체 · 어휘는 references/consulting-voice.md(컨설팅 리포트 정본 사본)를 따른다. 숫자는 이 스크립트의 산출값만 쓴다.
+
+def _vis(s):
+    return s.replace("**", "")
+
+
+def fit(limit, *cands):
+    """길이 제한(굵게 표시 제외) 안에 드는 첫 후보. 다 넘으면 마지막(이름 없는 일반형)을 쓴다."""
+    for c in cands:
+        if c and len(_vis(c)) <= limit:
+            return c
+    return cands[-1]
+
+
+def pct(v, signed=False):
+    return "" if v in ("", None) else (f"{float(v):+.1%}" if signed else f"{float(v):.0%}")
+
+
+def month_lag(ref, day):
+    if not ref or len(day or "") < 7:
+        return None
+    return (int(day[:4]) * 12 + int(day[5:7])) - (int(ref[:4]) * 12 + int(ref[5:7]))
+
+
+def trend_cell(r):
+    if r["yoy_12m"] != "":
+        note = " · 방향 참고" if int(r["yoy_12m_n"] or 0) <= 2 else ""
+        return f"{pct(r['yoy_12m'], True)} (검색어 {r['yoy_12m_n']}개{note})"
+    if r["yoy_ex_last_median"] != "":
+        return f"3개월 보조 {pct(r['yoy_ex_last_median'], True)} (유형 추세 아님)"
+    return r["trend_status"] or "추세 미조회"
+
+
+def report_md(a, out, arows, mrows, ref_month, task, miss, bshare, ov, stage7, n_picks):
+    crit = task.get("criteria") or {}
+    lag = month_lag(ref_month, a.queried_at)
+    passing = [r for r in out if r["submarket_type"] in ("숨은 하위 시장", "하위 시장")]
+    hidden = [r for r in passing if r["submarket_type"] == "숨은 하위 시장"]
+    filtered = [r for r in out if r not in passing]
+    flips = [r for r in out if r["verdict_flip"] or r["rank_flip"]]
+    expand = [r for r in out if r["expand_advice"]]
+    trunc = crit.get("truncated") or [f"{p} 반환 {n:,}개 = limit {lim:,}" for p, n, lim in TRUNCATED]
+    aliases = ", ".join(a.alias or []) or "없음"
+    L = [f"# 숨은 하위 시장 발견 · {a.seed}", "",
+         f"- 시드: {a.seed} · 다른 표기: {aliases} · 분석 시장: {a.lang}",
+         f"- 데이터 기준월: **{ref_month or '미확인'}** · 조회일: **{a.queried_at or '미기재'}** · "
+         f"지연: **{f'{lag}개월' if lag is not None else '미계산'}** (기준월은 응답에서 읽습니다)",
+         f"- 연관 검색어: {crit.get('pool_n', '미기재')}개 · 조회 한도 도달: "
+         + ("있음, 표본 밖 유형은 미확인 (" + " · ".join(trunc) + ")" if trunc else "없음"),
+         f"- 후보 기준 [가정]: 비교 최소 {crit.get('cmp_min', task.get('cmp_min', '미기재'))}회"
+         + (f"(자동 상향 {crit.get('cmp_min_given')}→{crit.get('cmp_min')}, 비교에 적게 나온 유형 누락 가능)" if crit.get("raised") else "")
+         + f" · 한정어 검색량 상위 {crit.get('top', '미기재')}개 · 시드 낱말 없는 검색어 상위 {crit.get('top_free', '미기재')}개",
+         f"- 판정 기준 [가정]: 규모 {a.size_gate:,}건(논브랜드 12개월 합 하한) · 숨은 하위 시장 = 시드 낱말 포함 비중 "
+         f"{a.hidden_share:.0%} 미만 · 확장 권고 = 시드 낱말 없는 검색어 {a.expand_min}개 미만 · 추세 기준 {a.yoy_gate:,}건",
+         f"- 분류: {a.classified_by or '미기재'} · 유형 이름은 분석가 해석입니다 [추정]",
+         f"- 이번 분석 소진: {f'{a.credits:,}크레딧(응답 비용 합)' if a.credits is not None else '미기재'}"
+         + ("" if stage7 else f" · 2단 조회 예정 {n_picks}개 = {10 * n_picks:,}크레딧"), ""]
+    if bshare >= 0.5:
+        L += [f"> 브랜드 시드 의심: 검색어 {bshare:.0%}에 브랜드 · 채널 · 인물 · 서비스 낱말이 들어 있습니다. "
+              "이 결과는 하위 시장 지도가 아니라 브랜드 제품 라인 지도일 수 있으므로, 품목 대표어로 다시 보기를 권합니다.", ""]
+    L += ["> 검색량 단위는 건(사람 수 아님)입니다. 하위 시장 규모는 검색량 기준 근사이며 판매 규모가 아닙니다.", "",
+          "## 하위 시장 표", "",
+          "| 유형 [추정] | 근거 표기 | 판정 | 논브랜드 검색량 [추정 · 하한 ~ 상한] | 시드 낱말 포함 비중 | 비교 등장 | "
+          "12개월 증감 | 확장 여부 | 대표 검색어 |",
+          "|---|---|---|---:|---:|---:|---|---|---|"]
+    for r in passing:
+        L.append(f"| {r['type_name']} | {r['tokens'].replace('|', ' · ')} | {r['submarket_type']} | "
+                 f"하한 {r['nonbrand_volume_lo']:,} ~ 상한 {r['nonbrand_volume_hi']:,} | {pct(r['seed_word_share_lo']) or '-'} | "
+                 f"{r['cmp_n']} | {trend_cell(r)} | {'확장 전 값' if r['expand_advice'] else '확장 반영'} | {r['head_keyword'] or '-'} |")
+    if not passing:
+        L.append("| 없음 | - | - | - | - | - | - | - | - |")
+    L += ["", f"두 유형에 함께 걸린 검색어 {ov}개는 양쪽에 셌습니다. 유형 검색량은 서로 더하지 않습니다." if ov else
+          "두 유형에 함께 걸린 검색어는 없습니다.", "",
+          "## 속성 수요 표", "", "하위 시장과 섞지 않는 조건 낱말입니다.", "",
+          "| 속성 | 종류 | 검색어 수 | 검색량 [추정 · 하한 ~ 상한] | 논브랜드 하한 | 상위 검색어 |", "|---|---|---:|---:|---:|---|"]
+    for r in arows[:15]:
+        L.append(f"| {r['token']} | {r['attr_kind']} | {r['n_keywords']} | 하한 {r['volume_lo']:,} ~ 상한 {r['volume_hi']:,} | "
+                 f"{r['nonbrand_volume_lo']:,} | {r['top_keywords'].replace('|', ' · ')} |")
+    if not arows:
+        L.append("| 없음 | - | - | - | - | - |")
+    elif len(arows) > 15:
+        L.append(f"\n상위 15개만 실었습니다. 전체 {len(arows)}개는 attributes CSV에 있습니다.")
+    L += ["", "## 구성 표", "", "관심 주제 · 구매 단계는 같은 시장의 질문 · 고르기 단계이며 하위 시장이 아닙니다.", "",
+          "| 묶음 | 검색어 수 | 검색량 [추정 · 하한 ~ 상한] | 상위 검색어 |", "|---|---:|---:|---|"]
+    for r in mrows:
+        L.append(f"| {r['group']} | {r['n_keywords']:,} | 하한 {r['volume_lo']:,} ~ 상한 {r['volume_hi']:,} | "
+                 f"{r['top_keywords'].replace('|', ' · ')} |")
+    L += ["", f"- 지표 미반환 검색어: {len(miss)}개 [데이터 공백] (검색량 0이 아니라 미반환입니다)", "",
+          "## 판정 · 순위 뒤집힘", ""]
+    L += [f"- {r['type_name']}: " + " · ".join(x for x in (
+        f"판정 {r['submarket_type']} → 상한 기준 {r['submarket_type_hi']}" if r["verdict_flip"] else "",
+        f"순위 {r['rank_in_type_lo']}→{r['rank_in_type_hi']}위" if r["rank_flip"] else "") if x) for r in flips] or ["- 없음"]
+    L += ["", "## 걸러진 유형", ""]
+    L += [f"- {r['type_name']}: {r['submarket_type']} · 논브랜드 하한 {r['nonbrand_volume_lo']:,}건"
+          + (f" · 지표 미반환 {r['missing_metrics']}개" if r["submarket_type"] == "지표 부족" else "") for r in filtered] or ["- 없음"]
+    L += ["", "## 라벨", "",
+          "- `[실제 데이터]` 연관 검색어 · 검색량 · 월별 검색량과 그 직접 집계(검색어 수 · 비교 등장 · 12개월 증감)",
+          "- `[추정]` 꼬리 규칙 갈래 · 유형 · 속성 · 브랜드 분류와 유형 이름 · 표기변형 하한 ~ 상한",
+          "- `[가정]` 판정 기준 · 후보 기준 · 하한 기준 판정 · 조회 한도 선택",
+          "- `[데이터 공백]` 지표 미반환 · 계산 불가 추세 · 2단 조회를 하지 않은 유형 · 확장 전 값", ""]
+    L += answer_step(a, out, passing, hidden, flips, expand, trunc)
+    return "\n".join(L) + "\n"
+
+
+def answer_step(a, out, passing, hidden, flips, expand, trunc):
+    """결론과 실행 과제 · 후속 검증 과제 (consulting-voice.md §3). 숫자는 out 행에서만 가져온다."""
+    pool = hidden or passing
+    focus = max(pool, key=lambda r: (float(r["yoy_12m"]) if r["yoy_12m"] != "" else -9, r["nonbrand_volume_lo"])) if pool else None
+    second = next((r for r in passing if focus and r["type_name"] != focus["type_name"]), None)
+    L = ["## 결론과 실행 과제", ""]
+    if focus:
+        n, typ = focus["type_name"], focus["submarket_type"]
+        L += [f"**주목할 변화**: «{n}» {typ} · 논브랜드 검색량 하한 {focus['nonbrand_volume_lo']:,}건"
+              + (f" · 12개월 {pct(focus['yoy_12m'], True)}" if focus["yoy_12m"] != "" else "")
+              + (f" · 시드 낱말 포함 비중 {pct(focus['seed_word_share_lo'])}" if focus["seed_word_share_lo"] != "" else ""), ""]
+        thesis = fit(60, f"«{n}» {typ}을 겨냥한 전용 검색 대응을 파일럿합니다.",
+                     f"1위 {typ}을 겨냥한 전용 검색 대응을 파일럿합니다.")
+    else:
+        thesis = "판정을 통과한 하위 시장이 없어 시드 재설정부터 검토합니다."
+    tag = "가설 기반 파일럿 · 사내 지표 검증" if focus else "시드 재설정 검토"
+    L += ["### 전략적 핵심 판단", "", thesis, "", f"꼬리표: {tag}", "", "### 경영진 요약", ""]
+    now = []
+    if focus:
+        now.append(f"«{focus['type_name']}» {focus['submarket_type']} · 논브랜드 하한 {focus['nonbrand_volume_lo']:,}건")
+    now.append(f"유형 {len(out)}개 중 숨은 하위 시장 {len(hidden)}개 · 하위 시장 {len(passing) - len(hidden)}개")
+    if focus and focus["yoy_12m"] != "":
+        now.append(f"«{focus['type_name']}» 12개월 검색량 {pct(focus['yoy_12m'], True)} (그 전 12개월 대비)")
+    elif focus and focus["seed_word_share_lo"] != "":
+        now.append(f"«{focus['type_name']}» 시드 낱말 포함 비중 {pct(focus['seed_word_share_lo'])}")
+    tasks = []
+    if focus:
+        n, hk = focus["type_name"], focus["head_keyword"] or focus["top_keywords"].split("|")[0]
+        k = len([x for x in focus["top_keywords"].split("|") if x])
+        tasks.append(("A1", fit(30, f"«{n}» 전용 검색 대응 파일럿", "1위 하위 시장 전용 검색 대응 파일럿"),
+                      f"대표 검색어 «{hk}» 포함 상위 검색어 {k}개" if hk else f"«{n}» 상위 검색어 {k}개",
+                      "유형 검색어 유입 · 노출 점유율",
+                      "유입 대비 전환이 품목 평균 이상인 경우 단계적 확대",
+                      "유입 대비 전환이 품목 평균 미만인 경우 현행으로 원복"))
+    if second:
+        n2 = second["type_name"]
+        tasks.append(("A2", fit(30, f"«{n2}» 상품 구성 점검 파일럿", "2위 하위 시장 상품 구성 점검 파일럿"),
+                      f"«{n2}» 논브랜드 상위 검색어",
+                      "유형 검색량 12개월 증감 · 자사 해당 유형 판매",
+                      "12개월 증감이 품목 전체보다 큰 경우 단계적 확대",
+                      "12개월 증감이 품목 전체보다 작은 경우 현행으로 원복"))
+    prio = [f"{t[0]} {t[1]}" for t in tasks] or ["실행 과제 없음 · 후속 검증 과제 우선"]
+    risk = []
+    if expand:
+        risk.append(f"확장 전 값 유형 {len(expand)}개, 검색량 과소 추정 가능")
+    if trunc:
+        risk.append("조회 한도 도달, 표본 밖 유형 미확인")
+    if flips:
+        risk.append(f"상한 기준 판정 · 순위 뒤집힘 {len(flips)}개 유형")
+    risk.append("검색 관심 지표 기준, 판매 · 전환 미반영")
+    L += ["**현황**", ""] + [f"- {x}" for x in now[:3]] + ["", "**우선 실행 과제**", ""] + [f"- {x}" for x in prio[:3]]
+    L += ["", "**핵심 리스크**", ""] + [f"- {x}" for x in risk[:3]] + [""]
+    if tasks:
+        L += ["### 실행 과제", "",
+              "| ID | 실행 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
+              "|---|---|---|---|---|---|"] + [f"| {' | '.join(t)} |" for t in tasks] + [""]
+    qs = []
+    if focus:
+        n = focus["type_name"]
+        qs.append((fit(32, f"«{n}» 안 **떠오르는 고객층**이 있습니까?", "하위 시장 안 **떠오르는 고객층**이 있습니까?"),
+                   "유형 대표 검색어로 고객층 · 세그먼트 후보별 12개월 증감 비교",
+                   "떠오르는 고객층이 있는 경우 A1 적용 대상을 그 고객층으로 재설정 · 없는 경우 A1 유지",
+                   "spot-segment-risers", "유형 이름 · 대표 검색어 · 상위 검색어", "크레딧 소요 (연계 스킬 견적 기준)"))
+        qs.append((fit(32, f"«{n}» 안 **브랜드 검색 점유**는 어떻습니까?", "하위 시장 안 **브랜드 검색 점유**는 어떻습니까?"),
+                   "유형 대표 검색어와 브랜드 낱말로 브랜드별 검색 점유 산출",
+                   "선두 브랜드 점유가 과반인 경우 A1 중단 조건 재설정 · 분산된 경우 A1 단계적 확대 근거",
+                   "track-search-share", "유형 이름 · 대표 검색어 · 분류의 브랜드 낱말", "크레딧 소요 (연계 스킬 견적 기준)"))
+    if expand:
+        qs.append(("확장 조회 뒤에도 **숨은 하위 시장**입니까?",
+                   "유형 이름으로 연관 검색어 · 검색량 재조회 후 분류부터 다시 집계",
+                   "판정이 유지되는 경우 A1 유지 · 하위 시장으로 바뀌는 경우 A1 적용 대상 재설정",
+                   "discover-sub-markets (STEP 5 유형 확장)", "확장 권고 유형 이름",
+                   f"크레딧 소요 · 유형당 {30 + 3 * a.type_limit:,}크레딧 이하"))
+    if focus and focus["yoy_12m"] == "":
+        qs.append(("유형 검색량이 **12개월 기준으로 증가**합니까?",
+                   "유형 대표 검색어 월별 검색량 조회 후 최근 12개월과 그 전 12개월 비교",
+                   "증가하는 경우 A1 단계적 확대 · 감소하는 경우 A1 현행으로 원복",
+                   "discover-sub-markets (STEP 6 2단 조회)", "2단 조회 대상 검색어", "크레딧 소요 · 검색어당 10크레딧"))
+    if not focus:
+        qs.append(("한 단계 위 품목에서 **유형이 판정**됩니까?",
+                   "상위 품목 대표어로 연관 검색어 재조회 후 분류",
+                   "유형이 나오는 경우 하위 시장 표부터 다시 작성 · 없는 경우 품목 단위 분석으로 전환",
+                   "discover-sub-markets", "상위 품목 대표어 후보", "크레딧 소요 (예산 결정식 기준)"))
+    L += ["### 후속 검증 과제", ""]
+    for i, (q, how, br, sk, pas, cost) in enumerate(qs[:4], 1):
+        L += [f"{i}. {q}", f"   - 검증 방법: {how}", f"   - 판단 기준: {br}",
+              f"   - 연계 스킬: {sk} · 인계 항목: {pas}", f"   - 비용: {cost}"]
+    L += ["", "본 결론은 검색 관심 지표에 근거한 가설이며, 판매 · 전환 · 사내 데이터는 포함하지 않았습니다.", ""]
+    return L
 
 
 # ── merge-all ──────────────────────────────────────────────────────────
@@ -849,6 +1055,10 @@ def main():
     t.add_argument("--attributes-out", default="attributes.csv")
     t.add_argument("--mix-out", default="mix.csv")
     t.add_argument("--pick-out", default="stage2_keywords.json")
+    t.add_argument("--report-out", help="리포트 md 경로(STEP 8) — 헤더 · 표 · 결론과 실행 과제 · 후속 검증 과제")
+    t.add_argument("--queried-at", default="", help="조회일 YYYY-MM-DD (리포트 헤더의 지연 계산)")
+    t.add_argument("--classified-by", default="", help="STEP 4 분류를 한 주체(하위 에이전트 · 본 에이전트) — 리포트 헤더")
+    t.add_argument("--credits", type=int, help="이번 분석 소진 크레딧(응답 cost_detail 합) — 리포트 헤더")
     m = sub.add_parser("merge-all")
     m.add_argument("inputs", nargs="+", help="keyword_info(all) 응답들 — 보통 seed_all.json all.json")
     m.add_argument("-o", "--out", default="all_plus_seed.json")

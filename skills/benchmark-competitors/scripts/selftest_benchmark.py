@@ -106,6 +106,61 @@ def mrow(kw, gg, nv, cpc=0.3, ci=50, missing=()):
             "monthly_volume": mv}
 
 
+def voice_check(md):
+    """갭 경고 md 의 답 단계와 어휘(consulting-voice.md) — 금지 어휘 · 핵심 판단 · 과제 · 후속 질문 모양."""
+    f = []
+    for need in ("## 핵심 판단과 실행 과제", "### 전략적 핵심 판단", "**현황**", "**우선 실행 과제**",
+                 "**핵심 리스크**", "| A1 |", "확대 조건 (Scale)", "중단 조건 (Stop)", "### 후속 검증 과제", "연계 스킬:"):
+        if need not in md:
+            f.append(("voice", f"gap_alert 답 단계에 «{need}» 없음", ""))
+    tail = md.split("## 핵심 판단과 실행 과제", 1)[-1]
+    th = re.search(r"### 전략적 핵심 판단\n\n\*\*(.+?)\*\*\n", tail)
+    if not th or len(th.group(1)) > 60:
+        f.append(("voice", "핵심 판단이 없거나 60자를 넘는다", th.group(1) if th else ""))
+    for m in re.finditer(r"^\| (A\d) \| ([^|]+) \|", tail, re.M):
+        if len(m.group(2).strip()) > 30:
+            f.append(("voice", f"{m.group(1)} 과제 이름이 30자를 넘는다", m.group(2)))
+    qs = re.findall(r"^- \*\*Q\d\*\* (.+)$", tail, re.M)
+    if not qs or any(not q.endswith("?") or "**" not in q or len(q.replace("**", "")) > 32 for q in qs):
+        f.append(("voice", "후속 질문은 «?»로 끝나는 32자 이하 · 핵심어 굵게", str(qs)))
+    ex = tail.split("### 경영진 요약", 1)[-1].split("### 실행 과제", 1)[0]
+    if any(re.search(r"니다\.?\s*$", ln) for ln in ex.split("\n") if ln.startswith("- ")):
+        f.append(("voice", "경영진 요약은 개조식 명사형 · «…니다»로 끝내지 않는다", ""))
+    hits = voice_hits(md) + voice_hits(SCRIPT_TEXT())
+    if hits:
+        f.append(("voice", f"금지 어휘 {len(hits)}건 (consulting-voice.md)", " · ".join(f"«{w}» {ln[:40]}" for w, _, ln in hits[:6])))
+    return f
+
+
+def SCRIPT_TEXT():
+    """brand_benchmark.py 가 md 에 쓰는 문자열 상수(독스트링 · 인자 도움말 · 오류 문구 제외)."""
+    import ast
+    src = (HERE / "brand_benchmark.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    skip = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.Module)) and ast.get_docstring(n):
+            skip.add(id(n.body[0].value))
+        if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) in ("add_argument", "exit", "print"):
+            skip.update(id(x) for x in ast.walk(n))
+    return "\n".join(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                     and id(n) not in skip and re.search(r"[가-힣]", n.value))   # 화면 문구만(딕셔너리 키 · 열 이름 제외)
+
+
+def voice_hits(text):
+    """키트 공용 금지 어휘 검사(shared/scripts/check_voice_examples.py · check_text). 스킬만 따로 설치되면 같은 목록의 핵심만."""
+    kit = HERE.parents[2] / "shared" / "scripts"
+    if (kit / "check_voice_examples.py").is_file():
+        sys.path.insert(0, str(kit))
+        from check_voice_examples import check_text
+        hits = check_text(text)
+    else:
+        words = ["몫", "닿았", "석 달", "열두 달", "늘리기", "멈추기", "—", "우리 ", "차감", "API", "monthly_volume", "keyword_info"]
+        hits = [(w, "", ln) for ln in text.split("\n") for w in words if w in re.sub(r"«[^»]*»", "", ln)]
+    # 열 이름 · 파일 이름은 기계 이름이라 그대로 둔다(api_volume_trend_do_not_use 등)
+    return [h for h in hits if not (h[0] == "API" and "api_" in h[2])]
+
+
 def regressions(tmp):
     """v1.2 결함 회귀 — 각 결함을 재현하는 최소 픽스처."""
     f = []
@@ -131,10 +186,10 @@ def regressions(tmp):
     md = (tmp / "out_r" / "gap_alert_r.md").read_text(encoding="utf-8")
     if "메시지 공백: «가격·할인»" in md:
         f.append(("P0-1", "게이트 밖(1단 250건) 메시지 칸을 메시지 공백으로 경고했다", ""))
-    if "게이트 밖(1단 12개월 250건" not in md:
+    if "조회 기준 밖(1단 12개월 250건" not in md:
         f.append(("P0-1", "게이트 밖 칸이 1단 볼륨과 함께 판정 보류로 표시되지 않았다", ""))
     tc = {(r["theme"], r["brand"]): r for r in read(tmp / "out_r" / "theme_coverage_r.csv")}
-    if not tc.get(("가격·할인", "호카"), {}).get("cell_status", "").startswith("게이트 밖"):
+    if not tc.get(("가격·할인", "호카"), {}).get("cell_status", "").startswith("조회 기준 밖"):
         f.append(("P0-1", "theme_coverage의 cell_status가 게이트 밖이 아니다", str(tc.get(("가격·할인", "호카")))))
     # 1단에서 실제 0이면 경고한다
     s1z = [dict(x) for x in s1]
@@ -145,6 +200,9 @@ def regressions(tmp):
     mdz = (tmp / "out_rz" / "gap_alert_rz.md").read_text(encoding="utf-8")
     if "메시지 공백: «가격·할인» 수식어 검색에 호카 1단 12개월 0건" not in mdz:
         f.append(("P0-1", "1단 실제 0인 메시지 칸을 경고하지 않았다", ""))
+    f += voice_check(mdz)                                  # 메시지 공백이 있는 답 단계(핵심 판단 · A1)
+    if "공백 대응" not in mdz.split("## 핵심 판단과 실행 과제", 1)[-1]:
+        f.append(("voice", "메시지 공백이 있는데 핵심 판단 · A1 이 공백 대응이 아니다", ""))
     # P1-2 · P2-6
     bd = {r["brand"]: r for r in read(tmp / "out_r" / "bounds_r.csv")}
     lo_exp = 300000 + 120 + 15000 + 6000    # 나이키 + 나이키도스 네이버 120(네이버 분리) · nike(+nikep) · 나이키 할인
@@ -337,6 +395,7 @@ def main():
                     fails.append(("brand_benchmark", f"gap_alert에 «{need}» 없음", ""))
             if "[파생]" in md:
                 fails.append(("brand_benchmark", "gap_alert에 4-Label 밖 라벨 [파생]이 있다", ""))
+            fails += voice_check(md)
         else:
             fails.append(("brand_benchmark", "산출 파일이 만들어지지 않음", ""))
 

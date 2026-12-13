@@ -151,7 +151,7 @@ def main():
     e = html.escape
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     bound =(f"분석 키워드를 지나는 경로 중 받은 {s['returned_paths']}개(요청 {s.get('requested_limit') or '?'}개 · 현재 시점)를 그렸습니다. "
-             + ("받은 경로 수가 요청한 수와 같아 전체 경로가 아닙니다. " if s.get("truncated") else "")
+             + ("조회 표본 경로 수가 조회 한도와 같아 표본 밖 경로는 미확인입니다. " if s.get("truncated") else "")
              + "경로는 집계된 검색 순서이며 한 사람의 여정이 아닙니다. 선 굵기는 경로 수이고 사람 수가 아닙니다.")
     def page_of(embed):
       return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'

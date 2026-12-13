@@ -18,7 +18,7 @@ description: |
   판정은 `spot-trends`로 간다. 이 스킬은 품목 하나를 유형으로 나누고 유형을 판정한다.
 license: MIT
 metadata:
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -49,7 +49,7 @@ metadata:
 | T5 표기변형 canonical 정규화 · 하한/상한 병기 | STEP 3 · STEP 5 (`*_lo` · `*_hi` · `verdict_flip` · `rank_flip`) | ✅ |
 | T1 기준월 · 지연 3종 표기 | STEP 1 (시드 `all`) · STEP 5 (`--seed-all`, 없으면 종료 코드 3) | ✅ |
 | T2 마지막 달 완결성 점검 | STEP 6 | ✅ |
-| T3 volume_trend 대신 monthly_volume 직접 계산(12개월 증감 · 보조 석 달 비교) | STEP 6 · STEP 7 | ✅ |
+| T3 volume_trend 대신 monthly_volume 직접 계산(12개월 증감 · 보조 3개월 비교) | STEP 6 · STEP 7 | ✅ |
 | T4 기저 볼륨 게이트 | STEP 5 (`--size-gate`) · STEP 7 (`--yoy-gate`) | ✅ |
 | T6 결측 월 처리 | STEP 6 · STEP 7 (`yoy_12m_missing_n` · `yoy_uncomputable_n`) | ✅ |
 | T7 절단(limit) 검사 — 절단이면 판정 보류 | STEP 3 · STEP 5 (연관 검색어 반환 수 = limit 이면 `⚠️ 절단`) | ✅ |
@@ -108,6 +108,7 @@ python3 scripts/submarkets.py budget --pool-limit 1000 --cap 6000
 | `scripts/selftest_submarkets.py` | `selftest.py`를 먼저 돌리고 이 문서의 예시 명령 전체를 합성 픽스처로 실행 | 스킬 수정 후 |
 | `assets/themes.template.json` | 변형치환 규칙(`rules.변형치환`)을 쓸 때의 템플릿 (공유) | STEP 3 (선택) |
 | `references/lm-data-contract.md` | 데이터 계약 정본 사본 | 전 구간 |
+| `references/consulting-voice.md` | 리포트 문체 · 어휘 정본 사본(공유) | STEP 8 |
 
 **이 문서나 스크립트를 고쳤다면 `python3 scripts/selftest_submarkets.py`를 돌린다.**
 
@@ -278,7 +279,7 @@ python3 scripts/trend_yoy.py all_plus_seed.json -o trend.csv --gate 3000
 - **기준월 (T1)**: 리포트 헤더에 `데이터 기준월 / 조회일 / 지연` 세 값을 적는다. `ads_metrics`의 `volume_total`
   (12개월 합)도 조회일이 아니라 이 기준월에서 끝난다.
 - **마지막 달 (T2)**: `check_refmonth.py`가 최신 월의 미완결 의심 건수를 낸다. 유형 추세는 12개월 합이라 마지막 달은
-  한 달 몫이다. 의심 건수가 많으면 리포트에 적고, 석 달 보조 지표(`yoy_ex_last_month` · 마지막 달 제외)와 견준다.
+  한 달 비중이다. 의심 건수가 많으면 리포트에 적고, 3개월 보조 지표(`yoy_ex_last_month` · 마지막 달 제외)와 견준다.
 - **`volume_trend` 금지 (T3)**: 추세는 `monthly_volume`에서 직접 계산한 값으로만 판단한다.
 - **결측 월 (T6)**: `nv_code: 1`인 달은 `total` 키 자체가 없다. 비교 창에 결측이 있는 키워드는 0으로 합산하지 않고
   «계산 불가»로 남긴다.
@@ -290,7 +291,8 @@ python3 scripts/submarkets.py types --pool pool.json --metrics metrics.json \
     --labels labels.json --task classify_task.json \
     --seed 선크림 --alias 썬크림 --alias "자외선 차단제" --lang kr --seed-all seed_all.json \
     --trend trend.csv --series all_plus_seed.json -o submarkets.csv --keywords-out submarket_keywords.csv \
-    --attributes-out attributes.csv --mix-out mix.csv
+    --attributes-out attributes.csv --mix-out mix.csv \
+    --report-out submarket_report.md --queried-at 2026-12-11 --classified-by "하위 에이전트" --credits 3820
 ```
 
 `--trend` 나 `--series`가 있으면 2단 대상을 **다시 고르지 않는다** — `stage2_keywords.json`을 덮어쓰지 않고 크레딧도 다시 안내하지 않는다.
@@ -299,14 +301,17 @@ python3 scripts/submarkets.py types --pool pool.json --metrics metrics.json \
   **최근 12개월 합(기준월까지) ÷ 그 전 12개월 합 − 1**. 두 창 어디든 결측 달이 있는 검색어는 빼고 `yoy_12m_missing_n`에 센다.
   전 12개월 합이 `--yoy-gate × 4`(기본 12,000) 미만이면 계산하지 않는다(기저 0 폭발 차단). 합은 `yoy_12m_cur` · `yoy_12m_prev`,
   더한 검색어 수는 `yoy_12m_n`. 원천은 `--series`(STEP 6 의 `all_plus_seed.json`)다.
-- **왜 12개월인가**: 석 달 창은 계절 품목에서 비수기 창이 되고, 검색어 1~3개의 증감 중앙값은 대표 검색어와 반대 방향이 될 수 있다.
-  12개월 합은 계절을 한 바퀴 다 담고, 큰 검색어가 큰 몫을 갖는다.
+- **왜 12개월인가**: 3개월 창은 계절 품목에서 비수기 창이 되고, 검색어 1~3개의 증감 중앙값은 대표 검색어와 반대 방향이 될 수 있다.
+  12개월 합은 계절을 한 바퀴 다 담고, 큰 검색어가 큰 비중을 갖는다.
 - **보조 `yoy_ex_last_median`** = 전년 동기 3개월 검색량이 `--yoy-gate`(기본 3,000) 이상이고 결측이 없는 검색어들의
-  `yoy_ex_last_month`(마지막 달 제외 석 달) 중앙값. 최근 석 달의 방향을 볼 때만 쓰고 유형 추세로 적지 않는다.
+  `yoy_ex_last_month`(마지막 달 제외 3개월) 중앙값. 최근 3개월의 방향을 볼 때만 쓰고 유형 추세로 적지 않는다.
 - `trend_status`가 유형 추세의 상태를 한 단어로 적는다 — `판정` · `게이트 미달` · `계산 불가` · `추세 미조회`
-  (`--series` 없이 `--trend`만 주면 석 달 보조 지표의 상태: `게이트 미달·계산 불가` 포함). 검색어 1~2개로 낸 추세는 «방향 참고»로만 쓴다.
+  (`--series` 없이 `--trend`만 주면 3개월 보조 지표의 상태: `게이트 미달·계산 불가` 포함). 검색어 1~2개로 낸 추세는 «방향 참고»로만 쓴다.
 
 ### STEP 8 · 리포트
+
+STEP 7 명령에 `--report-out`을 주면 `types`가 리포트 md를 쓴다(헤더 · 표 · 뒤집힘 · 걸러진 유형 · 라벨 · **결론과 실행 과제**).
+숫자는 이 스크립트의 산출값만 쓴다. `--queried-at`(지연 계산) · `--classified-by`(분류 주체) · `--credits`(응답 비용 합)를 비우면 헤더에 «미기재»로 남는다.
 
 유형 이름은 STEP 4 의 `type_name`이고 `[추정]`으로 표시한다. 근거 표기(`tokens`) · 대표 검색어(`head_keyword`) ·
 상위 검색어(`top_keywords`)를 이름 옆에 함께 적는다 — 이름만 남기면 검증할 수 없다.
@@ -325,6 +330,11 @@ python3 scripts/submarkets.py types --pool pool.json --metrics metrics.json \
 - 판정 · 순위 뒤집힘: `verdict_flip` · `rank_flip`이 «예»인 유형 (없으면 «없음»)
 - 규모 미달 · 지표 부족 유형 요약
 - 이번 분석 소진 크레딧(`cost_detail` 합)과 결정식 대조
+- **결론과 실행 과제**(마지막 단계 · 2026-12-13): 주목할 변화(자사가 없으므로 숨은 하위 시장 중 12개월 증감이 가장 큰 유형 ·
+  없으면 논브랜드 검색량이 가장 큰 유형) → 전략적 핵심 판단(한 문장 60자 이하) → 경영진 요약(현황 · 우선 실행 과제 · 핵심 리스크,
+  칸마다 셋까지 · 개조식 명사형) → 실행 과제 표(ID · 과제 이름 30자 이하 «… 파일럿» · 적용 대상 · 측정 지표 · 확대 조건 · 중단 조건) →
+  후속 검증 과제(32자 이하 «?» 질문 · 핵심어 굵게 · 검증 방법 · 판단 기준 · 연계 스킬과 인계 항목 · 비용).
+  연계 스킬은 하위 시장 안 떠오르는 고객층이면 `spot-segment-risers`, 하위 시장 안 브랜드 점유면 `track-search-share`다.
 
 ## 산출물
 
@@ -359,8 +369,9 @@ qualifiers_{seed}.csv
 
 classify_task.json · labels.json   분류 과제와 판정 결과 (리포트의 근거로 동봉)
 stage2_keywords.json               2단 조회 대상 키워드 배열 (STEP 5만 쓴다 · STEP 7은 건드리지 않는다)
-submarket_report_{seed}.md
-  헤더 · 하위 시장 표 · 속성 수요 표 · 구성 표 · 뒤집힘 · 걸러진 유형 · 소진 크레딧 · 라벨 규약
+submarket_report_{seed}.md        types --report-out 이 쓴다
+  헤더 · 하위 시장 표 · 속성 수요 표 · 구성 표 · 뒤집힘 · 걸러진 유형 · 라벨 규약 ·
+  결론과 실행 과제(주목할 변화 · 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제)
 ```
 
 `share_of_types_lo`는 유형 논브랜드 하한의 합에 대한 비중이다. 두 유형에 함께 걸린 검색어가 있으면 합이 100%를
@@ -368,16 +379,17 @@ submarket_report_{seed}.md
 
 ## 리포트 문체
 
-리포트(·알림)의 글은 아래 규칙으로 쓴다. 스크립트가 써 넣는 문장도 같은 규칙을 따른다.
+리포트 글은 `references/consulting-voice.md`(컨설팅 리포트 문체 · 어휘 정본 사본)를 따른다. `types --report-out`이 쓰는 문장도 같은 규칙을 따르고,
+`selftest_submarkets.py`가 리포트 글에 금지 어휘가 없는지 검사한다.
 
 - 본문 문장(요약 · 해석 · 시사점 · 권고 · 한계)은 합쇼체(~습니다 · ~입니다)로 끝낸다. 한 리포트 안에서 '~다'체와 섞지 않는다.
-- 표 칸 · 차트 라벨 · 각주는 명사형으로 짧게 쓴다(예: «전년 대비 −12%»).
+- 표 칸 · 차트 라벨 · 각주 · 경영진 요약은 명사형으로 짧게 쓴다(예: «전년 동기 3개월 대비 -12.0%»).
 - 한 메시지는 완결된 한 문장이다. 메시지가 둘이면 불릿으로 나눈다. 결론을 먼저 쓰고 근거를 뒤에 둔다.
-- 해석 · 가설은 문장 끝에 (해석) · (가설)을 붙이고 인과를 단정하지 않는다.
-- 변화는 현재형으로 쓰고 비교 기준을 적는다(예: «그 전 12개월보다 늘고 있습니다»).
-- 권고에는 시기 표현을 넣지 않고 순서(먼저 · 그다음)로 쓴다. 데이터 기간 표기는 그대로 둔다.
-- 줄표 · 수사 · 은유를 쓰지 않는다. 검색량 단위는 «건»이다.
-- 검색어 · 검색 결과 화면 인용은 원문 그대로 둔다.
+- 해석 · 가설은 문장 끝에 (해석) · (가설)을 붙이고 인과를 단정하지 않는다. 유형 이름은 분석가 해석이다.
+- 기간은 숫자로 쓴다(12개월 · 3개월). 변화는 현재형으로 쓰고 비교 기준을 적는다(예: «그 전 12개월 대비 +8.0%로 늘고 있습니다»).
+- 권고는 업무 용어로 쓴다: 파일럿 · 측정 지표 (KPI) · 확대 조건 (Scale) · 중단 조건 (Stop) · 따라서 · 자사. 시기 표현을 넣지 않고 순서로 쓴다.
+- 줄표 · 수사 · 은유 · 조회 도구 이름을 본문에 쓰지 않는다. 검색량 단위는 «건»이다. «세그먼트»는 판정을 통과한 층에만 쓰고 성 · 연령은 «고객층»이다.
+- 검색어 · 검색 결과 화면 인용은 원문 그대로 «»에 둔다.
 
 ## 4-Label
 

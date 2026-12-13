@@ -100,6 +100,120 @@ def order_key(kw, rules):
     return tuple(sorted(s.split()))
 
 
+# ── 답 · 후속 검증 (consulting-voice.md · report-contract §8-2 no_tasks) ──────────
+# 이 스킬은 실행을 권하지 않는다(사용자 결정 2026-12-13): 실행 과제 칸 없이 핵심 판단 → 경영진 요약 →
+# 후속 검증 과제로 끝난다. 숫자는 위 집계값만 쓴다.
+THESIS_MAX, CHIP_MAX = 60, 32
+
+
+def chip_len(q):
+    return len(q.replace("**", ""))
+
+
+def answer_problems(ans):
+    """핵심 판단 60자 · 칩 32자 · 물음표 · 굵은 핵심어 · 경영진 요약 칸당 셋 — 어긋난 곳 목록."""
+    bad = []
+    if len(ans["thesis"]) > THESIS_MAX:
+        bad.append(f"핵심 판단 {len(ans['thesis'])}자 > {THESIS_MAX}")
+    for k in ("situation", "checks", "risks"):
+        if not 1 <= len(ans[k]) <= 3:
+            bad.append(f"경영진 요약 {k} {len(ans[k])}줄")
+        bad += [f"경영진 요약 명사형 아님: {x}" for x in ans[k] if x.rstrip().endswith(("다.", "다"))]
+    for q in ans["questions"]:
+        t = q["q"]
+        if chip_len(t) > CHIP_MAX or not t.endswith("?") or "**" not in t:
+            bad.append(f"칩 형식: {t} ({chip_len(t)}자)")
+    return bad
+
+
+def answer_step(layers, brows, truncated, seedchk, n_gated, n_nc, layer_flips, ref):
+    """층별 신호에서 주목할 변화 하나(방향이 판정된 층 중 검색량 1위)를 골라 답 · 후속 검증을 만든다."""
+    live = [x for x in layers if x["volume_lo"] and not x["proxy_flag"]]
+    dead = (seedchk or {}).get("dead", []) + [{"seed": l} for l in (seedchk or {}).get("silent_layers", [])]
+    risks = []
+    if truncated:
+        risks.append("확장 호출 절단, 층 검색량은 하한")
+    if dead:
+        risks.append(f"죽은 시드 · 신호 없는 층 {len(dead)}건, 검색 신호 없음")
+    px = [x["layer"] for x in layers if x["proxy_flag"]]
+    if px:
+        risks.append(f"미검토 프록시 층 {', '.join(px)}, 인용 제외")
+    if n_gated + n_nc:
+        risks.append(f"방향 판정 제외 묶음 {n_gated + n_nc}개 (게이트 미달 · 결측 월)")
+    if layer_flips:
+        risks.append(f"하한 · 상한 기준 층 순위 뒤집힘 ({', '.join(layer_flips)})")
+    risks.append("검색 관심 지표 기준, 출시 판정 · 판매 예측 아님")
+    q_needs = {"q": "가설 검색 뒤의 **핵심 불편**은 무엇입니까?",
+               "how": "논브랜드 상위 묶음 검색어를 고객 니즈 스킬에 넘겨 불편 유형으로 묶습니다.",
+               "branches": ["가설과 맞으면: 가설 문장을 유지하고 해당 층을 검증 대상으로 둡니다",
+                            "다르면: 가설 문장을 재설정하고 층 시드를 다시 정합니다"],
+               "skill": "find-customer-needs", "pass": "층별 신호 표의 논브랜드 상위 묶음 검색어와 검색량",
+               "cost": "크레딧 소요(연계 스킬 견적 확인)"}
+    q_dead = {"q": "**신호 없는 표현**을 바꾸면 수요가 잡힙니까?",
+              "how": "대체 표현 시드로 1단 존재 확인을 다시 조회합니다.",
+              "branches": ["잡히면: 그 표현으로 층 시드를 교체하고 다시 집계합니다",
+                           "잡히지 않으면: 그 층을 검색 신호 없음으로 확정합니다"],
+              "skill": "", "pass": "", "cost": "크레딧 소요(시드당 1단 조회)"}
+    if not live:
+        return {"thesis": "가설 검색어에서 인용할 수 있는 검색 신호가 없습니다.",
+                "situation": ["검색량이 관측된 층 없음 (미검토 프록시 층 제외)"],
+                "checks": ["Q1 대체 표현 시드의 검색 신호 여부", "Q2 가설 검색 뒤의 핵심 불편 유형"],
+                "risks": risks[:3], "questions": [q_dead, q_needs]}
+    decided = [x for x in live if x["direction"] in ("상승", "하락")]
+    F = max(decided or live, key=lambda x: (x["volume_lo"], x["volume_hi"]))
+    L_, d = F["layer"], F["direction"]
+    med = f"{F['yoy_median']:+.0%}" if F["yoy_median"] != "" else ""
+    if d in ("상승", "하락"):
+        verb = "늘고" if d == "상승" else "줄고"
+        thesis = f"«{L_}» 층 검색이 전년 동기 대비 {verb} 있습니다(중앙값 {med})."
+        if len(thesis) > THESIS_MAX:
+            thesis = f"방향이 판정된 1위 층 검색이 전년 동기 대비 {verb} 있습니다."
+        trend = "상승세" if d == "상승" else "하락세"
+        q1 = {"q": f"«{L_}» 층의 **{trend}**가 지속됩니까?",
+              "how": "해당 층 묶음 검색어를 추세 스킬에 넘겨 최근 월의 증감이 이어지는지 봅니다.",
+              "branches": [f"지속되면: «{L_}» 층을 제품 컨셉 검증 대상으로 확정합니다",
+                           "꺾이면: 일시적 관심으로 분류하고 다른 층을 다시 봅니다"],
+              "skill": "spot-trends",
+              "pass": f"층별 신호 표의 «{L_}» 층 묶음 검색어와 데이터 기준월 {ref or '미확인'}",
+              "cost": "크레딧 소요(연계 스킬 견적 확인)"}
+        if len(q1["q"].replace("**", "")) > CHIP_MAX:
+            q1["q"] = f"1위 층의 **{trend}**가 지속됩니까?"
+    else:
+        thesis = (f"«{L_}» 층 검색은 관측되나 증감 방향이 엇갈립니다." if d == "혼조"
+                  else f"«{L_}» 층 검색은 관측되나 증감 방향은 판정 불가입니다.")
+        if len(thesis) > THESIS_MAX:
+            thesis = "검색 신호는 관측되나 층별 증감 방향은 판정 불가입니다."
+        q1 = {"q": "**검색량 1위 층**의 증감 방향은 무엇입니까?",
+              "how": "판정 가능 묶음이 부족한 층의 검색어를 추세 스킬에 넘겨 월별 증감을 봅니다.",
+              "branches": ["방향이 나오면: 그 층을 기준으로 핵심 판단을 다시 씁니다",
+                           "나오지 않으면: 수요 존재까지만 인용하고 방향은 미확인으로 둡니다"],
+              "skill": "spot-trends",
+              "pass": f"층별 신호 표의 «{L_}» 층 묶음 검색어와 데이터 기준월 {ref or '미확인'}",
+              "cost": "크레딧 소요(연계 스킬 견적 확인)"}
+    situation = []
+    for x in sorted(live, key=lambda x: -x["volume_lo"])[:3]:
+        m = (f", 전년 동기 대비 중앙값 {x['yoy_median']:+.0%}" if x["yoy_median"] != "" and x["direction"] in ("상승", "하락") else "")
+        situation.append(f"«{x['layer']}» 층 검색량 하한 {x['volume_lo']:,} ~ 상한 {x['volume_hi']:,}건 · {x['direction']}{m}")
+    questions = [q1, q_needs] + ([q_dead] if dead else [])
+    checks = [f"Q1 «{L_}» 층 증감 방향의 지속 여부", "Q2 가설 검색 뒤의 핵심 불편 유형"] \
+        + (["Q3 대체 표현 시드의 검색 신호 여부"] if dead else [])
+    return {"thesis": thesis, "situation": situation, "checks": checks, "risks": risks[:3], "questions": questions}
+
+
+def answer_lines(ans):
+    L = ["", "## 전략적 핵심 판단", "", f"**{ans['thesis']}**", "", "## 경영진 요약", ""]
+    for title, k in (("현황", "situation"), ("우선 검증 과제", "checks"), ("핵심 리스크", "risks")):
+        L += [f"**{title}**", ""] + [f"- {x}" for x in ans[k]] + [""]
+    L += ["## 후속 검증 과제", ""]
+    for i, q in enumerate(ans["questions"], 1):
+        L += [f"### Q{i}. {q['q']}", "", f"- 검증 방법: {q['how']}", "- 판단 기준:"]
+        L += [f"  - {b}" for b in q["branches"]]
+        if q["skill"]:
+            L.append(f"- 연계 스킬: `{q['skill']}` · 인계 항목: {q['pass']}")
+        L += [f"- 비용: {q['cost']}", ""]
+    return L
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--universe", required=True, help="build_universe.py 산출 CSV")
@@ -320,46 +434,45 @@ def main():
         return f"{x:.0%}" if x != "" else "-"
 
     lines = [
-        f"# 수요 신호 카드 — {a.idea}",
+        f"# 수요 신호 카드 · {a.idea}",
         "",
         f"- 데이터 기준월 {ref or '[데이터 공백]'} / 조회일 {a.queried_at} / 지연 "
         f"{f'약 {lag}개월' if lag is not None else '[데이터 공백]'} (기준월은 응답의 최신 월에서 읽었습니다)",
-        f"- 전년 대비 창: {'마지막 달 포함 (yoy) — 잠정' if a.include_last_month else '마지막 달 제외 (yoy_ex_last_month)'}"
-        f" · 게이트도 같은 창의 전년 동기({prev_win or '-'}) 3개월 합으로 판정",
+        f"- 전년 동기 대비 비교 창: {'마지막 달 포함 · 잠정' if a.include_last_month else '마지막 달 제외'}"
+        f" · 게이트도 같은 창의 전년 동기({prev_win or '-'}) 3개월 검색량으로 판정",
         f"- 마지막 달 미완결 의심(T2): 2단 조회 {len(t2_rows)}행 중 {len(t2_suspect)}행"
         + (f" ({', '.join(t2_suspect[:5])}{' …' if len(t2_suspect) > 5 else ''})" if t2_suspect else "")
         + (" · 기본 창이 마지막 달을 빼므로 판정에는 들어가지 않습니다" if not a.include_last_month else " · 포함 창이라 잠정"),
-        f"- [가정] 방향 판정 게이트: 전년 동기 3개월 합 ≥ {a.gate:,}건 · 층당 판정 가능 그룹 ≥ {a.min_groups}",
-        f"- 방향 판정에서 뺀 그룹 (T4·T6): 게이트 미달 {n_gated} · 계산 불가(결측 월) {n_nc} · 2단 조회 밖 {n_ns2} "
+        f"- [가정] 방향 판정 게이트: 전년 동기 3개월 검색량 {a.gate:,}건 이상 · 층당 판정 가능 묶음 {a.min_groups}개 이상",
+        f"- 방향 판정에서 뺀 묶음(T4 · T6): 게이트 미달 {n_gated} · 계산 불가(결측 월) {n_nc} · 2단 조회 밖 {n_ns2} "
         "[데이터 공백]",
-        f"- 표기변형 그룹 {len(G)}개 (행 {len(uni_all)}개 · 변형이 2개 이상 걸려 하한≠상한인 그룹 {multi}개). "
-        "볼륨은 하한(그룹 내 최댓값: 변형이 같은 검색의 중복일 때) ~ 상한(그룹 내 합: 서로 다른 검색일 때)입니다. "
-        "응답은 어느 쪽인지 알려주지 않습니다(계약 T5)",
-        f"- [추정] 같은 검색의 중복 {n_dup}행(볼륨 {int(dup_vol):,}건)은 한 번만 셌습니다. 시계열 또는 1단 지표가 "
-        "완전히 같은 행(어순·복수형 변형 포함)입니다",
-        f"- [추정] 어순 변형 {len(order_pairs)}쌍은 시계열이 달라 별개 검색으로 셌습니다"
+        f"- 표기변형 묶음 {len(G)}개(검색어 {len(uni_all)}행 · 변형이 2개 이상이라 하한과 상한이 다른 묶음 {multi}개)",
+        "- 검색량은 하한(묶음 최댓값: 변형이 같은 검색의 중복일 때) ~ 상한(묶음 합: 서로 다른 검색일 때)입니다.",
+        "- 응답은 어느 쪽인지 알려주지 않습니다(계약 T5).",
+        f"- [추정] 같은 검색의 중복 {n_dup}행(검색량 {int(dup_vol):,}건)은 한 번만 집계했습니다. 월별 추이 또는 1단 지표가 "
+        "완전히 같은 행(어순 · 복수형 변형 포함)입니다.",
+        f"- [추정] 어순 변형 {len(order_pairs)}쌍은 월별 추이가 달라 별개 검색으로 집계했습니다"
         + (f" (예: {' / '.join(order_pairs[0])})" if order_pairs else ""),
-        f"- [추정] 그룹 기준 볼륨 합(최근 12개월) 하한 {int(total_lo):,} ~ 상한 {int(total_hi):,}건 · "
+        f"- [추정] 묶음 기준 최근 12개월 검색량 하한 {int(total_lo):,} ~ 상한 {int(total_hi):,}건 · "
         f"논브랜드 하한 {int(nb_lo):,} ~ 상한 {int(nb_hi):,}건 "
         f"(비중 하한 기준 {nb_lo / total_lo:.1%} · 상한 기준 {nb_hi / total_hi:.1%})" if total_lo else
-        "- [데이터 공백] 볼륨이 관측된 그룹이 없습니다. «시장 없음»이 아니라 «검색 신호 없음»입니다",
+        "- [데이터 공백] 검색량이 관측된 묶음이 없습니다. «시장 없음»이 아니라 «검색 신호 없음»입니다.",
         "- [추정] 논브랜드 비중은 **가설 시드에서 확장한 키워드 공간 안**의 비중입니다. 시드가 논브랜드 표현이라 "
-        "브랜드 검색이 덜 들어오므로 높게 나오는 쪽으로 치우칩니다. 카테고리 전체가 브랜드에 덜 잠겼다는 뜻이 아닙니다",
-        "- 순위는 하한 기준입니다. 전년 대비는 2단 조회 대표 행 하나의 값이라 하한 기준이며, 상한 시계열은 없습니다",
+        "높게 나오는 쪽으로 치우치며, 카테고리 전체의 브랜드 집중도를 뜻하지 않습니다.",
+        "- 순위는 하한 기준입니다. 전년 동기 대비는 2단 조회 대표 행 하나의 값이라 하한 기준입니다.",
     ]
     if layer_flips or brand_flips:
         lines.append("- ⚠️ 상한 기준에서 순위가 뒤집힙니다: "
                      + " · ".join(([f"층: {', '.join(layer_flips)}"] if layer_flips else [])
                                   + ([f"브랜드: {', '.join(brand_flips)}"] if brand_flips else []))
-                     + " (표기변형을 중복으로 보느냐 별개 검색으로 보느냐에 따라 순서가 달라집니다. 한쪽으로 단정하지 않습니다)")
+                     + ". 표기변형을 중복으로 보는지에 따라 순서가 달라지므로 한쪽으로 단정하지 않습니다.")
     if no_brands:
-        lines.append("- ⚠️ 브랜드 사전이 비어 있습니다. 논브랜드 비중이 과대평가됩니다. 상위 볼륨에서 채웁니다")
+        lines.append("- ⚠️ 브랜드 사전이 비어 있어 논브랜드 비중이 과대평가됩니다. 상위 검색어에서 브랜드를 채웁니다.")
     if not a.layers:
-        lines.append("- ⚠️ 층 사전(--layers)을 주지 않았습니다. 동음이의·무관 검색 제외와 프록시 검토 표시가 빠졌습니다")
+        lines.append("- ⚠️ 층 사전을 주지 않아 동음이의 · 무관 검색 제외와 프록시 검토 표시가 빠졌습니다.")
     for x in proxy_layers:
-        lines.append(f"- ⚠️ {x['layer']} 층은 미검토 프록시가 좌우합니다({x['proxy_flag']} · 하한 볼륨의 "
-                     f"{pct(x['unreviewed_proxy_share_lo'])}). 이 층의 볼륨·방향은 인용하지 않습니다. "
-                     "확장 반환을 검토해 exclude 또는 reviewed에 적고 다시 돌립니다")
+        lines.append(f"- ⚠️ {x['layer']} 층은 미검토 프록시가 좌우합니다({x['proxy_flag']} · 하한 검색량의 "
+                     f"{pct(x['unreviewed_proxy_share_lo'])}). 이 층의 검색량 · 방향은 인용하지 않습니다.")
     if seedchk is not None:
         dead = seedchk.get("dead", [])
         lines += ["", "## 죽은 시드 (1단 존재 확인)", ""]
@@ -369,33 +482,33 @@ def main():
             for d in dead:
                 lines.append(f"| {d['seed']} | {d.get('layer', '')} | {d['status']} [데이터 공백] |")
             lines.append("")
-            lines.append(f"- 죽은 시드 {len(dead)}개는 **검색 신호 없음 [데이터 공백]**입니다. «시장 없음»이 아닙니다. "
-                         "신조어·표현 차이·B2B일 수 있습니다. 확장(intent_finder)에 넣지 않았습니다(1단에서는 과금됐습니다)")
+            lines.append(f"- 죽은 시드 {len(dead)}개는 **검색 신호 없음 [데이터 공백]**이며, «시장 없음»이 아닙니다.")
+            lines.append("- 신조어 · 표현 차이 · B2B 수요일 수 있습니다. 연관 검색어 확장에서 제외했습니다(1단 조회 비용은 발생).")
         else:
             lines.append("- 죽은 시드 없음")
         for l in seedchk.get("silent_layers", []):
-            lines.append(f"- {l} 층: 시드 전멸 — **검색 신호 없음 [데이터 공백]**")
+            lines.append(f"- {l} 층: 시드 전멸, **검색 신호 없음 [데이터 공백]**")
         if seedchk.get("respelled"):
-            lines.append("- 응답 표기가 요청과 달랐던 시드(canonical 대조로 살아 있음 판정): "
+            lines.append("- 응답 표기가 요청과 달랐던 시드(표기 대조로 살아 있음 판정): "
                          + " · ".join(f"{r['seed']} → {', '.join(r['returned_as'])}" for r in seedchk["respelled"]))
     exl = [(r, why) for v in excl.values() for r, why in v]
     if exl:
-        lines += ["", "## 제외한 검색 (동음이의·무관 — 층 사전 exclude)", "",
-                  "| 키워드 | 볼륨(건) | 사유 |", "|---|---:|---|"]
+        lines += ["", "## 제외한 검색 (동음이의·무관 · 층 사전 제외 규칙)", "",
+                  "| 키워드 | 검색량(건) | 사유 |", "|---|---:|---|"]
         for r, why in sorted(exl, key=lambda t: -(num(t[0].get("volume_total")) or 0))[:15]:
             lines.append(f"| {r['keyword']} | {int(num(r.get('volume_total')) or 0):,} | {why} |")
     if calls:
         lines.append("")
         lines.append("## 확장 호출 절단 기록")
         lines.append("")
-        lines.append("| 호출 | 요청 limit | 반환 | 판정 |")
+        lines.append("| 호출 | 조회 한도 | 반환 수 | 판정 |")
         lines.append("|---|---:|---:|---|")
         for c in calls:
             lines.append(f"| {c['file']} | {c['limit'] if c['limit'] is not None else '-'} | {c['returned']} | "
-                         f"{'절단 — 볼륨은 하한' if c['truncated'] else '미절단'} |")
+                         f"{'절단 · 검색량은 하한' if c['truncated'] else '미절단'} |")
     lines += ["", "## 층별 신호", "",
-              "| 층 | 그룹 | 볼륨(건) [추정] 하한 ~ 상한 | 순위 하한/상한 | 논브랜드 비중 하한 ~ 상한 | "
-              "판정 가능 | 게이트 미달 | 계산 불가 | 전년 대비 중앙값 | 상승 비율 | 방향 |",
+              "| 층 | 묶음 | 검색량(건) [추정] 하한 ~ 상한 | 순위 하한/상한 | 논브랜드 비중 하한 ~ 상한 | "
+              "판정 가능 | 게이트 미달 | 계산 불가 | 전년 동기 대비 중앙값 | 상승 비율 | 방향 |",
               "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
     for x in layers:
         med = f"{x['yoy_median']:+.0%}" if x["yoy_median"] != "" else "-"
@@ -403,7 +516,7 @@ def main():
         flip = " ⚠️" if x["rank_flip"] else ""
         vol = (f"하한 {x['volume_lo']:,} ~ 상한 {x['volume_hi']:,}" if x["volume_lo"]
                else "검색 신호 없음 [데이터 공백]")
-        d = x["direction"] + (" ⚠️ 미검토 프록시 — 인용 금지" if x["proxy_flag"] else "")
+        d = x["direction"] + (" ⚠️ 미검토 프록시 · 인용 금지" if x["proxy_flag"] else "")
         lines.append(f"| {x['layer']} | {x['groups']} | {vol} | "
                      f"{x['rank_lo']}/{x['rank_hi']}{flip} | "
                      f"{pct(x['nonbrand_share_lo'])} ~ {pct(x['nonbrand_share_hi'])} | "
@@ -411,7 +524,7 @@ def main():
                      f"{med} | {rs} | {d} |")
     if brows:
         lines += ["", "## 브랜드 집중도 (검색량 기준 근사)", "",
-                  "| 브랜드 | 그룹 | 볼륨(건) [추정] 하한 ~ 상한 | 순위 하한/상한 | 브랜드 볼륨 중 비중 하한 ~ 상한 |",
+                  "| 브랜드 | 묶음 | 검색량(건) [추정] 하한 ~ 상한 | 순위 하한/상한 | 브랜드 검색량 중 비중 하한 ~ 상한 |",
                   "|---|---:|---:|---:|---:|"]
         for b in brows[:10]:
             flip = " ⚠️" if b["rank_flip"] else ""
@@ -419,14 +532,15 @@ def main():
                          f"{b['rank_lo']}/{b['rank_hi']}{flip} | "
                          f"{pct(b['share_of_brand_volume_lo'])} ~ {pct(b['share_of_brand_volume_hi'])} |")
     lines += ["", "## 라벨", "",
-              "- [실제 데이터] 행 단위 볼륨·전년 대비 값 (monthly_volume 직접 계산)",
-              "- [추정] 층 배정(규칙 사전)·방향 판정·브랜드 집중도 · 표기변형 그룹 하한(최댓값)·상한(합) 볼륨과 "
-              "그로부터의 비중·순위(규칙 기반 집계: 비중은 각자의 분모로 나눔) · 같은 검색의 중복 판정 · "
+              "- [실제 데이터] 검색어별 검색량 · 전년 동기 대비 값(월별 검색량 직접 계산)",
+              "- [추정] 층 배정(규칙 사전) · 방향 판정 · 브랜드 집중도 · 표기변형 묶음 하한(최댓값) · 상한(합) 검색량과 "
+              "그로부터의 비중 · 순위(규칙 기반 집계, 비중은 각자의 분모로 나눔) · 같은 검색의 중복 판정 · "
               "동음이의 제외(사람 검토 규칙)",
-              "- [가정] 게이트·최소 그룹 수·방향 임계(중앙값 부호 + 상승 비율 60%/40%) · 미검토 프록시 임계 50%",
-              "- [데이터 공백] 죽은 시드 · 판정 불가 층 · 계산 불가(결측 월) · 게이트 미달 · 2단 조회 밖 그룹",
+              "- [가정] 게이트 · 최소 묶음 수 · 방향 임계(중앙값 부호 + 상승 비율 60%/40%) · 미검토 프록시 임계 50%",
+              "- [데이터 공백] 죽은 시드 · 판정 불가 층 · 계산 불가(결측 월) · 게이트 미달 · 2단 조회 밖 묶음",
               "",
               "검색 수요는 관심 신호입니다. 이 카드는 출시 여부 판정도 판매 예측도 아닙니다."]
+    lines += answer_lines(answer_step(layers, brows, truncated, seedchk, n_gated, n_nc, layer_flips, ref))
     if a.card:
         open(a.card, "w", encoding="utf-8").write("\n".join(lines) + "\n")
 

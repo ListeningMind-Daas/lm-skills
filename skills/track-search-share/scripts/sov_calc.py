@@ -53,6 +53,138 @@ NOT_COLLECTED = "미수집"
 NOT_RETURNED = "미반환"
 
 
+# ── 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제 (consulting-voice.md §2 · §3 · 2026-12-13 사용자 결정)
+#    숫자는 이 스크립트가 계산한 값만 쓴다. 길이: 핵심 판단 60자 · 과제 이름 30자 · 질문 32자(** 제외).
+THESIS_MAX, TASK_MAX, QUESTION_MAX = 60, 30, 32
+CATALOG = "https://lm-skill-catalog.vercel.app/skills/{}/"
+
+
+def fit(cands, n):
+    """후보 문장 중 n자 이하인 첫 문장(질문은 ** 를 빼고 센다). 모두 길면 마지막 후보."""
+    for c in cands:
+        if c and len(c.replace("**", "")) <= n:
+            return c
+    return cands[-1]
+
+
+def answer_lines(ans):
+    """ans = {thesis, tag, situation[], action[], risks[], tasks[{id,title,scope,kpi,scale,stop}],
+    questions[{id,q,how,branches,skill,pass}]} → 마크다운 줄."""
+    L = ["## 핵심 판단과 실행 과제", "",
+         "### 전략적 핵심 판단", "", f"**{ans['thesis']}**", ""]
+    if ans.get("tag"):
+        L += [f"- 근거 수준: {ans['tag']}", ""]
+    L += ["### 경영진 요약", ""]
+    for head, key in (("현황", "situation"), ("우선 실행 과제", "action"), ("핵심 리스크", "risks")):
+        L += [f"**{head}**", ""] + [f"- {x}" for x in ans[key][:3]] + [""]
+    L += ["### 실행 과제", "",
+          "| ID | 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
+          "|---|---|---|---|---|---|"]
+    for t in ans["tasks"]:
+        L.append(f"| {t['id']} | {t['title']} | {t['scope']} | {t['kpi']} | {t['scale']} | {t['stop']} |")
+    L += ["", "### 후속 검증 과제", ""]
+    for q in ans["questions"]:
+        L += [f"- **{q['id']}** {q['q']}",
+              f"  - 검증 방법: {q['how']}",
+              f"  - 판단 기준: {q['branches']}",
+              f"  - 연계 스킬: [`{q['skill']}`]({CATALOG.format(q['skill'])}) · 인계 항목: {q['pass']}"]
+    L += ["", "본 판단은 검색 관심 지표에 근거한 가설이며, 판매 · 매출 · 광고 성과는 포함하지 않았습니다."]
+    return L
+
+
+def sov_answer(a, out, brands, flips, has_series, ref, end):
+    """점유 리포트 마지막 절(답 · 과제 · 후속 질문). 자사(--focus)가 없으면 점유 변화가 가장 큰 브랜드가 주목할 변화다."""
+    by = {r["bucket"]: r for r in out}
+    moved = [b for b in brands if by[b]["share_change_pp"] != ""]
+    if a.focus:
+        F = a.focus
+    elif moved:
+        F = max(moved, key=lambda b: abs(by[b]["share_change_pp"]))
+    else:
+        F = min(brands, key=lambda b: by[b]["rank_lo"])
+    r = by[F]
+    pp, prov, st = r["share_change_pp"], r["share_change_provisional"], r["share_change_status"]
+    if not has_series:
+        case = "base"
+    elif pp == "":
+        case = "gated"
+    elif prov:
+        case = "provisional"
+    elif pp < 0:
+        case = "down"
+    elif pp > 0:
+        case = "up"
+    else:
+        case = "flat"
+    w = a.window
+    thesis = fit({
+        "base": [f"{F} 12개월 점유율 기준선을 고정하고 전년 동기 비교부터 진행합니다.", "12개월 점유율 기준선 고정과 전년 동기 비교부터 진행합니다."],
+        "gated": [f"{F} 점유 변화는 기준 미달로, 12개월 점유율 기준선부터 고정합니다.", "점유 변화는 기준 미달로, 12개월 기준선부터 고정합니다."],
+        "provisional": [f"{F} 점유 변화는 잠정으로, 마지막 달 확정 후 재집계로 판정합니다.", "점유 변화는 잠정으로, 마지막 달 확정 후 재집계로 판정합니다."],
+        "down": [f"{F} 점유율 하락 구간의 브랜드 검색 대응부터 파일럿합니다.", "점유율 하락 구간의 브랜드 검색 대응부터 파일럿합니다."],
+        "up": [f"{F} 점유율 상승을 이끄는 검색의 확대 여부부터 검증합니다.", "점유율 상승을 이끄는 검색의 확대 여부부터 검증합니다."],
+        "flat": [f"{F} 점유율은 전년 동기 수준으로, 기준선 모니터링을 유지합니다.", "점유율은 전년 동기 수준으로, 기준선 모니터링을 유지합니다."],
+    }[case], THESIS_MAX)
+    situation = [f"{F} 카테고리 점유율 하한 기준 {r['sov_pct_lo']}% · 상한 기준 {r['sov_pct_hi']}% (최근 12개월)"]
+    if pp != "":
+        situation.append(f"{F} 점유율 전년 동기 {w}개월 대비 {pp:+.1f}%p ({r['share_prev_year_pct']}%→{r['share_recent_pct']}%)"
+                         + (" · 잠정" if prov else ""))
+    else:
+        situation.append(f"{F} 전년 동기 {w}개월 비교 미반영 ({'월별 시계열 미조회' if not has_series else st})")
+    g = by[GENERIC]
+    situation.append(f"논브랜드 비중 하한 기준 {g['sov_pct_lo']}% · 상한 기준 {g['sov_pct_hi']}%")
+    t1 = {
+        "base": dict(title="전년 동기 점유 변화 재집계", scope="2단 조회 대상 검색어", kpi=f"브랜드별 전년 동기 {w}개월 대비 점유 변화(%p)",
+                     scale="점유 변화가 계산될 경우 대응 과제로 확대", stop="기준 미달일 경우 12개월 점유율로만 판정"),
+        "gated": dict(title="12개월 점유율 기준선 고정", scope=f"{F} · 비교 브랜드 전체", kpi="최근 12개월 카테고리 점유율",
+                      scale="전년 동기 검색량이 기준을 넘을 경우 변화 판정으로 확대", stop="기준 미달이 유지될 경우 기준선만 모니터링"),
+        "provisional": dict(title="마지막 달 확정 후 재집계", scope=f"{F} · 잠정 표시 브랜드", kpi=f"전년 동기 {w}개월 대비 점유 변화 부호",
+                            scale="두 집계 방식의 부호가 같을 경우 판정 확정", stop="부호가 계속 갈릴 경우 방향 판정 보류"),
+        "down": dict(title=fit([f"{F} 브랜드 검색 대응 파일럿", "브랜드 검색 대응 파일럿"], TASK_MAX), scope=f"{F} 브랜드 · 모델 검색",
+                     kpi=f"{F} 카테고리 점유율 (전년 동기 {w}개월 대비)",
+                     scale="하락폭이 줄어들 경우 단계적 확대", stop="하락폭이 유지될 경우 현행으로 원복"),
+        "up": dict(title=fit([f"{F} 상승 검색 광고 확대 파일럿", "상승 검색 광고 확대 파일럿"], TASK_MAX), scope=f"{F} 점유율 상승 검색",
+                   kpi=f"{F} 카테고리 점유율 (전년 동기 {w}개월 대비)",
+                   scale="점유율 상승이 유지될 경우 단계적 확대", stop="점유율이 전년 동기 수준으로 돌아갈 경우 현행으로 원복"),
+        "flat": dict(title="점유율 기준선 모니터링", scope="비교 브랜드 전체", kpi="카테고리 점유율 · 브랜드 간 점유율",
+                     scale="점유 변화의 부호가 바뀔 경우 대응 과제로 확대", stop="변화가 없을 경우 현행 기준 유지"),
+    }[case]
+    tasks = [dict(id="A1", **t1)]
+    trunc = [b for b in brands if by[b]["variant_list_truncated"] == "yes"]
+    uncollected = [b for b in brands if by[b]["brand_only_volume"] in (NOT_COLLECTED, NOT_RETURNED)]
+    if flips or trunc or uncollected:
+        tasks.append(dict(id="A2", title="브랜드 사전 · 표기변형 보강 후 재집계",
+                          scope=" · ".join(x for x, on in (("순위 뒤집힘", flips), ("표기변형 목록 절단", trunc),
+                                                          ("브랜드 단독 검색 미수집", uncollected)) if on) + " 브랜드",
+                          kpi="순위 뒤집힘 브랜드 수 · 분모 밖 검색량",
+                          scale="보강 후 하한 · 상한 순위가 같을 경우 순위 판정 확정", stop="보강 후에도 뒤집힐 경우 순위 판정 보류"))
+    risks = ["검색량 기준 근사, 판매 점유율 미반영"]
+    if has_series:
+        risks.append(f"점유 변화는 대표 행 기준(하한 기준), 기준월 {ref}")
+    if flips:
+        risks.append(f"순위 뒤집힘 {len(flips)}개 브랜드 (표기변형 판정에 따른 민감도)")
+    elif any(by[b]["share_change_provisional"] for b in brands):
+        risks.append("마지막 달 처리에 따라 방향이 갈리는 브랜드 있음 (잠정)")
+    else:
+        risks.append("브랜드 사전 구성에 따른 민감도")
+    qs = [
+        dict(id="Q1", q="점유 변화가 **월별로도 같은 방향**입니까?",
+             how="같은 브랜드 사전으로 월별 점유율 · 전년 동월 대비 변화 재집계 (크레딧 소요)",
+             branches="같은 방향일 경우 A1 유지 · 월마다 갈릴 경우 A1 보류 후 월간 경고로 판정",
+             skill="benchmark-competitors", **{"pass": "브랜드 사전(themes.json) · 카테고리 경계 · 국가"}),
+        dict(id="Q2", q=fit([f"{F} 검색 뒤 **경쟁 브랜드로 이탈**합니까?", "브랜드 검색 뒤 **경쟁 브랜드로 이탈**합니까?"], QUESTION_MAX),
+             how=f"{F} 브랜드 검색어 상위 검색의 다음 검색 경로 표본 조회 (크레딧 소요)",
+             branches="이탈 비중이 클 경우 A1 적용 대상을 이탈 지점으로 재설정 · 작을 경우 A1 유지",
+             skill="trace-search-journey", **{"pass": f"{F} 브랜드 검색어 상위 3개 · 국가"}),
+        dict(id="Q3", q=fit([f"{F} 검색은 **어떤 목적**으로 찾습니까?", "브랜드 검색은 **어떤 목적**으로 찾습니까?"], QUESTION_MAX),
+             how="브랜드 검색어의 앞뒤 검색과 검색 결과 화면 대조 (크레딧 소요)",
+             branches="비교 · 구매 목적일 경우 A1 유지 · 정보 탐색 목적일 경우 A1 콘텐츠 형식 재설정",
+             skill="read-search-context", **{"pass": f"{F} 브랜드 검색어 상위 1개 · 국가"}),
+    ]
+    return dict(thesis=thesis, tag=("가설 기반 파일럿 · 사내 지표 검증" if case in ("down", "up") else "검색 관심 지표 기반 · 사내 지표 검증"),
+                situation=situation, action=[f"{t['id']} {t['title']}" for t in tasks], risks=risks, tasks=tasks, questions=qs)
+
+
 def load(path):
     o = json.load(open(path, encoding="utf-8"))
     return o["data"] if isinstance(o, dict) and "data" in o else o
@@ -128,6 +260,9 @@ def main():
     ap.add_argument("--queried-at", default=date.today().isoformat())
     ap.add_argument("-o", "--out", default="sov_keywords.csv")
     ap.add_argument("--brand-out", default="sov_brands.csv")
+    ap.add_argument("--focus", help="자사 브랜드(답 단계의 대상). 없으면 점유 변화가 가장 큰 브랜드 = 주목할 변화")
+    ap.add_argument("--answer-out", help="리포트 마지막 절(핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제) md 경로. "
+                                         "기본: --brand-out 옆 sov_answer*.md")
     a = ap.parse_args()
 
     cfg = json.load(open(a.themes, encoding="utf-8"))
@@ -146,6 +281,8 @@ def main():
     # brand_models에만 있는 브랜드(짧은 이름 — '일리'⊂'데일리')도 버킷이다. 이름 부분일치로는 잡지 않는다
     model_only_brands = [b for b in models if b not in name_brands]
     brands = name_brands + model_only_brands
+    if getattr(a, "focus", None) and a.focus not in brands:
+        sys.exit(f"--focus «{a.focus}»가 브랜드 사전(brands · brand_models)에 없다")
     if not brands:
         sys.exit("brands가 비어 있다 — 전부 논브랜드로 잡혀 점유 계산이 무의미하다")
     bcanon = {b: canon(b) for b in brands}
@@ -522,6 +659,11 @@ def main():
         w = csv.DictWriter(f, fieldnames=kcols, extrasaction="ignore"); w.writeheader(); w.writerows(rows)
     with open(a.brand_out, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=list(out[0].keys())); w.writeheader(); w.writerows(out)
+    bo = pathlib.Path(a.brand_out)
+    answer_path = pathlib.Path(a.answer_out) if a.answer_out else bo.with_name(
+        bo.stem.replace("sov_brands", "sov_answer") + ".md" if "sov_brands" in bo.stem else bo.stem + "_answer.md")
+    answer_path.write_text("\n".join(answer_lines(sov_answer(a, out, brands, flips, bool(series), ref, end))) + "\n",
+                           encoding="utf-8")
 
     # ── 사람이 읽는 요약
     rng = lambda lo, hi: f"하한 {lo:,.0f} ~ 상한 {hi:,.0f}"
@@ -655,7 +797,7 @@ def main():
         print(f"2단(all) 조회 대상 {len(targets)}개 → {len(targets) * 10:,}크레딧 "
               f"(카테고리 안 볼륨의 하한 기준 {pct(cov, denom['lo'])}% · 상한 기준 {pct(cov, denom['hi'])}% 커버) "
               f"→ {a.series_targets}")
-    print(f"\n→ {a.out} · {a.brand_out}")
+    print(f"\n→ {a.out} · {a.brand_out} · {answer_path}")
 
 
 if __name__ == "__main__":

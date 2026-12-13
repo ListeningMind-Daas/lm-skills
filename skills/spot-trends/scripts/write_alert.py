@@ -31,19 +31,19 @@ def num(v, fmt="{:,}"):
     try:
         return fmt.format(int(float(v)))
     except (TypeError, ValueError):
-        return "—"
+        return "-"
 
 
 def pct(v):
-    return f"{float(v):+.0%}" if v not in ("", None) else "—"
+    return f"{float(v):+.0%}" if v not in ("", None) else "-"
 
 
 def pp(r):
-    return f"{float(r['accel']) * 100:+.0f}" if r["accel"] else f"— ({r['accel_note'] or '계산 불가'})"
+    return f"{float(r['accel']) * 100:+.0f}" if r["accel"] else (f"계산 불가({r['accel_note']})" if r["accel_note"] else "계산 불가")
 
 
 def issue_cell(r):
-    return f"{r['issue_score']} · {r['issue_n_dates']}일" if r.get("issue_score") else "—"
+    return f"{r['issue_score']} · {r['issue_n_dates']}일" if r.get("issue_score") else "-"
 
 
 def read_refmonth(path):
@@ -63,10 +63,10 @@ def read_refmonth(path):
 
 def meta_lines(meta):
     """수집 사실 — issue_candidates.py가 기록한 값만 옮긴다(P2)."""
-    L = ["", "## 수집 사실 (trend_finder · 스크린)", ""]
+    L = ["", "## 수집 사실 (급상승 이슈 조회 · 검색량 스크린)", ""]
     for c in meta.get("calls", []):
         L.append(f"- «{c['seed']}» {c['period']}일: 반환 {c['returned']}건 · 범위 안 {c['in_scope']}건 · 매칭 total "
-                 f"{c['total'] if c['total'] is not None else '—'} · limit {c['limit']} · cost_detail {c['cost']} [실제 데이터]")
+                 f"{c['total'] if c['total'] is not None else '-'} · limit {c['limit']} · 호출 비용 {c['cost']} [실제 데이터]")
     for n in meta.get("notes", []):
         if "반환" in n and "범위 안" in n and "절단" not in n:
             continue          # 호출 줄과 같은 내용
@@ -74,14 +74,14 @@ def meta_lines(meta):
     L.append(f"- {meta['credit']['line']}")
     ex = meta.get("excluded") or []
     if ex:
-        L.append(f"- 범위 밖 제외 {len(ex)}개 (STEP 2 · --exclude — keyword_info로 보내지 않음): "
+        L.append(f"- 범위 밖 제외 {len(ex)}개 (STEP 2 · --exclude · 검색량 미조회): "
                  + ", ".join(ex[:12]) + (f" 외 {len(ex) - 12}개" if len(ex) > 12 else ""))
     if meta.get("seed_candidates"):
         L.append(f"- 시드 자체를 후보에 포함: {', '.join(meta['seed_candidates'])} (--no-seed로 뺄 수 있습니다)")
     sc = meta.get("screen")
     if sc:
-        L.append(f"- {sc['summary']} · ads_metrics cost_detail {sc.get('ads_metrics_cost', '—')} · "
-                 f"all 결정식 {sc['all_credits_formula']}")
+        L.append(f"- {sc['summary']} · 검색량 스크린 호출 비용 {sc.get('ads_metrics_cost', '-')} · "
+                 f"시계열 조회 결정식 {sc['all_credits_formula']}")
         L += [f"  - {m}" for m in sc.get("merges", [])]
     return L
 
@@ -100,6 +100,7 @@ def main():
                     help="완결성 점검 없이 쓴다 — 헤더에 «미점검 [데이터 공백]»이 적힌다")
     ap.add_argument("--issue-only", help="trend_signals.py --evidence가 쓴 «이슈 신호만 · 검색량 미확인» CSV")
     ap.add_argument("--issue-meta", help="issue_candidates.py가 쓴 issue_meta.json — 수집 사실 절")
+    ap.add_argument("--gl", default="", help="분석 국가(kr · us · jp) — 후속 검증 과제의 인계 파일(next/<스킬>.json)에 적는다")
     ap.add_argument("-o", "--out", required=True)
     a = ap.parse_args()
 
@@ -128,15 +129,15 @@ def main():
     multi = {c: rs for c, rs in groups.items() if len(rs) > 1}
     graded = [r for r in R if r["grade"]]
     basis = next((r.get("grade_basis") for r in live if r.get("grade_basis")), "")
-    mode = "마지막 달 포함(요청) — 미완결 가능성 있음" if a.include_last_month else "마지막 달 제외(기본)"
+    mode = "마지막 달 포함(요청) · 미완결 가능성 있음" if a.include_last_month else "마지막 달 제외(기본)"
     n_cand = len(meta["screen"]["rows"]) if meta and meta.get("screen") else len(R)
     n_diff = sum(1 for r in live if r["diffusion"] != "")
 
-    L = [f"# Trend Alert — {a.category}", "",
+    L = [f"# 트렌드 신호 알림 · {a.category}", "",
          f"데이터 기준월 **{ref}** / 조회일 **{a.queried_at}** / 지연 **{lag(ref, a.queried_at)}개월** [실제 데이터]", "",
-         f"- 계산 창 종료월 {end} — {mode}",
+         f"- 계산 창 종료월 {end} · {mode}",
          f"- 기저 게이트 전년 동기 창 ≥ {a.gate:,}건 (가속도의 직전 창에도 적용) [가정] · 등급 절대 하한 성장률 > 0 [가정]",
-         "- 등급 기준: " + (f"**{basis}** — 백분위 대신 절대 기준 [가정]: S 성장률 ≥ 50%·지속 ≥ 6개월·가속도 ≥ 0 / "
+         "- 등급 기준: " + (f"**{basis}** · 백분위 대신 절대 기준 [가정]: S 성장률 ≥ 50%·지속 ≥ 6개월·가속도 ≥ 0 / "
                           "A ≥ 30%·≥ 3개월·가속도 > −20%p(또는 계산 불가) / B ≥ 15%·≥ 2개월"
                           if basis.startswith("절대") else "백분위 점수 S≥0.85 A≥0.70 B≥0.55 [가정]"),
          f"- 행 {len(R)} · 판정 {len(live)} · 게이트 미달 {n_gate} · 계산 불가 {n_unc} · 같은 검색의 중복 {n_dup} [데이터 공백·추정]",
@@ -144,12 +145,12 @@ def main():
          + (", ".join(f"{' / '.join(r['keyword'] for r in rs)} (전년 동기 창 하한 {int(rs[0]['group_prev_year_lo']):,} ~ "
                       f"상한 {int(rs[0]['group_prev_year_hi']):,}건 [추정])" for rs in multi.values()) or "없음"),
          f"- 두 모드 비교: 등급 보유 {sum(1 for r in R if r['grade'] or r['grade_other_mode'])}행 중 "
-         f"«잠정» {sum(1 for r in R if r['provisional'])}행 (등급·성장률 부호가 모드에 따라 달라짐 — 근거는 판정 표 비고의 "
+         f"«잠정» {sum(1 for r in R if r['provisional'])}행 (등급·성장률 부호가 모드에 따라 달라짐 · 근거는 판정 표 비고의 "
          f"«{'마지막 달 제외' if a.include_last_month else '마지막 달 포함'} 모드» 값)"]
     if a.refmonth_check:
         chk, sus, fl = read_refmonth(a.refmonth_check)
-        L.append(f"- 마지막 달({ref}) 완결성: {chk}행 검사 중 의심 {sus}행 [실제 데이터 — check_refmonth]"
-                 + (" — " + " · ".join(fl[:5]) if fl else "")
+        L.append(f"- 마지막 달({ref}) 완결성: {chk}행 검사 중 의심 {sus}행 [실제 데이터 · check_refmonth]"
+                 + (" · " + " · ".join(fl[:5]) if fl else "")
                  + (" · 판정은 마지막 달 제외 모드라 직접 영향 없음" if sus and not a.include_last_month else "")
                  + (" · ⚠️ 마지막 달 포함 모드로 판정했습니다. 의심 행의 등급은 잠정으로 읽습니다" if sus and a.include_last_month else ""))
     else:
@@ -157,24 +158,31 @@ def main():
     splits = {r["canonical"]: r["group_growth_split"] for r in R if r.get("group_growth_split")}
     if splits:
         L.append(f"- ⚠️ 같은 표기 그룹 안에서 성장률 부호가 갈리는 그룹 {len(splits)}개 [추정]: "
-                 + " · ".join(splits.values())
-                 + ". 그룹(카테고리) 전체의 상승이 아니라 표기 이동일 수 있습니다. 등급은 행 단위이므로 «○○가 뜬다»로 일반화하지 않습니다")
+                 + " · ".join(splits.values()))
+        L.append("  - 그룹(카테고리) 전체의 상승이 아니라 표기 이동일 수 있습니다 (해석).")
+        L.append("  - 등급은 행 단위이므로 «○○가 뜬다»로 일반화하지 않습니다.")
     small = len(live) < max(SMALL_POOL_ABS, SMALL_POOL_SHARE * len(R))
     if small:
-        L.append(f"- ⚠️ 판정 풀이 작습니다: {len(live)}/{len(R)}행 [가정 기준 {SMALL_POOL_ABS}행 또는 {SMALL_POOL_SHARE:.0%}]. "
-                 "등급은 이 몇 행 안의 판단입니다. 비수기 계절 품목이면 trend_signals.py --window 12로 다시 계산해 봅니다(0크레딧)")
+        L.append(f"- ⚠️ 판정 풀이 작습니다: {len(live)}/{len(R)}행 [가정 기준 {SMALL_POOL_ABS}행 또는 {SMALL_POOL_SHARE:.0%}].")
+        L.append("  - 등급은 이 몇 행 안의 판단입니다.")
+        L.append("  - 비수기 계절 품목이면 trend_signals.py --window 12로 재집계합니다(0크레딧).")
         L.append(f"- ⚠️ 확산 폭은 이번에 의미가 없습니다: 판정 {len(live)}행 안에서 토큰을 공유하는 몇 행의 비율이라 "
-                 "0·0.5·1 같은 값만 나옵니다. 등급 해석·순위에 쓰지 않습니다 [가정]")
+                 "0·0.5·1 같은 값만 나옵니다 [가정].")
+        L.append("  - 확산 폭은 등급 해석 · 순위에 쓰지 않습니다.")
     elif n_cand < WEAK_SPREAD or n_diff < len(live):
         L.append(f"- 확산 폭은 약한 근거: 후보 {n_cand}개(기준 {WEAK_SPREAD}개 [가정]) · 확산 계산된 판정 행 {n_diff}/{len(live)}"
-                 ". 확산은 후보군 안에서만 잽니다")
+                 ". 확산은 후보군 안에서만 측정합니다.")
     if a.note:
         L.append(f"- {a.note}")
     if meta:
         L += meta_lines(meta)
     L += write_tables(a, R, live, graded)
+    ans, nexts = answer_step(a, R, live, graded, meta, small, basis)
+    L += ans
     open(a.out, "w", encoding="utf-8").write("\n".join(L) + "\n")
-    print(f"→ {a.out} (판정 {len(live)}행 · 등급 {len(graded)}행 · 잠정 {sum(1 for r in R if r['provisional'])}행)")
+    written = write_next(a, nexts, ref)
+    print(f"→ {a.out} (판정 {len(live)}행 · 등급 {len(graded)}행 · 잠정 {sum(1 for r in R if r['provisional'])}행)"
+          + (f" · 인계 파일 {', '.join(written)}" if written else ""))
 
 
 GRADE_ORDER = {"S": 0, "A": 1, "B": 2}
@@ -187,12 +195,12 @@ def is_fresh(r):
     if r["gated_out"] == "게이트 미달":
         return "기저 게이트 미달"
     if r["gated_out"] == "계산 불가" and float(r["volume_prev_year_window"] or 0) == 0:
-        return "전년 동기 0 — 신생" + (f" (결측 {r['missing_in_window']}개월 포함)" if r["missing_in_window"] not in ("", "0") else "")
+        return "전년 동기 0 · 신생" + (f" (결측 {r['missing_in_window']}개월 포함)" if r["missing_in_window"] not in ("", "0") else "")
     return ""
 
 
 def write_tables(a, R, live, graded):
-    L = ["", f"## 판정 행 전체 ({len(live)}행 — 등급 유무와 관계없이)", "",
+    L = ["", f"## 판정 행 전체 ({len(live)}행 · 등급 유무와 관계없이)", "",
          "| 등급 [추정] | 키워드 | 성장률 YoY | 가속도(%p) | 지속(개월) | 확산 | 최근 창 | 전년 동기 창 | 이슈 점수 · 인덱스일 수 | 비고 |",
          "|---|---|---:|---:|---:|---:|---:|---:|---:|---|"]
     other = "마지막 달 제외" if a.include_last_month else "마지막 달 포함"
@@ -205,33 +213,34 @@ def write_tables(a, R, live, graded):
         split = f"그룹 내 부호 갈림({r['group_growth_split']})" if r.get("group_growth_split") else ""
         note = " · ".join(x for x in (r["grade_floor"], "" if r["grade"] or r["grade_floor"] else "기준 미달",
                                       prov, split, r.get("grade_basis", "")) if x)
-        L.append(f"| {r['grade'] or '—'} | {r['keyword']} | {pct(r['growth'])} | {pp(r)} | {r['persistence_months']} | "
-                 f"{r['diffusion'] or '—'} | {num(r.get('volume_window'))} | {num(r['volume_prev_year_window'])} | "
+        L.append(f"| {r['grade'] or '-'} | {r['keyword']} | {pct(r['growth'])} | {pp(r)} | {r['persistence_months']} | "
+                 f"{r['diffusion'] or '-'} | {num(r.get('volume_window'))} | {num(r['volume_prev_year_window'])} | "
                  f"{issue_cell(r)} | {note} |")
     if not live:
-        L.append("| — | 판정 행 없음 | | | | | | | | |")
+        L.append("| - | 판정 행 없음 | | | | | | | | |")
     if not graded:
-        L += ["", "등급을 받은 신호가 없습니다. 판정 행의 수치는 위 표 그대로입니다."]
+        L += ["", "- 등급을 받은 신호가 없으며, 판정 행의 수치는 위 표와 같습니다."]
     ev = [r for r in graded if r.get("issue_score")]
     if ev:
-        L += ["", "**등급 신호의 이슈 근거** (trend_finder · 구글 기반 인덱스 · 이슈는 검색량이 아님)"]
+        L += ["", "**등급 신호의 이슈 근거** (구글 기반 이슈 인덱스 · 이슈는 검색량이 아님)"]
         for r in ev:
-            L.append(f"- {r['keyword']}: 요약 {r['issue_summary_ai'] or '—'} [추정 — AI 생성 요약]"
+            L.append(f"- {r['keyword']}: 요약 {r['issue_summary_ai'] or '-'} [추정 · AI 생성 요약]"
                      + (f" · 출처 확인 문장: {r['issue_source_checked']} [실제 데이터]" if r.get("issue_source_checked") else "")
                      + (f" · 출처 {r['issue_sources'].split(' | ')[0]}" if r.get("issue_sources") else ""))
 
     fresh = [(r, is_fresh(r)) for r in R if is_fresh(r)]
-    L += ["", f"## 신생·저기저 급등 후보 ({len(fresh)}건 — 기저가 게이트 미만 · 성장률은 참고)", "",
-          f"검색량은 **측정됐습니다** [실제 데이터]. 다만 전년 동기 창이 게이트({a.gate:,}건) 미만이거나 0이라 성장률이 기저 효과로 "
-          "부풀기 때문에 **등급을 매기지 않습니다**. «신생 키워드 감지»는 이 절이 답합니다. 크기(최근 창·최신 월)와 검색 시작 월을 봅니다.", "",
+    L += ["", f"## 신생·저기저 급등 후보 ({len(fresh)}건 · 기저가 게이트 미만 · 성장률은 참고)", "",
+          "- 검색량은 **측정됐습니다** [실제 데이터].",
+          f"- 전년 동기 창이 게이트({a.gate:,}건) 미만이거나 0이라 성장률이 기저 효과로 부풀어 **등급을 매기지 않습니다**.",
+          "- «신생 키워드 감지»는 이 절의 규모(최근 창 · 최신 월)와 검색 시작 월로 판단합니다.", "",
           "| 키워드 | 구분 [데이터 공백] | 최근 창 | 전년 동기 창 | 최신 월 볼륨 | 검색 시작 월 | 성장률 (참고) | 이슈 점수 · 인덱스일 수 |",
           "|---|---|---:|---:|---:|---|---:|---:|"]
     for r, why in sorted(fresh, key=lambda x: -float(x[0]["volume_window"])):
         L.append(f"| {r['keyword']} | {why} | {num(r['volume_window'])} | {num(r['volume_prev_year_window'])} | "
-                 f"{num(r.get('volume_latest'))} ({r['data_ref_month']}) | {r.get('first_active_month') or '—'} | "
+                 f"{num(r.get('volume_latest'))} ({r['data_ref_month']}) | {r.get('first_active_month') or '-'} | "
                  f"{pct(r['growth']) if r['growth'] else '정의 불가'} | {issue_cell(r)} |")
     if not fresh:
-        L.append("| — | 없음 | | | | | | |")
+        L.append("| - | 없음 | | | | | | |")
     if a.issue_only:
         L += issue_only_section(a, R, {r["canonical"] for r, _ in fresh})
     L += ["",
@@ -256,25 +265,159 @@ def issue_only_section(a, R, fresh_canon):
     ref = R[0]["data_ref_month"]
     n_after = sum(1 for o in T if o["after_ref_month"])
     L = ["", f"## 이슈 신호만 · 검색량 미확인 ({len(T)}건)", "",
-         "trend_finder가 잡았지만 검색량(keyword_info)으로 판정하지 못한 후보입니다. **등급을 매기지 않습니다.** «미확인»은 «안 뜬다»가 아니라 "
-         "«아직 모른다»입니다. 인덱스는 구글 기반이라 «국내 이슈 전체»가 아닙니다.", "",
+         "- 이슈 목록에는 있지만 검색량으로 판정하지 못한 후보이며 **등급을 매기지 않습니다**.",
+         "- «미확인»은 «상승하지 않음»이 아니라 «아직 판단할 근거가 없음»입니다.",
+         "- 이슈 인덱스는 구글 기반이라 «국내 이슈 전체»가 아닙니다.", "",
          "- 사유별: " + (" · ".join(f"{k} {v}" for k, v in by.items()) or "없음")
          + (f" · 신생·저기저 절로 옮김 {len(moved)}" if moved else "")
          + (f" · 범위 밖 제외 {len(ex)}(아래 표에 없음)" if ex else "") + " [데이터 공백]",
-         f"- «기준월 이후» = 마지막 인덱스일이 데이터 기준월 {ref}보다 늦음. 그 이슈 기간의 검색량은 아직 월간 집계에 없습니다. "
-         f"조회 기간이 짧을수록(14일) 거의 모든 이슈가 «예»입니다(여기서 {n_after}/{len(T)}). 재판정 날짜가 아닙니다. 이슈 문자열이 검색어가 아닐 수 있어(사건명·인물명 등) "
-         "다음 기준월에 판정된다는 보장은 없습니다",
-         *(["- «스크린 탈락»은 볼륨이 **측정됐습니다**(volume_avg = 최신 3개월 평균 · ads_metrics). 스크린 기준 미만이라 "
-            "시계열(all)을 사지 않았을 뿐입니다. «검색량 미반환»은 응답에 행이 없었습니다"] if by.get("스크린 탈락") else []),
+         f"- «기준월 이후»는 마지막 인덱스일이 데이터 기준월 {ref}보다 늦은 이슈이며, 그 기간의 검색량은 아직 월간 집계에 없습니다.",
+         f"  - 조회 기간이 짧을수록(14일) 거의 모든 이슈가 «예»입니다(이번 {n_after}/{len(T)}).",
+         "  - 재판정 날짜가 아니며, 이슈 문자열이 검색어가 아닐 수 있어(사건명 · 인물명 등) 다음 기준월 판정을 보장하지 않습니다.",
+         *(["- «스크린 탈락»은 볼륨이 **측정됐지만**(volume_avg = 최신 3개월 평균) 스크린 기준 미만이라 시계열을 조회하지 않은 후보입니다.",
+            "- «검색량 미반환»은 응답에 행이 없던 후보입니다."] if by.get("스크린 탈락") else []),
          "", "| 키워드 | 미확인 사유 [데이터 공백] | volume_avg (스크린) | 이슈 점수 | 인덱스일 수 | 최근 인덱스일 | 기준월 이후 | 요약 [추정] | 출처 확인 문장 [실제 데이터] |",
          "|---|---|---:|---:|---:|---|---|---|---|"]
     for o in T:
-        L.append(f"| {o['keyword']} | {o['reason']} | {num(o.get('volume_avg'))} | {o['issue_score'] or '— (이슈 근거 없음)'} | "
-                 f"{o['issue_n_dates'] or '—'} | {o['index_date_last'] or '—'} | {o['after_ref_month'] or '—'} | "
-                 f"{o['summary_ai'] or '—'} | {o['source_checked'] or '— (미확인)'} |")
+        L.append(f"| {o['keyword']} | {o['reason']} | {num(o.get('volume_avg'))} | {o['issue_score'] or '- (이슈 근거 없음)'} | "
+                 f"{o['issue_n_dates'] or '-'} | {o['index_date_last'] or '-'} | {o['after_ref_month'] or '-'} | "
+                 f"{o['summary_ai'] or '-'} | {o['source_checked'] or '- (미확인)'} |")
     if not T:
-        L.append("| — | 없음 | | | | | | | |")
+        L.append("| - | 없음 | | | | | | | |")
     return L
+
+
+# ───────────────────────── 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제 (consulting-voice.md · 2026-12-13)
+# 숫자는 위 표와 같은 CSV 값만 쓴다. 자사가 없으므로 강조는 «주목할 변화» 하나(등급 1위 → 없으면 신생 1위).
+THESIS_MAX, ACTION_MAX, CHIP_MAX = 60, 30, 32
+LINKED = {"map-entry-situations", "track-search-share"}
+
+
+def fresh_rows(R):
+    return sorted(((r, is_fresh(r)) for r in R if is_fresh(r)), key=lambda x: -float(x[0]["volume_window"]))
+
+
+def issue_only_count(a, fresh_canon):
+    if not a.issue_only:
+        return None
+    O = list(csv.DictReader(open(a.issue_only, encoding="utf-8-sig")))
+    return sum(1 for o in O if o["reason"] != "범위 밖 제외" and o["canonical"] not in fresh_canon)
+
+
+def fit(cands, n):
+    """후보 문장 중 길이 n 이하인 첫 것 — 키워드가 길면 키워드를 뺀 문장으로 물러선다."""
+    return next((c for c in cands if len(c.replace("**", "")) <= n), cands[-1])
+
+
+def answer_step(a, R, live, graded, meta, small, basis):
+    ref = R[0]["data_ref_month"]
+    seed = ((meta or {}).get("seeds") or [a.category])[0]
+    fresh = fresh_rows(R)
+    n_io = issue_only_count(a, {r["canonical"] for r, _ in fresh})
+    top = sorted(graded, key=lambda r: (GRADE_ORDER.get(r["grade"], 9), -float(r["growth"] or 0)))
+    focus = top[0] if top else None
+    fr = fresh[0][0] if fresh else None
+    rising = [r["keyword"] for r in top[:5]]
+    tasks, qs = [], []
+    kpi = "사내 유입 · 클릭 (기준값은 사내 지표)"
+    if focus:
+        kw = focus["keyword"]
+        thesis = fit([f"«{kw}» 상승 신호에 맞춘 콘텐츠 파일럿부터 진행합니다.",
+                      "등급 1위 상승 신호에 맞춘 콘텐츠 파일럿부터 진행합니다."], THESIS_MAX)
+        tag = "가설 기반 파일럿 · 사내 지표 검증"
+        tasks.append(("A1", "상승 신호 대응 콘텐츠 파일럿", f"«{kw}» 검색", kpi,
+                      "다음 기준월에도 전년 동기 대비 상승이 유지되고 사내 유입이 기준값 이상인 경우 단계적 확대",
+                      "다음 기준월 성장률이 0 이하로 바뀌거나 사내 유입이 기준값 미달인 경우 현행으로 원복"))
+    elif fr:
+        kw = fr["keyword"]
+        thesis = fit([f"«{kw}» 신생 검색어는 확대 대신 모니터링부터 진행합니다.",
+                      "신생 검색어 1위는 확대 대신 모니터링부터 진행합니다."], THESIS_MAX)
+        tag = "등급 없음 · 모니터링"
+    else:
+        kw = seed
+        thesis = "등급을 받은 상승 신호가 없어 확대 대신 모니터링을 유지합니다."
+        tag = "등급 없음 · 모니터링"
+    if fr:
+        tasks.append((f"A{len(tasks) + 1}", "신생 검색어 모니터링 파일럿", f"«{fr['keyword']}» 검색",
+                      "최근 창 검색량 · 사내 유입 (기준값은 사내 지표)",
+                      f"전년 동기 창이 게이트({a.gate:,}건) 이상이 되어 등급 판정이 가능한 경우 단계적 확대",
+                      "다음 기준월 최근 창 검색량이 줄어드는 경우 현행으로 원복"))
+
+    now = []
+    if focus:
+        now.append(f"«{focus['keyword']}» 전년 동기 대비 {pct(focus['growth'])} · 가속도 {pp(focus)}%p · "
+                   f"지속 {focus['persistence_months']}개월 (등급 {focus['grade']} · {focus.get('grade_basis') or basis or '백분위'})")
+    now.append(f"판정 {len(live)}행 중 등급 {len(graded)}행 · 잠정 {sum(1 for r in R if r['provisional'])}행")
+    now.append(f"신생·저기저 급등 후보 {len(fresh)}건" + (f" · 검색량 미확인 이슈 {n_io}건" if n_io is not None else ""))
+    risks = [f"데이터 기준월 {ref} 기준, 조회일 대비 지연 {lag(ref, a.queried_at)}개월"]
+    if focus and focus["provisional"]:
+        risks.append("등급 1위가 마지막 달 처리 방식에 따라 달라지는 잠정 신호")
+    elif small:
+        risks.append(f"판정 {len(live)}행 기준 등급, 후보군 내 상대 순위 아님")
+    risks.append("상승 원인 미검토, 이슈 요약은 추정")
+
+    q_cep = {"q": "이 상승은 **어떤 구매 상황**에서 생깁니까?",
+             "how": f"카테고리 키워드 «{seed}»로 map-entry-situations 를 실행해 상승 검색어가 속한 진입 상황을 확인합니다 (크레딧 소요 · 견적 승인 후).",
+             "branches": [("특정 상황에 상승이 집중되는 경우", "A1 콘텐츠를 그 상황 중심으로 재설정"),
+                          ("여러 상황에 고르게 퍼지는 경우", "A1 적용 대상 유지")],
+             "skill": "map-entry-situations",
+             "pass": [{"label": "카테고리 키워드", "values": [seed]}, {"label": "국가", "values": [a.gl or "확인 필요"]},
+                      {"label": "상승 검색어", "values": rising or [kw]}]}
+    q_sov = {"q": "상승이 **브랜드 간 검색 점유**를 바꿉니까?",
+             "how": "상승 검색어 중 브랜드 · 제품명을 브랜드 사전으로 정리해 track-search-share 로 전년 동기 대비 점유 변화를 확인합니다 (크레딧 소요 · 견적 승인 후).",
+             "branches": [("특정 브랜드 점유가 늘어나는 경우", "벤치마크 경쟁사 모니터링 대상에 추가"),
+                          ("점유 변화가 없는 경우", "A1 실행 순서 유지")],
+             "skill": "track-search-share",
+             "pass": [{"label": "카테고리 키워드", "values": [seed]}, {"label": "국가", "values": [a.gl or "확인 필요"]},
+                      {"label": "상승 검색어 (브랜드 · 제품명 후보 · 사람 확인 필요)", "values": rising or [kw]}]}
+    q_keep = {"q": "다음 기준월에도 **상승이 유지**됩니까?",
+              "how": "다음 기준월 데이터로 같은 후보를 재집계합니다 (크레딧 소요 · 시계열 조회 10 × 판정 대상 수).",
+              "branches": [("전년 동기 대비 상승이 유지되는 경우", "A1 단계적 확대"),
+                           ("성장률이 0 이하로 바뀌는 경우", "A1 현행으로 원복")],
+              "skill": "", "pass": []}
+    qs = [q_cep, q_sov, q_keep] if focus else [q_cep, q_keep]
+
+    L = ["", "## 핵심 판단과 실행 과제", "",
+         "### 전략적 핵심 판단", "", f"**{thesis}**", "", f"- 꼬리표: {tag}",
+         f"- 주목할 변화: {('«' + kw + '»') if (focus or fr) else '없음'}", "",
+         "### 경영진 요약", "", "**현황**", ""] + [f"- {x}" for x in now[:3]] +         ["", "**우선 실행 과제**", ""] + ([f"- {t[0]} {t[2]} {t[1].replace(' 파일럿', '')} 파일럿" for t in tasks[:3]] or ["- 모니터링 유지 (실행 과제 없음)"]) +         ["", "**핵심 리스크**", ""] + [f"- {x}" for x in risks[:3]] + ["", "### 실행 과제", ""]
+    if tasks:
+        L += ["| ID | 실행 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
+              "|---|---|---|---|---|---|"] + [f"| {' | '.join(t)} |" for t in tasks]
+    else:
+        L.append("- 등급 · 신생 신호가 없어 실행 과제를 두지 않습니다.")
+    L += ["", "### 후속 검증 과제", ""]
+    for i, q in enumerate(qs, 1):
+        L.append(f"- **Q{i}.** {q['q']}")
+        L.append(f"  - 검증 방법: {q['how']}")
+        L.append("  - 판단 기준: " + " · ".join(f"{c} → {t}" for c, t in q["branches"]))
+        if q["skill"]:
+            L.append(f"  - 연계 스킬: `{q['skill']}` · 인계 항목: "
+                     + " · ".join(f"{p['label']} {', '.join(p['values'])}" for p in q["pass"])
+                     + f" · 인계 파일: `next/{q['skill']}.json`")
+        else:
+            L.append("  - 연계 스킬: 이 스킬 재실행 (spot-trends)")
+    return L, qs
+
+
+def write_next(a, qs, ref):
+    """후속 검증 과제의 연계 스킬 · 인계 항목을 <출력 폴더>/next/<스킬>.json 으로(계약 §5 v1.5 · lm-skill-next/v1)."""
+    import pathlib
+    out = pathlib.Path(a.out)
+    names = []
+    for q in qs:
+        if q["skill"] not in LINKED:
+            continue
+        d = out.parent / "next"
+        d.mkdir(exist_ok=True)
+        f = d / f"{q['skill']}.json"
+        f.write_text(json.dumps({"schema": "lm-skill-next/v1", "to_skill": q["skill"], "from_skill": "spot-trends",
+                                 "from_report": out.name, "gl": a.gl or None, "latest_month": ref,
+                                 "questions": [{"question": q["q"].replace("**", ""),
+                                                "branches": [{"if": c, "then": t} for c, t in q["branches"]],
+                                                "pass": q["pass"]}]}, ensure_ascii=False, indent=1), encoding="utf-8")
+        names.append(f"next/{f.name}")
+    return names
 
 
 if __name__ == "__main__":

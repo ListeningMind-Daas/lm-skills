@@ -253,7 +253,11 @@ def main():
                 ("small", lambda b: b["support"].__setitem__(0, "제형은 {{NOPE}} 늘어납니다."), "사실 목록에 없는 ID"),
                 ("unit", lambda b: b["support"].__setitem__(0, "제형 증감은 {{S3_ABS}}건이다"), "단위를 또"),
                 ("long", lambda b: b["messages"][0]["points"].__setitem__(0, "제형은 늘어난다 " * 120), "글자 수"),
-                ("badk", lambda b: b["messages"][0].__setitem__("about", ["K99"]), "잘못된 값")):
+                ("badk", lambda b: b["messages"][0].__setitem__("about", ["K99"]), "잘못된 값"),
+                ("thesis", lambda b: b["thesis"].__setitem__("text", "제형 " * 30 + "파일럿을 권합니다."), "thesis.text 는 60자"),
+                ("exec", lambda b: b["exec_summary"]["risks"].__setitem__(0, "검색량은 판매량이 아닙니다."), "개조식 명사형"),
+                ("chip", lambda b: b["next_questions"][0].__setitem__("q", "사내 판매 정점이 검색 정점과 같은 달에 나타나는지 사내 실적으로 대조하면 같습니까"), "관련 질문 칩"),
+                ("head", lambda b: b["messages"][0].__setitem__("head", "제형이 품목 증가분의 절반 이상을 차지할 것으로 계산됩니다"), "단서 · 방법 말")):
             rc, out = assemble_with(mut, tag)
             check(rc == 1 and want in out and not (w / f"{tag}_report.json").exists(), f"assemble 이 «{want}» 위반을 막지 않는다({tag})", out[-300:])
         rc, out = run([HERE / "build_report.py", "assemble", *base_args, "--analysis", AN, "-o", "report.json", "--require-review"], w)
@@ -283,6 +287,9 @@ def main():
             check(jan == next(f["forecast"] for s_ in json.loads((w / "out/forecast_result.json").read_text(encoding="utf-8"))["segments"]
                               if s_["segment"] == "겨울·레저" for f in s_["forecast"] if f["month"] == "2027-01"),
                   "그림의 예측 값이 결과 파일과 다르다", jan)
+            check(rep.get("thesis", {}).get("text") and all(rep.get("exec_summary", {}).get(k) for k in ("situation", "action", "risks"))
+                  and rep["meta"].get("focus") and rep["exec_summary"]["action"][0].startswith("A1"),
+                  "전략적 핵심 판단(thesis) · 경영진 요약(exec_summary) · 강조(meta.focus)가 리포트에 없다", {k: rep.get(k) for k in ("thesis", "exec_summary")})
             msgs = [b for b in sm["blocks"] if b.get("type") == "message"]
             check(len(msgs) == 3 and all(re.search(r"\((?:해석|가설)\)\s*$", m["so_what"]) and m.get("strength") in ("중간", "낮음") and m.get("note") for m in msgs),
                   "메시지 칸(그래서 · 근거 강도)이 빠졌다", [m.get("head") for m in msgs])
@@ -304,7 +311,7 @@ def main():
             shown = json.dumps({k: rep[k] for k in ("lede_html", "support")}, ensure_ascii=False) + json.dumps(msgs + tasks, ensure_ascii=False)
             check(not re.search(r"r=1|\blimit\b|volume_trend|반대 근거|시드|역위상|게이트", shown), "한 장에 내부 말이 남았다")
             page = (w / "report.html").read_text(encoding="utf-8")
-            order = [page.find(x) for x in ('class="box ans"', "세그먼트별 월 검색량", "세그먼트별 검색이 많은 달", 'class="msgs"', 'class="impl"', 'class="recs"', 'class="bk"')]
+            order = [page.find(x) for x in ('class="answer"', "세그먼트별 월 검색량", "세그먼트별 검색이 많은 달", 'class="pts"', 'class="impl"', 'class="recs"', 'id="r6"')]
             check(-1 not in order and order == sorted(order) and "예측 →" in page, "한 장의 순서(답 → 세그먼트 추이 → 계절 지수 → 메시지 → 의미 → 권고 → 받침)가 틀린다", order)
         # 검토 기록 — 해석 파일 지문에 묶인다 · PASS 뒤에 고치면 다시 초안 · 세 번째 REVISE 에서 멈춘다
         rc, out = run([HERE / "build_report.py", "review-task", *base_args, "--analysis", AN], w)

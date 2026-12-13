@@ -222,7 +222,7 @@ def main():
         rc, out = run("build_report.py", "assemble", "--run", str(r), "--analysis", str(ws / "todo.json"), "-o", str(r / "todo_report.json"))
         ok(rc == 1 and "A1.title" in out and "받은 경로에 없는 검색어" in out and "A3.title" in out and "rank_reason" in out
            and "lede" in out and "headings.purpose" in out and "branches" in out and "실행 시기" in out
-           and "so_what" in out and "권함" in out,
+           and "so_what" in out and "타당합니다" in out,
            "assemble: 할 일 제목 · 검색어 · 순서 이유 · 결론 한 문장 · 필수 헤딩 · 갈래 문장이 빠지거나 틀리면 멈춘다", out)
         ok(json.loads((r / "out/facts.json").read_text(encoding="utf-8")).get("F17", {}).get("unit") == "개", "facts: 창을 옮기면 방향이 바뀌는 검색어 수(F17)가 있다")
         ok("캠핑 의자" in (nodes.get("캠핑의자") or {}).get("variants", "") or "캠핑 의자" in seed.get("variants", ""), "검색어 표의 묶인 표기에 검색량 응답 표기도 보인다", seed.get("variants"))
@@ -262,7 +262,7 @@ def main():
         rep_txt = json.dumps(rep_j, ensure_ascii=False)
         ok(all(k_ in rep_j.get("facts", {}) for k_ in ("D1N", "D1V")) and "다음 검색 경로" in str(rep_j["facts"]["D1N"]["value"]),
            "assemble: 대표 경로 카드의 근거 칩은 이름이 붙은 숫자다", rep_j.get("facts", {}).get("D1N"))
-        ok("· 수정: " in rep_txt and "화면 저장일" in rep_txt and "(조회한 날" in str(rep_j.get("scope", {}).get("collected_at")),
+        ok("· 수정: " in rep_txt and "화면 저장일" in rep_txt and "화면 저장일" in str(rep_j.get("scope", {}).get("collected_at")),
            "assemble: 판단 기준에 수정 조건이 있고 조회한 날과 화면 저장일을 다른 말로 적는다")
         kinds = [s_["kind"] for s_ in rep_j.get("sections", [])]
         trend_txt = json.dumps([s_ for s_ in rep_j.get("sections", []) if s_["kind"] == "trend"], ensure_ascii=False)
@@ -275,15 +275,15 @@ def main():
         ok(not [w_ for w_ in ("시드", "게이트", "이음", "세션 인접", "부모당") if w_ in scr], "report: 화면에 작업 말(시드 · 게이트 · 이음 · 세션 인접)이 없다",
            [w_ for w_ in ("시드", "게이트", "이음", "세션 인접", "부모당") if w_ in scr])
         rk = json.dumps([b_ for b_ in rep_j.get("sections", [{}])[0].get("blocks", []) if b_.get("type") in ("risks", "next")], ensure_ascii=False)
-        ok("한 달 앞당기면 바뀝니다" in rk and "최신 달 값이 찬 뒤" not in rk and "두 비교에서 모두 줄었으면" in rk,
+        ok("한 달 앞당기면 바뀝니다" in rk and "최신 달 값이 찬 뒤" not in rk and "두 비교 모두 감소한 경우" in rk,
            "report: 작년 대비 방향 보류는 사유에 맞춰 쓰고(방향이 바뀜 · 최신 달 미완결) 다음 질문에 실행 시기를 쓰지 않는다", rk[:300])
-        ok(rep_j.get("scope", {}).get("windows", {}).get("전년 같은 석 달") and "base" not in rep_j.get("scope", {}).get("windows", {}),
+        ok(rep_j.get("scope", {}).get("windows", {}).get("전년 동기 3개월") and "base" not in rep_j.get("scope", {}).get("windows", {}),
            "report: 비교 기간 이름이 화면 말이다", rep_j.get("scope", {}).get("windows"))
         rc, out = run("build_map.py", "--run", str(r), "-o", str(r / "context_map.html"))
         mp = (r / "context_map.html").read_text(encoding="utf-8") if (r / "context_map.html").is_file() else ""
         ok(rc == 0 and 'id="d"' in mp and "캠핑의자" in mp and "http" not in mp.split("<script>")[-1], "build_map: 외부 자원 없는 단독 HTML 을 낸다", out)
         summ = json.dumps(rep_j.get("sections", [{}])[0], ensure_ascii=False)
-        ok('"type": "tasks"' in summ and "의자 종류(경량 · 릴렉스) 비교 글을 쓴다" in summ and "헬리녹스 체어원 가격" in summ,
+        ok('"type": "tasks"' in summ and "의자 종류(경량 · 릴렉스) 비교 글 파일럿" in summ and "헬리녹스 체어원 가격" in summ,
            "report: 요약 섹션에 할 일 목록(제목 · 검색어 · 담당)이 있다", summ[-300:])
         sec = rep_j.get("sections", [])
         fl = next((b_ for b_ in sec[0]["blocks"] if b_.get("chart") == "flow"), {}) if sec else {}
@@ -294,9 +294,9 @@ def main():
            and types[1:4] == ["message"] * 3 and {"implication", "tasks", "risks", "next"} <= set(types) and len(rep_j.get("support") or []) == 3
            and 'class="chart flow"' in page and 'data-kw="헬리녹스 체어원"' in page,
            "report: 컨설팅 한 장 — 답 · 받치는 사실 → 검색 순서 맵 → 메시지 셋 → 의미 → 권고 표 → 위험 · 다음 질문", types)
-        order = [page.find(x) for x in ('class="box ans"', 'class="chart flow"', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'class="bk"')]
-        ok(-1 not in order and order == sorted(order) and "사내 지표 입력" in page and "미검토: 비용" in page and "(가설)" in page
-           and "다음 질문" in page and "줄었으면" in page,
+        order = [page.find(x) for x in ('class="answer"', 'class="chart flow"', 'class="pts"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'id="r6"')]
+        ok(-1 not in order and order == sorted(order) and "사내 지표 기준값 입력" in page and "미검토 영역: 비용" in page and "(가설)" in page
+           and "후속 검증 과제" in page and "감소한 경우" in page,
            "render: 한 장의 순서 · 기준값 자리(사내 지표 입력) · 미검토 표시 · so-what 라벨 · 결과별 다음 질문", order)
         ok(fd.get("stages", [None])[0] == "더 앞" and "제품 · 매장 이름" in fd.get("stages", []) and nl.get("캠핑의자 추천", {}).get("tag") == {"pct": 15.0, "abs": 8580}
            and nl.get("캠핑의자", {}).get("tag") == {"text": "방향 보류"} and nl.get("접이식 의자", {}).get("note") == "한 흐름"
@@ -309,8 +309,10 @@ def main():
            and all(ln_.get("more") for b_ in sec[0]["blocks"] if b_.get("type") == "tasks" for it_ in b_["items"] for ln_ in it_["lines"]),
            "report: 할 일 카드의 수요 · 순서 이유 · 판단 기준은 «자세히» 안, 맨 위에 먼저 할 일", rep_j.get("lede_html"))
         ok(all(s_.get("fold") for s_ in sec[1:] if s_["kind"] != "appendix") and any("경로 맵" in s_["title"] for s_ in sec)
-           and "B1" in json.dumps([s_ for s_ in sec if s_.get("title") == "다음 검색은 추천 · 종류 · 저가 대안으로 나뉩니다"], ensure_ascii=False),
-           "report: 요약(순서 맵) 밖은 모두 접힌다 — 다음 검색 유형별 요약 · 경로 맵 · 작년 비교 · Q1~Q4")
+           and "B1" in json.dumps([s_ for s_ in sec if s_.get("title") == "다음 검색 유형별 분류"], ensure_ascii=False)
+           and all(len(s_["title"]) <= 20 and "(Q" not in s_["title"] for s_ in sec if s_["kind"] == "structure")
+           and not any("경로 맵" in s_["title"] for s_ in sec if s_["kind"] == "structure"),
+           "report: 요약(순서 맵) 밖은 모두 접힌다 · 관심 구조 섹션 이름은 20자 이하 명사형 · 경로 맵 안내는 관심 구조 밖")
         import html as _h
         vis = _h.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>|<style.*?</style>", "", page, flags=re.S)))
         ok("갈래" not in vis and "줄기" not in vis, "render: 화면에 «갈래» · «줄기» 같은 내부 용어가 없다")

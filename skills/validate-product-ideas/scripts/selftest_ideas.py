@@ -12,6 +12,9 @@ coverage_curve → idea_signals)는 여기서 검사한다. 먼저 공유 selfte
   · 결측 월 → 계산 불가, 기저 미달 → 게이트 제외, 2단 밖 → 별도 집계 (T6·T4)
   · 마지막 달 제외가 기본이고 카드에 표시된다 (T2) · 기준월/조회일/지연이 카드 헤더에 있다 (T1)
   · 확장 호출이 limit에 붙으면 «하한» 표시 (T7) · 브랜드 사전이 비면 경고 (T8)
+  · 카드 끝에 핵심 판단(60자 이하) → 경영진 요약(현황 · 우선 검증 과제 · 핵심 리스크) → 후속 검증 과제
+    («?»로 끝나는 32자 이하 칩 · 연계 스킬 spot-trends · find-customer-needs)가 있고 실행 과제 칸은 없다
+  · 카드 글자에 금지 어휘가 없다(키트 shared/scripts/check_voice_examples.py `check_text` · 키트 밖이면 건너뜀)
 
 합성 픽스처만 쓴다 — API 호출·크레딧 없음.
 
@@ -21,6 +24,21 @@ import csv, json, pathlib, re, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL_MD = HERE.parent / "SKILL.md"
+sys.path.insert(0, str(HERE))
+VOICE = HERE.parent.parent.parent / "shared" / "scripts"   # 키트 저장소 안에서만 있다
+
+
+def voice_hits(text):
+    """금지 어휘 — 키트의 check_text 에 이 스킬이 쓰지 않기로 한 말(자리 · 그래서 · 시험 · 실행 과제)을 더한다."""
+    hits = []
+    if (VOICE / "check_voice_examples.py").exists():
+        sys.path.insert(0, str(VOICE))
+        from check_voice_examples import check_text
+        hits += [f"«{w}» → {rp} · {ln}" for w, rp, ln in check_text(text)]
+    for ln in text.split("\n"):
+        bare = re.sub(r"«[^»]*»", "«»", ln)
+        hits += [f"«{w}» · {ln[:80]}" for w in ("자리", "그래서", "시험", "실행 과제") if w in bare]
+    return hits
 MONTHS = [f"{y}-{m:02d}" for y in (2023, 2024, 2025, 2026) for m in range(1, 13)]
 LAST = "2026-07"
 MONTHS = MONTHS[: MONTHS.index(LAST) + 1]
@@ -276,7 +294,7 @@ def main():
             if order.index("제품 탐색") > order.index("목표"):
                 fails.append(("idea_signals", "층 정렬이 하한 기준이 아니다", str(order)))
             if "하한 122,150 ~ 상한 162,150" not in card or "순위가 뒤집힙니다" not in card \
-                    or "볼륨(건) [추정] 하한 ~ 상한" not in card or "[파생]" in card:
+                    or "검색량(건) [추정] 하한 ~ 상한" not in card or "[파생]" in card:
                 fails.append(("idea_signals", "카드에 «하한 ~ 상한» 범위·뒤집힘 경고·[추정] 라벨이 없다", card[:600]))
             B = {r["brand"]: r for r in csv.DictReader(open(t / "brand_share.csv", encoding="utf-8-sig"))}
             lara = B.get("라라콘", {})
@@ -315,6 +333,22 @@ def main():
                 fails.append(("idea_signals", "카드 헤더에 기준월/조회일/지연 없음 (T1)", card[:300]))
             if "마지막 달 제외" not in card:
                 fails.append(("idea_signals", "마지막 달 처리 방식이 카드에 없음 (T2)", card[:300]))
+            # 답 · 후속 검증 단계 (consulting-voice.md · 2026-12-13)
+            tail = card[card.find("## 전략적 핵심 판단"):] if "## 전략적 핵심 판단" in card else ""
+            need = ["## 경영진 요약", "**현황**", "**우선 검증 과제**", "**핵심 리스크**", "## 후속 검증 과제",
+                    "`spot-trends`", "`find-customer-needs`", "- 검증 방법:", "- 판단 기준:"]
+            if not tail or any(x not in tail for x in need) or "실행 과제" in card:
+                fails.append(("idea_signals", "카드 끝에 핵심 판단 · 경영진 요약 · 후속 검증 과제가 없거나 실행 과제가 있다", tail[:500]))
+            from idea_signals import answer_problems
+            th = re.search(r"## 전략적 핵심 판단\n\n\*\*(.+?)\*\*", card)
+            chips = re.findall(r"^### Q\d+\. (.+)$", card, re.M)
+            ap = answer_problems({"thesis": th.group(1) if th else "x" * 99, "questions": [{"q": c} for c in chips],
+                                  "situation": ["-"], "checks": ["-"], "risks": ["-"]})
+            if ap or len(chips) < 2:
+                fails.append(("idea_signals", "핵심 판단 · 칩 길이 · 형식이 어긋났다", " · ".join(ap) or str(chips)))
+            vh = voice_hits(card)
+            if vh:
+                fails.append(("idea_signals", f"카드에 금지 어휘 {len(vh)}건", " | ".join(vh[:6])))
             if "라라콘" not in (t / "brand_share.csv").read_text(encoding="utf-8-sig"):
                 fails.append(("idea_signals", "브랜드 집중도에 사전 브랜드가 없음 (T8)", ""))
 

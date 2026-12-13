@@ -27,6 +27,36 @@ def check(cond, what):
         FAILS.append(what)
 
 
+def voice_hits(text):
+    """키트 공용 금지 어휘 검사(shared/scripts/check_voice_examples.py · check_text — consulting-voice.md).
+    스킬만 따로 설치돼 공용 검사가 없으면 핵심 낱말만 본다. 검색어 원문 인용(«…»)은 보지 않는다."""
+    kit = os.path.join(os.path.dirname(os.path.dirname(SKILL)), "shared", "scripts")
+    if os.path.exists(os.path.join(kit, "check_voice_examples.py")):
+        sys.path.insert(0, kit)
+        from check_voice_examples import check_text
+        return check_text(text)
+    words = ["몫", "닿았", "닿지", "석 달", "열두 달", "늘리기", "멈추기", "—", "우리 ", "차감", "keyword_info", "cost_detail"]
+    return [(w, "", ln) for ln in text.split("\n") for w in words if w in re.sub(r"«[^»]*»", "", ln)]
+
+
+def answer_shape(md):
+    """리포트 8절의 모양 — 핵심 판단 60자 · 경영진 요약 명사형 · 과제 이름 30자 · 질문 칩 32자(«?» · 굵게)."""
+    bad = []
+    th = re.search(r"### 전략적 핵심 판단\n\n\*\*(.+?)\*\*\n", md)
+    if not th or len(th.group(1)) > 60:
+        bad.append("thesis")
+    ex = md.split("### 경영진 요약", 1)[-1].split("### 실행 과제", 1)[0]
+    if not all(h in ex for h in ("**현황**", "**우선 실행 과제**", "**핵심 리스크**")) or \
+            any(re.search(r"니다\.?\s*$", ln) for ln in ex.split("\n") if ln.startswith("- ")):
+        bad.append("exec_summary")
+    if any(len(m.group(1).strip()) > 30 for m in re.finditer(r"^\| A\d \| ([^|]+) \|", md, re.M)) or "| A1 |" not in md:
+        bad.append("tasks")
+    qs = re.findall(r"^- \*\*Q\d\*\* (.+)$", md, re.M)
+    if not qs or any(not q.endswith("?") or "**" not in q or len(q.replace("**", "")) > 32 for q in qs) or md.count("연계 스킬:") != len(qs):
+        bad.append("questions")
+    return bad
+
+
 def run(script, *args, env=None, code=None):
     r = subprocess.run([sys.executable, os.path.join(HERE, script), *args], capture_output=True, text=True, env=env)
     if code is not None and r.returncode != code:
@@ -271,6 +301,13 @@ def main():
         check(len(rows) == len(C) == S["rows"], "export_universe: one CSV row per kept keyword")
         check(all((C[x["keyword"]].get("maker") or "") == x["brand"] for x in rows), "export_universe: brand column = classification")
         check(S["volume_lo"] <= S["volume_hi"] and S["coverage"]["verdict"] == cv.get("verdict"), "summary: lower <= upper, verdict carried")
+        pa = os.path.join(R, "work", "universe", "answer.md")
+        A = open(pa, encoding="utf-8").read() if os.path.exists(pa) else ""
+        check(A.startswith("## 핵심 판단과 실행 과제") and not answer_shape(A),
+              f"export_universe: report section 8 answer.md (thesis · exec summary · tasks · question chips) {answer_shape(A)}")
+        check(f"{S['rows']:,}" in A, "answer.md: numbers come from summary.json")
+        hits = voice_hits(A)
+        check(not hits, f"answer.md: no banned words (consulting-voice.md) {hits[:3]}")
     run("status.py", R, env=env, code=0)
 
     # ── API error: status code + reason as given, nothing saved, stop ──
@@ -309,6 +346,21 @@ def main():
             bad.append(f"{script} {sub}")
     check(not bad, "SKILL.md: every scripts/X.py <sub> exists" + (f" - {bad}" if bad else ""))
     check("mcp_cache" not in md and "fetch.py" not in md and "Lima" not in md, "SKILL.md: no connector cache / fetch.py / Lima left")
+
+    # ── report wording: template · Excel labels · answer step code carry no banned words (consulting-voice.md) ──
+    tpl = open(os.path.join(SKILL, "assets", "coverage-report.template.md"), encoding="utf-8").read()
+    hits = voice_hits(tpl)
+    check(not hits and "## 8. 핵심 판단과 실행 과제" in tpl, f"coverage report template: business wording + section 8 {hits[:3]}")
+    kr = json.load(open(os.path.join(SKILL, "assets", "labels", "keyword-dataset.kr.json"), encoding="utf-8"))
+    flat = lambda o: [x for v in (o.values() if isinstance(o, dict) else o) for x in (flat(v) if isinstance(v, (dict, list)) else [v])]
+    hits = voice_hits("\n".join(str(x) for x in flat(kr)))
+    check(not hits, f"Excel labels: no banned words {hits[:3]}")
+    import ast
+    tree = ast.parse(open(os.path.join(HERE, "export_universe.py"), encoding="utf-8").read())
+    fns = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("map_answer", "answer_lines")]
+    hits = voice_hits("\n".join(c.value for f in fns for c in ast.walk(f) if isinstance(c, ast.Constant) and isinstance(c.value, str)
+                                 and re.search(r"[가-힣]", c.value) and c is not f.body[0].value))
+    check(len(fns) == 2 and not hits, f"export_universe answer step strings: no banned words {hits[:3]}")
 
     # ── messages (kr only): every M["..."] key the code reads exists ──
     M = json.load(open(os.path.join(SKILL, "assets", "labels", "keyword-dataset.messages.json"), encoding="utf-8"))

@@ -252,7 +252,7 @@ def collect(a):
         cost = (body.get("cost_detail") or {}).get("total_cost")
         n_if_in += max(1, len(seeds)); n_if_out += len(words)
         ledger_add(led, step="연관 확장", at=at_of(body), tool="intent_finder",
-                   params=f"keywords={'·'.join(seeds)} · limit={limit}", purpose="연관 검색어로 후보 넓히기",
+                   params=f"keywords={'·'.join(seeds)} · limit={limit}", purpose="연관 검색어로 후보 확장",
                    returned=len(words), cost=cost if cost is not None else 0, raw=path, data_through=None,
                    status="ok" if words else "빈 결과", truncated=bool(trunc), limit=limit)
         if trunc:

@@ -18,6 +18,7 @@
   - STEP 7(--trend)은 2단 대상을 덮어쓰지 않고 크레딧을 재안내하지 않는다
   - merge-all 이 시드 all 과 2단 all 을 키워드당 한 행으로 합친다
   - SKILL.md가 | tee로 종료 코드를 잃지 않는 방법(set -o pipefail)을 안내한다
+  - 리포트 md(--report-out)에 결론과 실행 과제 · 후속 검증 과제가 있고 금지 어휘가 없다(consulting-voice.md)
 
 합성 픽스처만 쓰므로 API 호출도 크레딧도 필요 없다.
 
@@ -336,6 +337,24 @@ def main():
             if got == "" or abs(float(got) - want) > 1e-4 or h.get("yoy_12m_n") != "1" or h.get("yoy_12m_missing_n") != "1":
                 bad("types --series", "유형 12개월 증감이 손 계산(최근 12개월 합 ÷ 그 전 12개월 합 − 1)과 다르거나 결측 창 검색어를 빼지 않았다",
                     {k: h.get(k) for k in ("yoy_12m", "yoy_12m_n", "yoy_12m_missing_n")} | {"want": want})
+        # STEP 8 리포트 md — 결론과 실행 과제 · 후속 검증 과제 · 금지 어휘(consulting-voice.md)
+        rc, out = run(base + ["--seed-all", "seed_all.json", "--trend", "trend.csv", "--series", "all_plus_seed.json",
+                              "-o", "r.csv", "--report-out", "report.md", "--queried-at", "2026-12-11"], tmp)
+        md = (tmp / "report.md").read_text(encoding="utf-8") if (tmp / "report.md").is_file() else ""
+        if rc or not md:
+            bad("types --report-out", "리포트 md 를 쓰지 않았다", out[-300:])
+        else:
+            for need in ("데이터 기준월: **2026-07**", "지연: **5개월**", "## 하위 시장 표", "## 결론과 실행 과제",
+                         "**주목할 변화**: «흔들의자»", "### 전략적 핵심 판단", "**현황**",
+                         "**우선 실행 과제**", "**핵심 리스크**", "| A1 |", "확대 조건 (Scale)", "중단 조건 (Stop)",
+                         "### 후속 검증 과제", "연계 스킬: spot-segment-risers", "연계 스킬: track-search-share"):
+                if need not in md:
+                    bad("types --report-out", f"리포트에 «{need}»가 없다")
+            bad_words = voice_hits(md)
+            if bad_words:
+                bad("types --report-out", "리포트에 금지 어휘가 있다(consulting-voice.md)", bad_words[:5])
+            fails.extend(answer_shape(md, "types --report-out"))
+
         # 상태값 — 게이트 미달(× 4) · --series 만 준 경로 · 원천에 없는 유형(추세 미조회)
         rc, out = run(base + ["--seed-all", "seed_all.json", "--series", "all_plus_seed.json", "--yoy-gate", "100000",
                               "-o", "g.csv"], tmp)
@@ -363,6 +382,57 @@ def main():
                     f"문서에만 {sorted(set(want) - set(got))} · 스크립트에만 {sorted(set(got) - set(want))}"
                     f"{' · 순서 다름' if set(want) == set(got) else ''}")
     return report(fails)
+
+
+# ── 리포트 문체 검사 (consulting-voice.md) ─────────────────────────────────
+# 금지 어휘는 키트의 shared/scripts/check_voice_examples.py 정본을 먼저 읽고, 스킬만 따로 설치된 경우 아래 사본을 쓴다.
+_VOICE_FALLBACK = ["몫", "이음", "닿은", "닿았", "닿는", "주인으로", "받은 경로", "요청 수", "요청한 수만큼", "진행 경로",
+                   "해석 단계", "석 달", "열두 달", "여섯 달", "넓히기", "늘리기", "멈추기", "무엇으로 잴까", "기록 없음",
+                   "시험 제작", "시험 게재", "시험으로", "한 편 시험", "작년", "몰림", "그 밖", "하한 합", "상한 합", "돌려준",
+                   "받은 검색", "받은 키워드", "API", "monthly_volume", "cost_detail", "ads_metrics", "data_type=",
+                   "keyword_info", "intent_finder", "path_finder", "cluster_finder", "trend_finder", "다음 검색 자리",
+                   "자리 후보", "—", "우리 ", "차감"]
+
+
+def voice_hits(text):
+    try:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "shared" / "scripts"))
+        from check_voice_examples import check_text   # noqa: E402
+        return check_text(text)
+    except ImportError:
+        out = []
+        for line in (x.strip() for x in text.split("\n")):
+            bare = re.sub(r"«[^»]*»", "«»", line)
+            out += [(w, line[:90]) for w in _VOICE_FALLBACK if w in bare]
+        return out
+
+
+def answer_shape(md, name):
+    """결론 단계의 길이 · 모양 — 핵심 판단 60자 · 경영진 요약 칸마다 셋 · 과제 이름 30자 · 후속 검증 칩 32자 «?» · 굵게."""
+    f = []
+    vis = lambda s: s.replace("**", "")
+    sec = md.split("## 결론과 실행 과제", 1)[-1]
+    th = [x for x in sec.split("### 전략적 핵심 판단", 1)[-1].split("\n") if x.strip()]
+    if not th or len(vis(th[0])) > 60 or th[0].rstrip().endswith("다.") is False:
+        f.append((name, "핵심 판단이 60자 이하 한 문장(합쇼체)이 아니다", th[:1]))
+    for cell in ("**현황**", "**우선 실행 과제**", "**핵심 리스크**"):
+        body = sec.split(cell, 1)[-1].split("**", 1)[0] if cell in sec else ""
+        items = [x for x in body.split("\n") if x.startswith("- ")]
+        if not items or len(items) > 3 or any(x.rstrip().endswith("다.") for x in items):
+            f.append((name, f"경영진 요약 {cell} 가 1~3개 명사형 항목이 아니다", items))
+    if "### 실행 과제" in sec:
+        rows = [x for x in sec.split("### 실행 과제", 1)[-1].split("###", 1)[0].split("\n") if re.match(r"^\| A\d", x)]
+        for r in rows:
+            nm = r.split("|")[2].strip()
+            if len(vis(nm)) > 30 or "파일럿" not in nm:
+                f.append((name, "실행 과제 이름이 30자 이하 «… 파일럿»이 아니다", nm))
+    chips = re.findall(r"^\d+\. (.+)$", sec.split("### 후속 검증 과제", 1)[-1], re.M)
+    if not chips:
+        f.append((name, "후속 검증 과제가 없다", ""))
+    for q in chips:
+        if len(vis(q)) > 32 or not q.endswith("?") or "**" not in q:
+            f.append((name, "후속 검증 칩이 32자 이하 «?» 질문 · 핵심어 굵게가 아니다", q))
+    return f
 
 
 def report(fails):

@@ -88,7 +88,7 @@ def attribute(seq, cls, skip):
     return "no_brand", ""
 
 
-FLOW_DEPTH, FLOW_KEEP = 3, 4     # 검색 순서 맵 — 분석 키워드 뒤 세 걸음 · 부모마다 상위 네 개(나머지는 «그 밖 검색») [가정]
+FLOW_DEPTH, FLOW_KEEP = 3, 4     # 검색 순서 맵 — 분석 키워드 뒤 세 걸음 · 부모마다 상위 네 개(나머지는 «기타 검색») [가정]
 
 
 def flow_steps(seq, cls, skip):
@@ -427,7 +427,7 @@ def main():
         shown, rest = kids[:FLOW_KEEP], kids[FLOW_KEEP:]
         ch = [flow_node(kk, tt) for kk, tt in shown]
         if rest:
-            ch.append({"key": "__other__", "label": "그 밖 검색", "node_class": "other", "brand": "", "outcome": None,
+            ch.append({"key": "__other__", "label": "기타 검색", "node_class": "other", "brand": "", "outcome": None,
                        "count": sum(tt["count"] for _, tt in rest), "competitor_paths": sum(tt["comp"] for _, tt in rest),
                        "skipped": 0, "grouped": len(rest), "volume_lo": None, "children": []})
         return {"key": k, "label": "브랜드 없이 끝남" if k == "__none__" else ex(k), "node_class": kc["node_class"],

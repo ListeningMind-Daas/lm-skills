@@ -22,7 +22,7 @@ description: |
   일본·미국 요청이면 고객층 없이 세그먼트 후보의 증감만 내고 그 사실을 적는다.
 license: MIT
 metadata:
-  version: "0.6.2"
+  version: "0.7.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=trend_finder,intent_finder,keyword_info; flags=monthly,expand,report; traps=T1,T2,T3,T4,T5,T6,T7 -->
@@ -72,7 +72,7 @@ metadata:
 | 커넥터 | 용도 | 크레딧 결정식 |
 |---|---|---|
 | `trend_finder` | 시드 주변 급부상 이슈로 후보 모으기(issue_list · 검색량 없음) | `50 × 결과가 있는 호출 + 2 × 반환 이슈` — 빈 결과 호출 0 · 호출 전 상한 `50 + 2 × limit` |
-| `intent_finder` | 시드의 연관 검색어로 후보 넓히기(문자열만 반환) | `30 × 입력 + 2 × 반환` |
+| `intent_finder` | 시드의 연관 검색어로 후보 확장(문자열만 반환) | `30 × 입력 + 2 × 반환` |
 | `keyword_info` | 1단 `ads_metrics` 스크린 → 2단 `all`(48개월 · demography) | `1 × N + 10 × M` |
 
 ### 예산 (결정식 · 호출 전에 사용자에게 제시)
@@ -344,6 +344,10 @@ python3 scripts/render_report.py report.json -o report.html     # 계약 위반�
 1. **brief** — 스크립트가 사실 목록과 «합계와 다르게 움직이는 세그먼트 후보»(K 번호)를 계산해 낸다. 분류 밖 묶음은 후보가 되지 않는다. 답 · 메시지 · 할 일 문장은 쓰지 않는다.
 2. **해석** — 에이전트가 `brief.md`만 읽고 `analysis.json`에 답 · 받침 · 메시지 · 의미 · 할 일을 쓴다(모양은 `analysis.template.json` · 견본은 `assets/fixtures/analysis.json`).
    숫자는 `{{사실 ID}}`로만 쓴다. 본문 문장은 합쇼체, 할 일 칸은 명사형이다.
+   컨설팅 문체(`references/consulting-voice.md`)를 조립이 검사한다: `thesis.text`(결론 한 문장 60자 이하 · 단서는 `tag` · 근거는 `points` 셋까지) ·
+   `exec_summary`(현황 · 우선 실행 과제 · 핵심 리스크 각 셋까지 · 개조식 명사형) · 메시지 `head` 45자 · `points` 셋 · 70자 · `so_what` 80자(단서는 `note`) ·
+   과제 이름 30자(«대상 + 조치 + 파일럿») · 확대 · 중단 조건 · 후속 검증 질문은 «?»로 끝나는 32자 이하 한 질문(핵심어 `**굵게**` · 방법은 `how` · 연계 스킬은 `skill` · `pass`) ·
+   어휘(3개월 · 파일럿 · 따라서 · 미반영 …). 조립은 `meta.slide_title`(없으면 짧은 핵심 판단) · `meta.focus`(첫 메시지의 세그먼트 후보)를 채운다.
 3. **검토** — `review-task`가 낸 `out/review_task.md`의 경로만 **문장을 쓰지 않은 검토자**(하위 에이전트 · 사람)에게 준다(쓴 쪽의 설명을 주지 않는다).
    판정을 `review`로 기록한다 — 기록은 해석 파일 지문에 묶여, 해석을 고치면 다시 받아야 한다. REVISE 면 고치고 새 검토자에게 다시 받는다.
    **세 번째 REVISE 에서 멈추고**(종료 코드 3) 사람에게 넘긴다. 스스로 PASS 를 적지 않는다.

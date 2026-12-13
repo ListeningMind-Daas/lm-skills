@@ -12,7 +12,7 @@
   절단된 라운드 · 결측 월 · 마지막 달 급락 · 기저 미달 브랜드 · 엉뚱한 volume_trend ·
   하한(그룹 최댓값)≠상한(그룹 합)인 표기변형 그룹 · 상한에서 브랜드 순위가 뒤집히는 사전(계약 T5)
 """
-import csv, json, pathlib, subprocess, sys, tempfile
+import csv, json, pathlib, re, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 SCRIPT = HERE / "sov_calc.py"
@@ -112,6 +112,64 @@ def flip_fixture(t: pathlib.Path):
     w("metrics_flip.json", {"data": [am("브레빌 커피머신", 1000), am("필립스 커피머신", 600),
                                      am("philips 커피머신", 600), am("필립스 커피메이커", 600),
                                      am("커피머신", 5000)]})
+
+
+def voice_check(md):
+    """갭 경고 md 의 답 단계와 어휘(consulting-voice.md) — 금지 어휘 · 핵심 판단 · 과제 · 후속 질문 모양."""
+    f = []
+    for need in ("## 핵심 판단과 실행 과제", "### 전략적 핵심 판단", "**현황**", "**우선 실행 과제**",
+                 "**핵심 리스크**", "| A1 |", "확대 조건 (Scale)", "중단 조건 (Stop)", "### 후속 검증 과제", "연계 스킬:"):
+        if need not in md:
+            f.append(("voice", f"리포트 답 단계에 «{need}» 없음", ""))
+    tail = md.split("## 핵심 판단과 실행 과제", 1)[-1]
+    th = re.search(r"### 전략적 핵심 판단\n\n\*\*(.+?)\*\*\n", tail)
+    if not th or len(th.group(1)) > 60:
+        f.append(("voice", "핵심 판단이 없거나 60자를 넘는다", th.group(1) if th else ""))
+    for m in re.finditer(r"^\| (A\d) \| ([^|]+) \|", tail, re.M):
+        if len(m.group(2).strip()) > 30:
+            f.append(("voice", f"{m.group(1)} 과제 이름이 30자를 넘는다", m.group(2)))
+    qs = re.findall(r"^- \*\*Q\d\*\* (.+)$", tail, re.M)
+    if not qs or any(not q.endswith("?") or "**" not in q or len(q.replace("**", "")) > 32 for q in qs):
+        f.append(("voice", "후속 질문은 «?»로 끝나는 32자 이하 · 핵심어 굵게", str(qs)))
+    ex = tail.split("### 경영진 요약", 1)[-1].split("### 실행 과제", 1)[0]
+    if any(re.search(r"니다\.?\s*$", ln) for ln in ex.split("\n") if ln.startswith("- ")):
+        f.append(("voice", "경영진 요약은 개조식 명사형 · «…니다»로 끝내지 않는다", ""))
+    hits = voice_hits(md) + voice_hits(SCRIPT_TEXT())
+    if hits:
+        f.append(("voice", f"금지 어휘 {len(hits)}건 (consulting-voice.md)", " · ".join(f"«{w}» {ln[:40]}" for w, _, ln in hits[:6])))
+    return f
+
+
+def SCRIPT_TEXT():
+    """sov_calc.py 가 답 단계 md 에 쓰는 문자열 상수 — 답 단계 함수(sov_answer · answer_lines)만 본다.
+    콘솔 요약(print)은 분석가용 출력이라 이 검사 밖이다."""
+    import ast
+    src = SCRIPT.read_text(encoding="utf-8")
+    mod = ast.parse(src)
+    tree = ast.Module(body=[n for n in mod.body if isinstance(n, ast.FunctionDef) and n.name in ("sov_answer", "answer_lines")],
+                      type_ignores=[])
+    skip = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.Module)) and ast.get_docstring(n):
+            skip.add(id(n.body[0].value))
+        if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) in ("add_argument", "exit", "print"):
+            skip.update(id(x) for x in ast.walk(n))
+    return "\n".join(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                     and id(n) not in skip and re.search(r"[가-힣]", n.value))   # 화면 문구만(딕셔너리 키 · 열 이름 제외)
+
+
+def voice_hits(text):
+    """키트 공용 금지 어휘 검사(shared/scripts/check_voice_examples.py · check_text). 스킬만 따로 설치되면 같은 목록의 핵심만."""
+    kit = HERE.parents[2] / "shared" / "scripts"
+    if (kit / "check_voice_examples.py").is_file():
+        sys.path.insert(0, str(kit))
+        from check_voice_examples import check_text
+        hits = check_text(text)
+    else:
+        words = ["몫", "닿았", "석 달", "열두 달", "늘리기", "멈추기", "—", "우리 ", "차감", "API", "monthly_volume", "keyword_info"]
+        hits = [(w, "", ln) for ln in text.split("\n") for w in words if w in re.sub(r"«[^»]*»", "", ln)]
+    # 열 이름 · 파일 이름은 기계 이름이라 그대로 둔다(api_volume_trend_do_not_use 등)
+    return [h for h in hits if not (h[0] == "API" and "api_" in h[2])]
 
 
 def run(cmd, t):
@@ -265,6 +323,21 @@ def main():
            "두 모드의 부호가 다른데 «잠정»이 자동 표시되지 않았다")
         ok(b["네스프레소"]["series_basis"] == "대표 행(하한 기준)" and "상한 기준 월 시계열은 없다" in out,
            "점유 변화가 대표 행(하한 기준)이라는 표시가 없다")
+        # 답 단계(핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제) · 금지 어휘 — consulting-voice.md
+        ans = (t / "sov_answer.md").read_text(encoding="utf-8") if (t / "sov_answer.md").is_file() else ""
+        for _, why, det in voice_check(ans):
+            fails.append(f"{why} {det}".strip())
+        ok("네스프레소" in ans.split("### 전략적 핵심 판단", 1)[-1].split("###", 1)[0] and "잠정" in ans,
+           "자사 지정 없이 점유 변화가 가장 큰 브랜드(네스프레소 · 잠정)가 핵심 판단의 대상이 아니다")
+        rc, _ = run(["--metrics", "metrics.json", "--themes", "themes.json", "--series", "series.json", "--focus", "드롱기",
+                     "-o", "k_f.csv", "--brand-out", "b_f.csv", "--answer-out", "ans_f.md"], t)
+        ansf = (t / "ans_f.md").read_text(encoding="utf-8") if rc == 0 else ""
+        for _, why, det in voice_check(ansf):
+            fails.append(f"--focus: {why} {det}".strip())
+        ok("드롱기 점유 변화는 기준 미달" in ansf, "--focus 로 준 자사(기저 미달)가 핵심 판단에 반영되지 않았다")
+        rc, _ = run(["--metrics", "metrics.json", "--themes", "themes.json", "--focus", "없는브랜드",
+                     "-o", "k_x.csv", "--brand-out", "b_x.csv"], t)
+        ok(rc != 0, "--focus 에 사전에 없는 브랜드를 줬는데 멈추지 않았다")
         rc, out2 = run(["--metrics", "metrics.json", "--themes", "themes.json", "--series", "series.json",
                         "--include-last-month", "-o", "k2.csv", "--brand-out", "b2.csv"], t)
         _, br2 = rows(t / "b2.csv")

@@ -26,5 +26,26 @@
   "by": "독립 검토 에이전트 4",
   "date": "2026-12-08",
   "notes": "사람 승인 뒤 재검토 · 앞선 REVISE 3번(추정·가정 단정)을 반영"
+ },
+ {
+  "sha": "715abb881e994258",
+  "verdict": "REVISE",
+  "by": "independent-reviewer (컨설팅 문체 1차)",
+  "date": "2026-12-13",
+  "notes": "A1 근거 추정 표시 없음 · 의미가 검토 권고 · 가설 표시 없음"
+ },
+ {
+  "sha": "c9dc7018040b5e7f",
+  "verdict": "PASS",
+  "by": "independent-reviewer (컨설팅 문체 2차)",
+  "date": "2026-12-13",
+  "notes": "1차 REVISE(A1 근거 추정 표시 · 의미 문장) 반영 · 기준 모두 통과"
+ },
+ {
+  "sha": "c282a1d901e1bbe5",
+  "verdict": "PASS",
+  "by": "독립 검토자 (픽스처 3차 · 원복 문구 수정 뒤)",
+  "date": "2026-12-13",
+  "notes": "기준 모두 통과"
  }
 ]

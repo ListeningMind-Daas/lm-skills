@@ -9,7 +9,7 @@
 
     python3 scripts/selftest_buyers.py     # 스킬 폴더에서 실행
 """
-import csv, json, pathlib, subprocess, sys, tempfile
+import csv, json, pathlib, re, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent
@@ -172,6 +172,76 @@ def check_channel_brand(tmp):
     return []
 
 
+# ── 리포트 문체 검사 (consulting-voice.md) ─────────────────────────────────
+# 금지 어휘는 키트의 shared/scripts/check_voice_examples.py 정본을 먼저 읽고, 스킬만 따로 설치된 경우 아래 사본을 쓴다.
+_VOICE_FALLBACK = ["몫", "이음", "닿은", "닿았", "닿는", "주인으로", "받은 경로", "요청 수", "요청한 수만큼", "진행 경로",
+                   "해석 단계", "석 달", "열두 달", "여섯 달", "넓히기", "늘리기", "멈추기", "무엇으로 잴까", "기록 없음",
+                   "시험 제작", "시험 게재", "시험으로", "한 편 시험", "작년", "몰림", "그 밖", "하한 합", "상한 합", "돌려준",
+                   "받은 검색", "받은 키워드", "API", "monthly_volume", "cost_detail", "ads_metrics", "data_type=",
+                   "keyword_info", "intent_finder", "path_finder", "cluster_finder", "trend_finder", "다음 검색 자리",
+                   "자리 후보", "—", "우리 ", "차감"]
+
+
+def voice_hits(text):
+    try:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "shared" / "scripts"))
+        from check_voice_examples import check_text   # noqa: E402
+        return check_text(text)
+    except ImportError:
+        out = []
+        for line in (x.strip() for x in text.split("\n")):
+            bare = re.sub(r"«[^»]*»", "«»", line)
+            out += [(w, line[:90]) for w in _VOICE_FALLBACK if w in bare]
+        return out
+
+
+def answer_shape(md, name):
+    """결론 단계의 길이 · 모양 — 핵심 판단 60자 · 경영진 요약 칸마다 셋 · 과제 이름 30자 · 후속 검증 칩 32자 «?» · 굵게."""
+    f = []
+    vis = lambda s: s.replace("**", "")
+    sec = md.split("## 결론과 실행 과제", 1)[-1]
+    th = [x for x in sec.split("### 전략적 핵심 판단", 1)[-1].split("\n") if x.strip()]
+    if not th or len(vis(th[0])) > 60 or th[0].rstrip().endswith("다.") is False:
+        f.append((name, "핵심 판단이 60자 이하 한 문장(합쇼체)이 아니다", th[:1]))
+    for cell in ("**현황**", "**우선 실행 과제**", "**핵심 리스크**"):
+        body = sec.split(cell, 1)[-1].split("**", 1)[0] if cell in sec else ""
+        items = [x for x in body.split("\n") if x.startswith("- ")]
+        if not items or len(items) > 3 or any(x.rstrip().endswith("다.") for x in items):
+            f.append((name, f"경영진 요약 {cell} 가 1~3개 명사형 항목이 아니다", items))
+    if "### 실행 과제" in sec:
+        rows = [x for x in sec.split("### 실행 과제", 1)[-1].split("###", 1)[0].split("\n") if re.match(r"^\| A\d", x)]
+        for r in rows:
+            nm = r.split("|")[2].strip()
+            if len(vis(nm)) > 30 or "파일럿" not in nm:
+                f.append((name, "실행 과제 이름이 30자 이하 «… 파일럿»이 아니다", nm))
+    chips = re.findall(r"^\d+\. (.+)$", sec.split("### 후속 검증 과제", 1)[-1], re.M)
+    if not chips:
+        f.append((name, "후속 검증 과제가 없다", ""))
+    for q in chips:
+        if len(vis(q)) > 32 or not q.endswith("?") or "**" not in q:
+            f.append((name, "후속 검증 칩이 32자 이하 «?» 질문 · 핵심어 굵게가 아니다", q))
+    return f
+
+
+def check_answer_md(path, stage2):
+    """결론과 실행 과제 · 후속 검증 과제(사용자 결정 2026-12-13) · 리포트 금지 어휘(consulting-voice.md)."""
+    md = path.read_text(encoding="utf-8") if path.is_file() else ""
+    f = []
+    for need in ("## 결론과 실행 과제", "**주목할 변화**", "### 전략적 핵심 판단", "**현황**",
+                 "**우선 실행 과제**", "**핵심 리스크**", "| A1 | 거래 의도 상위 검색어 전환형 광고 파일럿", "| A2 | 탐색 상위",
+                 "확대 조건 (Scale)", "중단 조건 (Stop)", "### 후속 검증 과제",
+                 "연계 스킬: find-journey-leaks", "연계 스킬: draft-search-campaigns"):
+        if need not in md:
+            f.append(("결론 단계", f"리포트에 «{need}»가 없다", ""))
+    if stage2 != ("**미분류 헤드 검색어**" in md):
+        f.append(("결론 단계", "2단 조회 전에만 미분류 헤드 의도 검증 과제를 낸다", ""))
+    f += [(n, w, str(d)) for n, w, d in answer_shape(md, "결론 단계")]
+    hits = voice_hits(md)
+    if hits:
+        f.append(("문체", "리포트에 금지 어휘가 있다(consulting-voice.md)", str(hits[:5])))
+    return f
+
+
 def main():
     fails = []
     S = str(HERE)
@@ -270,6 +340,7 @@ def main():
                     fails.append(("buyer_share", "2단 응답 없이 기준월을 단정함", ""))
                 if "2단 조회 대상 (하한 기준 게이트): 4개" not in out:
                     fails.append(("buyer_share", "2단 대상 수가 게이트·상한 적용 결과와 다름", ""))
+                fails += check_answer_md(tmp / "buyer_signal.md", stage2=True)
 
             # SKILL.md STEP 5 예시 그대로 — STEP 4와 같은 게이트·상한을 다시 준다(P1-1)
             rc, out = run([f"{S}/buyer_share.py", "universe.csv", "--themes", "intent_themes.json",
@@ -282,17 +353,18 @@ def main():
             else:
                 if "2026-07" not in out or "지연 2개월" not in out:
                     fails.append(("buyer_share", "결측 월(nv_code)을 건너뛴 기준월·지연이 안 나옴", out[:300]))
-                if "LM intents 대조" not in out:
-                    fails.append(("buyer_share", "LM intents 대조 요약 누락", ""))
+                if "검색 의도 플래그 대조" not in out:
+                    fails.append(("buyer_share", "검색 의도 플래그 대조 요약 누락", ""))
                 # P1-1: 실제 2단 요청 수·크레딧은 응답(request_detail·cost_detail)에서 읽는다
-                if "2단 실행(응답 기준): 요청 4개 → 40크레딧(cost_detail) · 미반환 1개 [데이터 공백]: 뉴브랜드 청소기" not in out:
+                if "2단 실행(응답 기준): 요청 4개 → 40크레딧(호출 비용) · 미반환 1개 [데이터 공백]: 뉴브랜드 청소기" not in out:
                     fails.append(("buyer_share", "2단 실제 요청 수·크레딧·미반환이 응답 기준으로 안 나옴(P1-1)",
                                   out[out.find("## 2단 실행"):][:300]))
                 # P1-2: 미분류·충돌 그룹이 LM 0/1 플래그로 어떻게 읽히는지(두 플래그 동시 1 포함)
-                if ("2단 대상(미분류·충돌) 3그룹" not in out or "무선청소기 추천 쿠팡 (buyer · 충돌 browser|buyer) → LM 거래+비교" not in out
-                        or "신규브랜드 청소기 (unclassified) → LM 거래" not in out):
+                if ("2단 대상(미분류·충돌) 3그룹" not in out or "무선청소기 추천 쿠팡 (거래 의도 · 충돌 탐색|거래 의도) → 거래+비교" not in out
+                        or "신규브랜드 청소기 (미분류·헤드) → 거래" not in out):
                     fails.append(("buyer_share", "2단 대상 intents 플래그 요약 누락(P1-2)",
                                   out[out.find("2단 대상(미분류"):][:400]))
+                fails += check_answer_md(tmp / "buyer_signal.md", stage2=False)
 
         # P1-4: ASCII 마커·브랜드는 토큰 단위, 변형치환은 공백을 지우기 전에
         fails += check_ascii_markers()

@@ -426,13 +426,15 @@ def neutral_analysis(cands):
     kf = next(k for k in cands if k["kind"] == "faster")
     ko = next((k for k in cands if k["kind"] == "opposite"), kf)
     cf, co = kf["code"], ko["code"]
-    return {"lede": f"품목보다 빠르게 늘고 있는 {kf['brand']} 에 대응하는 쪽의 메시지부터 준비하기를 권합니다.",
+    return {"thesis": {"text": f"{kf['brand']} 에 대응하는 메시지부터 파일럿합니다."},
+            "exec_summary": {"situation": [f"{kf['brand']} 전년 대비 증감 {{{{{cf}_ABS}}}}, 품목 대비 빠른 증가"]},
+            "lede": f"품목보다 빠르게 늘고 있는 {kf['brand']} 에 대응하는 쪽의 메시지부터 준비하기를 권합니다.",
             "headings": {"summary": f"{kf['brand']} 검색은 품목보다 빠르게 늘고 {ko['brand']} 검색은 품목과 다르게 움직이고 있습니다"},
             "support": [f"브랜드 {kf['brand']} 의 전년 대비 증감은 {{{{{cf}_ABS}}}}({{{{{cf}_YOY}}}})입니다.",
                         f"브랜드 {ko['brand']} 의 전년 대비 증감은 {{{{{co}_ABS}}}}({{{{{co}_YOY}}}})입니다."],
             "messages": [{"about": [kf["id"]], "head": f"{kf['brand']} 검색이 품목보다 빠르게 늘고 있습니다",
                           "points": [f"증감률은 품목보다 {{{{{cf}_GAP}}}} 높습니다.", f"전년 대비 증감은 {{{{{cf}_ABS}}}}입니다."],
-                          "so_what": "대응하는 브랜드가 먼저 견줄 상대입니다 (해석)"},
+                          "so_what": "대응하는 브랜드가 A1 의 첫 비교 대상입니다 (해석)"},
                          {"about": [ko["id"]], "head": f"{ko['brand']} 검색은 품목과 다른 방향입니다",
                           "points": [f"전년 대비 증감은 {{{{{co}_ABS}}}}입니다.", f"증감률은 {{{{{co}_YOY}}}}입니다."],
                           "so_what": "품목이 느는 동안의 변화여서 원인은 따로 가려야 합니다 (가설)"}],
@@ -466,7 +468,7 @@ def recent_direction(tmp, fails):
         fails.append(("최근 석 달", "brief 실패", out[-300:]))
         return
     cands = [k for k in json.loads((d / "out" / "candidates.json").read_text(encoding="utf-8")) if "호카" in json.dumps(k, ensure_ascii=False)]
-    hit = [k for k in cands if "최근 석 달" in (k.get("why_weak") or "") and k.get("strength") == "낮음"]
+    hit = [k for k in cands if "최근 3개월" in (k.get("why_weak") or "") and k.get("strength") == "낮음"]
     if not cands or not hit:
         fails.append(("최근 석 달", "최근 석 달 방향이 열두 달과 다른데 후보의 근거 강도가 낮아지지 않는다", str([(k.get("id"), k.get("strength"), k.get("why_weak")) for k in cands])))
 
@@ -511,7 +513,7 @@ def four_steps(tmp, fails):
     check(rc == 1 and not (tmp / "tpl_report.json").exists(), "작성 틀(analysis.template.json)을 그대로 조립했다", out[-300:])
 
     def m_plain(an): an["support"][0] = "아식스는 전년 열두 달보다 {{B2_ABS}} 늘었다."
-    def m_num(an): an["lede"] = an["lede"].replace("차이가 줄고", "차이가 100,772건 줄고")
+    def m_num(an): an["lede"] = an["lede"].replace("파일럿하는", "100,772건 파일럿하는")
     def m_unknown(an): an["support"][1] = "호카는 같은 기간 {{B3_NOPE}} 늘고 있습니다."
     def m_share(an): an["messages"][0]["points"][2] = "품목 안 점유율은 {{B3_SH_LY}}에서 {{B3_SH_NOW}}로 커지고 있습니다."
     def m_small(an): an["messages"][2]["points"][1] = "증감률을 낸 브랜드의 {{UP_RATE}}가 전년보다 많습니다."
@@ -536,8 +538,9 @@ def four_steps(tmp, fails):
     (tmp / "neutral.json").write_text(json.dumps(neutral_analysis(cands), ensure_ascii=False), encoding="utf-8")
     rc, out = run([BR, "assemble", RES, "--ledger", "ledger.jsonl", "--analysis", "neutral.json", "-o", "neutral_report.json"], tmp)
     nr = json.loads((tmp / "neutral_report.json").read_text(encoding="utf-8")) if rc == 0 else {}
-    check(rc == 0 and "자사 관점은 생략" in nr.get("boundary", "") and not any(k.startswith("OWN_") for k in nr.get("facts", {})),
-          "자사 브랜드 없는 실행 — 생략 표시가 없거나 자사 사실이 나왔다", out[-300:])
+    check(rc == 0 and "자사 관점은 생략" in nr.get("boundary", "") and not any(k.startswith("OWN_") for k in nr.get("facts", {}))
+          and nr["meta"].get("focus") and nr.get("thesis", {}).get("text") and nr.get("exec_summary", {}).get("action"),
+          "자사 브랜드 없는 실행 — 생략 표시가 없거나 자사 사실이 나왔거나 주목할 변화(meta.focus) · 핵심 판단 · 경영진 요약이 없다", out[-300:])
     (tmp / "ctx.json").write_text(json.dumps({"brands": {"ours": ["없는브랜드", OWN]}}, ensure_ascii=False), encoding="utf-8")
     rc, out = run([BR, "brief", RES, "--ledger", "ledger.jsonl", "--context", "ctx.json"], tmp)
     check(rc == 0 and "자사 아식스" in out, "--context 의 brands.ours 에서 자사 브랜드를 읽지 못했다", out[-200:])
@@ -557,11 +560,11 @@ def four_steps(tmp, fails):
     if cs:
         sm = next(sc for sc in cs["sections"] if sc["kind"] == "summary")["blocks"]
         check("세는 기준에 따라 달라지는 결론" not in cs["lede_html"] and any("보수 기준으로 확정했습니다(확인 시험 담당)" in x for x in sm[-2]["items"])
-              and not any(q["q"].startswith("표기를 모두 더해 세면") for q in sm[-1]["questions"]),
+              and not any(q["q"].startswith("표기 합산 시 순위가") for q in sm[-1]["questions"]),
               "보수 기준 확정 — 병기 줄이 남았거나 확인 기록 · 다음 질문 정리가 없다")
     else:
         check(False, "확인한 사람을 적은 보수 기준 확정을 조립하지 못한다", out[-300:])
-    def m_nostd(an): an["lede"] = an["lede"].replace("보수 기준으로 ", "")
+    def m_nostd(an): an["lede"] = an["lede"].replace("보수 기준으로 ", "").replace("보수 기준 ", "")
     rc, out = assemble_with(m_nostd, "nostd")
     check(rc == 1 and "세는 기준" in out, "답에 세는 기준이 없는데 조립했다", out[-300:])
     rc, out = run([BR, "assemble"] + ASM + ["--analysis", "analysis.json", "-o", "both.json"], tmp)
@@ -569,7 +572,7 @@ def four_steps(tmp, fails):
     if bo:
         qs = next(sc for sc in bo["sections"] if sc["kind"] == "summary")["blocks"][-1]["questions"]
         check("세는 기준에 따라 달라지는 결론" in bo["lede_html"] and "{{OWN_GAP_HI}}" in bo["lede_html"] and "아디다스" in bo["lede_html"]
-              and "두 기준을 함께" in bo["boundary"] and qs[0]["q"].startswith("표기를 모두 더해 세면"),
+              and "두 기준을 함께" in bo["boundary"] and qs[0]["q"].startswith("표기 합산 시 순위가"),
               "두 기준 병기 — 답 카드의 병기 줄 · 경계 문장 · 맨 앞 다음 질문이 없다", bo.get("lede_html", "")[-200:])
     else:
         check(False, "두 기준 병기로 조립하지 못한다", out[-300:])
@@ -593,7 +596,7 @@ def four_steps(tmp, fails):
               and "품목 전체" in charts[1]["data"]["labels"] and any("자사" in x for x in charts[0]["data"]["labels"]),
               "핵심 그림 — 브랜드 전체를 같은 축으로 보이는 그림 두 장(검색량 · 증감률과 품목 전체)이 메시지 앞에 없다")
         body = [dr["boundary"]] + sm[-2]["items"] + [q["q"] for q in sm[-1]["questions"]] + [b["html"] for sc in dr["sections"] for b in sc["blocks"] if b.get("type") == "paragraph"]
-        plain_end = [t for t in body if not re.search(r"(?:니다|니까)(?:\([^)]*\))?\.?\s*$", re.sub(r"\{\{\w+\}\}", "", t).strip())]
+        plain_end = [t for t in body if not re.search(r"(?:니다|니까)(?:\([^)]*\))?[.?]?\s*$", re.sub(r"\{\{\w+\}\}", "", t).strip())]
         check(not plain_end, "빌더가 내는 고정 문장(경계 · 위험 · 다음 질문 · 부록 문단)이 합쇼체가 아니다", str(plain_end[:2]))
         blob = json.dumps(dr, ensure_ascii=False)
         check("점유" not in blob and "세그먼트" not in blob, "리포트에 «점유» 또는 판정을 거치지 않은 «세그먼트» 낱말이 있다")

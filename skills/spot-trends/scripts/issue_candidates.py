@@ -73,18 +73,18 @@ def collect_notes(resp, out_of):
             # 절단은 반환이 limit 에 닿았을 때만 — total 이 커도 반환이 limit 미만이면 절단이 아니다
             if r["total"] is not None and r["total"] > len(r["items"]) and (r["limit"] is None or len(r["items"]) >= r["limit"]):
                 notes.append(f"⚠️ {seed} {r['period']}일: 매칭 {r['total']}건 중 {len(r['items'])}건 반환 · limit 절단 (T7) · "
-                             "후보가 전부가 아닙니다")
+                             "후보가 전부가 아닙니다.")
         if any(n_in.values()):
             first = next(r for r in rs if n_in[r["period"]])
             if first is not rs[0]:
-                notes.append(f"{seed}: {tried}일 조회 — {rs[0]['period']}일 범위 안 이슈 0건 → {first['period']}일로 넓혀 "
+                notes.append(f"{seed}: {tried}일 조회 · {rs[0]['period']}일 범위 안 이슈 0건 → {first['period']}일로 넓혀 "
                              f"{n_in[first['period']]}건 [실제 데이터]")
         elif max(r["period"] for r in rs) < WIDEN_TO:
             need_widen.append(seed)
             notes.append(f"⚠️ {seed}: {tried}일 범위 안 이슈 0건. period_days={WIDEN_TO}로 한 번 더 조회한 뒤 결론을 냅니다 "
                          f"(상한 {TF_SEED} + {TF_ITEM} × limit · 빈 결과면 0). 이슈를 지어내지 않습니다")
         else:
-            notes.append(f"{seed}: {tried}일 모두 범위 안 이슈 0건 → «이슈 없음» [실제 데이터 — 그 기간 매칭 없음]"
+            notes.append(f"{seed}: {tried}일 모두 범위 안 이슈 0건 → «이슈 없음» [실제 데이터 · 그 기간 매칭 없음]"
                          + ("" if max(r["period"] for r in rs) >= 365 else " · 365일은 선택"))
     return need_widen, notes, spaced
 
@@ -96,12 +96,12 @@ def credit_check(resp):
     upper = sum(TF_SEED + TF_ITEM * (r["limit"] or len(r["items"])) for r in resp)
     actual = [r["cost"] for r in resp if r["cost"] is not None]
     match = bool(actual) and len(actual) == len(resp) and sum(actual) == formula
-    line = (f"크레딧(trend_finder): 결정식 {TF_SEED}×{n_hit}호출(결과 있음) + {TF_ITEM}×{n_ret}반환 = {formula}"
+    line = (f"크레딧(급상승 이슈 조회): 결정식 {TF_SEED}×{n_hit}호출(결과 있음) + {TF_ITEM}×{n_ret}반환 = {formula}"
             f" · 빈 결과 호출 {len(resp) - n_hit}건은 0 · 호출 전 상한 {upper}")
     if actual:
-        line += f" · cost_detail 합 {sum(actual)}" + ("" if match else " ⚠️ 결정식과 다릅니다(환경 단가 확인 필요)")
+        line += f" · 호출 비용 합 {sum(actual)}" + ("" if match else " ⚠️ 결정식과 다릅니다(환경 단가 확인 필요)")
     else:
-        line += " · cost_detail 없음"
+        line += " · 호출 비용 없음"
     return {"formula": formula, "upper": upper, "actual": sum(actual) if actual else None, "match": match, "line": line}
 
 

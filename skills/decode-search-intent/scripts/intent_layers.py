@@ -225,14 +225,131 @@ def upstream_check(reps, calls):
 
 
 def upstream_lines(fire, up, truncated):
-    L = [f"- 절단 호출 {len(truncated)}건 · 시드 밖 L1·L2 논브랜드 그룹 {len(up)}개 (기준 {UPSTREAM_MIN}개 미만) [가정]"]
+    L = [f"- 조회 한도 도달 호출 {len(truncated)}건 · 시드 밖 니즈 · 목표(L1 · L2) 논브랜드 묶음 {len(up)}개 "
+         f"(보강 기준 {UPSTREAM_MIN}개 미만) [가정]"]
     if fire:
-        cand = ", ".join(f"«{r['keyword']}»" for r in up[:2]) or "없음 — 사전 L1·L2 패턴을 먼저 보강"
-        L.append(f"- **발동**: 보강 시드 후보(시드 밖 L1·L2 볼륨 상위 2): {cand}. 1회만 돌리고 라벨 `R2·<시드>`로 기록합니다")
+        cand = ", ".join(f"«{r['keyword']}»" for r in up[:2]) or "없음(사전의 L1 · L2 표현을 먼저 보강)"
+        L.append(f"- **발동**: 보강 시드 후보는 시드 밖 L1 · L2 검색량 상위 2개인 {cand}입니다. "
+                 "보강 조회는 1회만 하고 `R2·<시드>`로 기록합니다.")
     elif not truncated:
-        L.append("- 미발동: 절단 호출이 없습니다")
+        L.append("- 미발동: 조회 한도에 도달한 호출이 없습니다.")
     else:
-        L.append(f"- 미발동: 시드 밖 L1·L2 그룹이 {len(up)}개로 기준 이상입니다. 절단 경고(L1·L2 하한)는 유지합니다")
+        L.append(f"- 미발동: 시드 밖 L1 · L2 묶음이 {len(up)}개로 기준 이상입니다. L1 · L2 비중은 하한으로 읽습니다.")
+    return L
+
+
+# ── 답 · 후속 검증 (consulting-voice.md · report-contract §8-2 no_tasks) ──────────
+# 이 스킬은 실행을 권하지 않는다(사용자 결정 2026-12-13): 실행 과제 칸 없이 핵심 판단 → 경영진 요약 →
+# 후속 검증 과제로 끝난다. 숫자는 위 집계값만 쓴다.
+THESIS_MAX, CHIP_MAX = 60, 32
+
+
+def chip_len(q):
+    return len(q.replace("**", ""))
+
+
+def answer_problems(ans):
+    """핵심 판단 60자 · 칩 32자 · 물음표 · 굵은 핵심어 · 경영진 요약 칸당 셋 — 어긋난 곳 목록."""
+    bad = []
+    if len(ans["thesis"]) > THESIS_MAX:
+        bad.append(f"핵심 판단 {len(ans['thesis'])}자 > {THESIS_MAX}")
+    for k in ("situation", "checks", "risks"):
+        if not 1 <= len(ans[k]) <= 3:
+            bad.append(f"경영진 요약 {k} {len(ans[k])}줄")
+        bad += [f"경영진 요약 명사형 아님: {x}" for x in ans[k] if x.rstrip().endswith(("다.", "다"))]
+    for q in ans["questions"]:
+        t = q["q"]
+        if chip_len(t) > CHIP_MAX or not t.endswith("?") or "**" not in t:
+            bad.append(f"칩 형식: {t} ({chip_len(t)}자)")
+    return bad
+
+
+def answer_step(dists, truncated, unc, flips, agree, agree_rate, missing):
+    """의도 분포에서 주목할 변화 하나(논브랜드 1위 층)를 골라 답 · 후속 검증을 만든다."""
+    da, dn = dists["layer"]
+    base = dn or da
+    ranked = [k for k in base if k != UNCLASSIFIED]
+    sa, _ = dists["stage"]
+    if not ranked:
+        return {"thesis": "층으로 분류된 검색어가 없어 의도 구성을 판정할 수 없습니다.",
+                "situation": [f"층 미분류 검색량 비중 {unc:.1%} (하한 기준)"],
+                "checks": ["Q1 의도 사전의 층 표현 보강 후 재분류"],
+                "risks": ["사전 구성에 따른 민감도"],
+                "questions": [{"q": "사전을 보강하면 **층 분류**가 가능합니까?",
+                               "how": "의도 사전의 층 표현을 보강하고 의도 분해를 다시 집계합니다(저장 응답 사용).",
+                               "branches": ["분류되면: 층 분포로 핵심 판단을 다시 씁니다",
+                                            "분류되지 않으면: 시드를 바꿔 연관 검색어를 다시 조회합니다"],
+                               "skill": "", "pass": "", "cost": "비용 없음"}]}
+    F = ranked[0]
+    scope = "논브랜드" if dn else "전체"
+    s_lo, s_hi = base[F][3], base[F][4]
+    thesis = f"{scope} 검색의 {s_lo:.1%}가 «{F}» 층에 모여 있습니다."
+    if len(thesis) > THESIS_MAX:
+        thesis = f"«{F}» 층이 {scope} 검색 1위입니다."
+    situation = [f"{scope} 1위 층 «{F}» 비중 {s_lo:.1%} (하한 기준) · {s_hi:.1%} (상한 기준)"]
+    if len(ranked) > 1:
+        F2 = ranked[1]
+        situation.append(f"{scope} 2위 층 «{F2}» 비중 {base[F2][3]:.1%} (하한 기준)")
+    if "구매" in sa:
+        situation.append(f"구매 단계 수식어 검색 비중 {sa['구매'][3]:.1%} (전체 · 하한 기준)")
+    elif agree_rate is not None:
+        situation.append(f"단계 규칙과 검색 의도 플래그 일치율 {agree_rate:.1%} ({len(agree)}묶음)")
+    risks = []
+    if truncated:
+        risks.append(f"조회 한도 도달 호출 {truncated}건, 니즈 · 목표 층 비중은 하한")
+    if unc >= 0.2:
+        risks.append(f"층 미분류 검색량 비중 {unc:.1%}, 사전 구성에 따른 민감도")
+    if flips:
+        risks.append(f"하한 · 상한 기준 순위 뒤집힘 ({' · '.join(flips)})")
+    if agree_rate is not None and len(agree) < AGREE_MIN_N:
+        risks.append(f"단계 대조 표본 {len(agree)}묶음, 일치율 결론 제외")
+    if missing:
+        risks.append(f"미반환 검색어 {len(missing)}개, 결측으로 처리")
+    risks.append("검색 관심 지표 기준, 구매 전환은 미확인")
+    questions = [
+        {"q": "표본을 늘려도 **1위 층 비중**이 유지됩니까?",
+         "how": ("조회 한도를 늘리거나 상류 보강 조회를 한 뒤 의도 분해를 다시 집계합니다."
+                 if truncated else "시드를 더해 연관 검색어를 다시 조회하고 의도 분해를 다시 집계합니다."),
+         "branches": [f"유지되면: «{F}» 층을 기준으로 구매 신호 검증으로 넘어갑니다",
+                      "바뀌면: 바뀐 1위 층으로 핵심 판단을 재설정합니다"],
+         "skill": "", "pass": "", "cost": "크레딧 소요(조회 전 견적 확인)"},
+        {"q": "**구매 단계 검색어**가 실제 구매 신호입니까?",
+         "how": "구매 · 비교 단계로 분류된 검색어를 구매 신호 판정 스킬에 넘겨 대조합니다.",
+         "branches": ["구매 신호로 확인되면: 구매 단계 검색어 목록을 확정합니다",
+                      "탐색 신호가 많으면: 단계 사전을 재설정하고 다시 집계합니다"],
+         "skill": "separate-buyers-from-browsers",
+         "pass": "의도 분해 표의 단계가 구매 · 비교인 검색어와 검색 의도 플래그",
+         "cost": "크레딧 소요(연계 스킬 견적 확인)"},
+        {"q": "이 검색들 뒤의 **핵심 불편**은 무엇입니까?",
+         "how": "니즈 · 목표 표현이 든 논브랜드 상위 묶음을 고객 니즈 스킬에 넘겨 불편 유형으로 묶습니다.",
+         "branches": ["한두 갈래로 모이면: 그 불편을 콘텐츠 · 상품 검토 기준으로 정합니다",
+                      "흩어지면: 니즈 층 사전을 보강하고 다시 분류합니다"],
+         "skill": "find-customer-needs",
+         "pass": "시드 표현 제외 기준으로 L1 · L2가 걸린 논브랜드 상위 묶음의 검색어와 검색량",
+         "cost": "크레딧 소요(연계 스킬 견적 확인)"},
+    ]
+    checks = [f"Q1 «{F}» 층 비중의 표본 확대 후 유지 여부",
+              "Q2 구매 단계 검색어의 구매 신호 여부",
+              "Q3 니즈 · 목표 검색의 핵심 불편 유형"]
+    return {"thesis": thesis, "situation": situation[:3], "checks": checks, "risks": risks[:3], "questions": questions}
+
+
+def answer_lines(ans):
+    L = ["\n## 전략적 핵심 판단\n", f"**{ans['thesis']}**", "", "## 경영진 요약\n"]
+    for title, k in (("현황", "situation"), ("우선 검증 과제", "checks"), ("핵심 리스크", "risks")):
+        L.append(f"**{title}**\n")
+        L += [f"- {x}" for x in ans[k]]
+        L.append("")
+    L.append("## 후속 검증 과제\n")
+    for i, q in enumerate(ans["questions"], 1):
+        L.append(f"### Q{i}. {q['q']}\n")
+        L.append(f"- 검증 방법: {q['how']}")
+        L.append("- 판단 기준:")
+        L += [f"  - {b}" for b in q["branches"]]
+        if q["skill"]:
+            L.append(f"- 연계 스킬: `{q['skill']}` · 인계 항목: {q['pass']}")
+        L.append(f"- 비용: {q['cost']}")
+        L.append("")
     return L
 
 
@@ -454,48 +571,50 @@ def cmd_report(a):
     agree_rate = (sum(1 for r in agree if r["stage_api_agree"] == "Y") / len(agree)) if agree else None
 
     L = []
-    L.append(f"# 검색 의도 분해 — {a.title}\n")
-    L.append(f"- 데이터 기준월: {ref_month or '미확인(2단 all 응답 없음) [데이터 공백]'} "
-             f"/ 조회일: {a.queried_at or '미기재'} / 지연: {str(lag) + '개월' if lag != '' else '—'} [실제 데이터]")
-    L.append("- 검색량 = `volume_total`(데이터 기준월로 끝나는 12개월 합, 단위 건) [실제 데이터]")
-    L.append(f"- 행 {len(rows)} → 같은 검색의 중복 {len(dups)}행 병합(볼륨 {sum(r['_vol'] for r in dups):,.0f}을 한 번만 셈 · "
-             f"시계열·지표 일치 규칙) [추정] · 경계 밖 {len(excl)}행 제외(볼륨 {sum(r['_vol'] for r in excl):,.0f}) [가정]")
-    L.append(f"- 남은 행 → canonical {len(reps)}그룹 · 그룹 볼륨 **하한 {grp_sum:,.0f} ~ 상한 {grp_sum_hi:,.0f}** "
-             "(하한 = 표기변형 그룹 최댓값 · 상한 = 그룹 합) [추정]")
-    L.append("- 시계열이 다른 표기변형이 같은 검색인지 다른 검색인지 응답으로는 알 수 없습니다. 비중·순위는 **하한 기준**이고, "
-             "상한 기준에서 순위가 뒤집히는 구분은 ⚠️로 표시합니다")
+    L.append(f"# 검색 의도 분해 · {a.title}\n")
+    L.append(f"- 데이터 기준월: {ref_month or '미확인(2단 전체 지표 응답 없음) [데이터 공백]'} "
+             f"/ 조회일: {a.queried_at or '미기재'} / 지연: {str(lag) + '개월' if lag != '' else '미확인'} [실제 데이터]")
+    L.append("- 검색량: 데이터 기준월로 끝나는 최근 12개월 검색량(건) [실제 데이터]")
+    L.append(f"- 검색어 {len(rows)}행 중 같은 검색의 중복 {len(dups)}행 병합(검색량 {sum(r['_vol'] for r in dups):,.0f}건 한 번만 집계) [추정]")
+    L.append(f"- 카테고리 경계 밖 {len(excl)}행 제외(검색량 {sum(r['_vol'] for r in excl):,.0f}건) [가정]")
+    L.append(f"- 남은 검색어는 표기 묶음 {len(reps)}개이며, 묶음 검색량은 **하한 {grp_sum:,.0f} ~ 상한 {grp_sum_hi:,.0f}**건입니다 "
+             "(하한 = 표기변형 묶음의 최댓값 · 상한 = 묶음 합) [추정]")
+    L.append("- 표기변형이 같은 검색인지 다른 검색인지는 응답으로 알 수 없습니다.")
+    L.append("- 비중 · 순위는 하한 기준이며, 상한 기준에서 순위가 바뀌는 구분은 ⚠️로 표시합니다.")
     if not have_dup:
-        L.append("- ⚠️ 유니버스에 `dup_of`가 없어 같은 검색의 중복을 가리지 못했습니다. 하한이 부풀었을 수 있습니다 [데이터 공백]")
+        L.append("- ⚠️ 같은 검색의 중복 판정 열이 없어 하한이 부풀었을 수 있습니다 [데이터 공백]")
     for b, kws in blocked.items():
-        L.append(f"- 브랜드 가드: 짧은 브랜드 «{b}»가 단어 밖에서만 걸린 {len(kws)}행은 브랜드로 세지 않았습니다 [가정]")
+        L.append(f"- 짧은 브랜드 «{b}»가 단어 밖에서만 걸린 {len(kws)}행은 브랜드로 집계하지 않았습니다 [가정]")
     if missing1 or missing2:
         L.append(f"- 미반환 [데이터 공백]: 1단 {len(missing1)}개"
                  + (f"({', '.join(missing1[:5])})" if missing1 else "")
-                 + f" · 2단 {len(missing2)}개" + (f"({', '.join(missing2[:5])})" if missing2 else "")
-                 + ". 요청했으나 응답에 없습니다(과금은 요청 수 기준). 결측 0으로 세지 않습니다")
+                 + f" · 2단 {len(missing2)}개" + (f"({', '.join(missing2[:5])})" if missing2 else ""))
+        L.append("- 요청했으나 응답에 없는 검색어는 0으로 집계하지 않았습니다. 조회 비용은 요청 기준으로 발생합니다.")
     L.append("")
     L.append("## 확장 절단 점검\n")
-    L.append("| 호출 | 요청 limit | 반환 | 판정 |\n|---|---:|---:|---|")
+    L.append("| 호출 | 조회 한도 | 반환 수 | 판정 |\n|---|---:|---:|---|")
     for label, lim, n, t in calls:
-        L.append(f"| {label} | {lim if lim is not None else '—'} | {n} | "
-                 f"{'절단 — 상위 볼륨 표본, 분포 확정 보류' if t else '미절단'} |")
+        L.append(f"| {label} | {lim if lim is not None else '-'} | {n} | "
+                 f"{'절단 · 검색량 상위 표본, 분포 확정 보류' if t else '미절단'} |")
     if truncated:
-        L.append(f"\n> 절단 {truncated}건. 아래 분포는 «시장 의도 구성»이 아니라 **볼륨 상위 표본의 구성**입니다. "
-                 "꼬리(대개 니즈·목표층)가 잘렸으므로 L1·L2 비중은 하한으로 읽습니다.")
-    L.append("\n## 상류 보강 판정 (STEP 4.5)\n")
+        L.append(f"\n- 조회 한도에 도달한 호출 {truncated}건이 있어, 아래 분포는 시장 전체가 아니라 **검색량 상위 표본의 구성**입니다.")
+        L.append("- 꼬리(대개 니즈 · 목표 층)가 잘렸으므로 L1 · L2 비중은 하한으로 읽습니다.")
+    L.append("\n## 상류 보강 판정\n")
     L += upstream_lines(fire, up, trunc_labels)
     flips = []
     def rank_cell(dd, k):
         if k not in dd:
-            return "—"
+            return "-"
         i, j = dd[k][5], dd[k][6]
         return f"{i}" if i == j else f"{i} → {j} ⚠️"
+    dists = {}
     for title, key in (("의도 5층", "layer"), ("구매 단계", "stage")):
-        L.append(f"\n## {title} 분포 (볼륨 가중 · canonical 그룹 · 비중은 하한 기준 / 상한 기준) [추정]\n")
-        L.append("| 구분 | 전체 그룹 | 전체 볼륨 하한 ~ 상한 | 전체 비중 하한 기준 | 전체 비중 상한 기준 | 전체 순위 하한→상한 "
-                 "| 논브랜드 그룹 | 논브랜드 비중 하한 기준 | 논브랜드 비중 상한 기준 | 논브랜드 순위 하한→상한 |\n"
+        L.append(f"\n## {title} 분포 (검색량 가중 · 표기 묶음 기준 · 비중은 하한 기준 / 상한 기준) [추정]\n")
+        L.append("| 구분 | 전체 묶음 | 전체 검색량 하한 ~ 상한 | 전체 비중 하한 기준 | 전체 비중 상한 기준 | 전체 순위 하한→상한 "
+                 "| 논브랜드 묶음 | 논브랜드 비중 하한 기준 | 논브랜드 비중 상한 기준 | 논브랜드 순위 하한→상한 |\n"
                  "|---|---:|---:|---:|---:|---|---:|---:|---:|---|")
         da, dn = dist(key, reps), dist(key, nonbrand)
+        dists[key] = (da, dn)
         for k, (c, lo, hi, s_lo, s_hi, _, _) in da.items():
             nc, _, _, ns_lo, ns_hi, _, _ = dn.get(k, (0, 0, 0, 0.0, 0.0, 0, 0))
             L.append(f"| {k} | {c} | {lo:,.0f} ~ {hi:,.0f} | {s_lo:.1%} | {s_hi:.1%} | {rank_cell(da, k)} "
@@ -504,44 +623,45 @@ def cmd_report(a):
             moved = [k for k, v in dd.items() if v[5] != v[6]]
             if moved:
                 flips.append(f"{title}·{scope}")
-                L.append(f"\n> ⚠️ 순위 뒤집힘({scope}): 상한(표기변형 합) 기준이면 "
+                L.append(f"\n> ⚠️ 순위 뒤집힘({scope}): 상한(표기변형 합) 기준에서 "
                          + ", ".join(f"«{k}» {dd[k][5]}→{dd[k][6]}위" for k in moved)
-                         + ". 결론은 하한 순위로 쓰되 이 사실을 함께 적습니다.")
+                         + "입니다. 결론은 하한 순위로 쓰고 이 차이를 함께 적습니다.")
     fac, fac_hi, fac_b = defaultdict(float), defaultdict(float), defaultdict(float)
     for r in reps:
         for f in set(r["layer_facets"].split("|")) - {""}:
             fac[f] += r["_vol"]; fac_hi[f] += r["_hi"]
         for f in set(r["layer_facets_beyond_seed"].split("|")) - {""}:
             fac_b[f] += r["_vol"]
-    L.append("\n## 층 포함률 (주 층과 무관하게 해당 층 표현이 들어간 볼륨 비중) [추정]\n")
+    L.append("\n## 층 포함률 (주 층과 무관하게 해당 층 표현이 들어간 검색량 비중) [추정]\n")
     L.append("| 층 | 포함 비중 하한 기준 | 포함 비중 상한 기준 | 시드 표현 제외 · 하한 기준 |\n|---|---:|---:|---:|")
     for f in sorted(fac, key=lambda k: -fac[k]):
         L.append(f"| {f} | {fac[f] / (grp_sum or 1):.1%} | {fac_hi[f] / (grp_sum_hi or 1):.1%} "
                  f"| {fac_b.get(f, 0) / (grp_sum or 1):.1%} |")
-    L.append("\n> «시드 표현 제외»는 시드에 들어 있는 사전 표현(예: 시드 `탈모샴푸`의 `탈모`)만으로 걸린 층을 뺀 값입니다. "
-             "니즈 근거로는 이 열을 씁니다. 시드 토큰은 모든 반환에 들어가 포함률을 자명하게 만듭니다.")
-    L.append("\n## 하한·상한 순위 뒤집힘\n")
-    L.append(f"- {'⚠️ ' + ' · '.join(flips) + ' 분포에서 뒤집힘 — 위 표의 ⚠️ 참조' if flips else '없음 — 하한·상한 어느 쪽이든 같은 순위'} [추정]")
-    L.append("\n## API 의도 라벨과의 교차확인\n")
+    L.append("\n- «시드 표현 제외»는 시드에 든 사전 표현(예: 시드 «탈모샴푸»의 «탈모»)만으로 걸린 층을 뺀 값입니다.")
+    L.append("- 시드 표현은 모든 연관 검색어에 들어가므로, 니즈 근거로는 이 열을 씁니다.")
+    L.append("\n## 하한 · 상한 순위 뒤집힘\n")
+    L.append(f"- {'⚠️ ' + ' · '.join(flips) + ' 분포에서 순위가 바뀝니다(위 표의 ⚠️ 참조)' if flips else '없음: 하한 · 상한 어느 기준이든 순위가 같습니다'} [추정]")
+    L.append("\n## 검색 의도 플래그 교차확인\n")
     if agree_rate is None:
-        L.append("- 대조 가능한 그룹 없음 — 2단 `all` 응답이 없거나 단계가 전부 미분류 [데이터 공백]")
+        L.append("- 대조 가능한 묶음이 없습니다(2단 전체 지표 응답이 없거나 단계가 전부 미분류) [데이터 공백]")
     else:
-        L.append(f"- 단계 규칙 vs `intents` 플래그 일치율: {agree_rate:.1%} ({len(agree)}그룹 대조) [추정] — "
-                 "그 단계의 플래그(탐색=i · 비교=c · 구매=t)가 1이면 일치")
-        L.append(f"- `intents`는 0/1 플래그입니다. 2개 이상 켜진 그룹 {multi}개: 어느 하나로 고르지 않고 해당 플래그만 봅니다 [실제 데이터]")
-        L.append("- `n`(내비게이션)만 켜진 그룹과 단계 미분류 그룹은 대조에서 뺐습니다")
+        L.append(f"- 단계 규칙과 검색 의도 플래그의 일치율은 {agree_rate:.1%}입니다({len(agree)}묶음 대조) [추정]")
+        L.append("- 일치 기준: 그 단계의 플래그(탐색=i · 비교=c · 구매=t)가 1인 경우")
+        L.append(f"- 플래그가 2개 이상 켜진 묶음 {multi}개는 하나로 고르지 않고 해당 플래그만 봅니다 [실제 데이터]")
+        L.append("- 내비게이션(n) 플래그만 켜진 묶음과 단계 미분류 묶음은 대조에서 제외했습니다.")
         if len(agree) < AGREE_MIN_N:
-            L.append(f"- ⚠️ 대조 {len(agree)}그룹 < {AGREE_MIN_N}: 표본이 작아 일치율을 결론에 쓰지 않습니다. "
-                     "2단 대상을 늘리거나(`pick --per-layer`) 불일치 그룹을 하나씩 읽습니다 [가정]")
+            L.append(f"- ⚠️ 대조 {len(agree)}묶음 < 기준 {AGREE_MIN_N}묶음: 표본이 작아 일치율을 결론에 쓰지 않습니다 [가정]")
     L.append("\n## 라벨\n")
-    L.append("- [실제 데이터] 검색량·API `intents` 플래그·기준월 · [추정] 층·단계 분류, 일치율, 같은 검색의 중복 판정, "
-             "그룹 볼륨 하한(최댓값)·상한(합)과 그에 기댄 비중·순위(규칙 기반 집계) · "
-             "[가정] 사전 패턴과 선언 순서, 경계 패턴, 짧은 브랜드 가드, 순위를 하한 기준으로 두는 규칙, 보강·표본 기준 · "
-             "[데이터 공백] 미분류, 2단 미조회 그룹, 미반환 키워드")
-    open(a.report, "w", encoding="utf-8").write("\n".join(L) + "\n")
+    L.append("- [실제 데이터] 검색량 · 검색 의도 플래그 · 데이터 기준월")
+    L.append("- [추정] 층 · 단계 분류, 일치율, 같은 검색의 중복 판정, 묶음 검색량 하한(최댓값) · 상한(합)과 그에 기댄 비중 · 순위(규칙 기반 집계)")
+    L.append("- [가정] 사전 표현과 선언 순서, 카테고리 경계, 짧은 브랜드 가드, 하한 기준 순위, 보강 · 표본 기준")
+    L.append("- [데이터 공백] 미분류, 2단 미조회 묶음, 미반환 검색어")
 
     unc = sum(r["_vol"] for r in reps if r["layer"] == UNCLASSIFIED) / (grp_sum or 1)
     unc_hi = sum(r["_hi"] for r in reps if r["layer"] == UNCLASSIFIED) / (grp_sum_hi or 1)
+    L += answer_lines(answer_step(dists, truncated, unc, flips, agree, agree_rate, missing1 + missing2))
+    open(a.report, "w", encoding="utf-8").write("\n".join(L) + "\n")
+
     print(f"{len(rows)}행 → canonical {len(reps)}그룹 · 논브랜드 {len(nonbrand)}그룹")
     print(f"그룹 볼륨 하한 {grp_sum:,.0f} ~ 상한 {grp_sum_hi:,.0f} [추정]")
     print(f"층 미분류 볼륨 비중 하한 기준 {unc:.1%} · 상한 기준 {unc_hi:.1%} — 크면 사전(themes) 보강")

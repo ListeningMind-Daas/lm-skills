@@ -217,12 +217,12 @@ def consulting_checks(check, rep, page):
           "분모가 작은 비율 사실이 표시되지 않았거나 한 장에 쓰였다", str(small))
     # 화면 말 — 사전 접두사 · 내부 용어 · 조사
     vis = _h.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>|<style.*?</style>", "", page, flags=re.S)))
-    front = vis.split("받침 자료")[0]
+    front = vis.split("06 · 분석 범위 및 데이터")[0]
     bad = [w for w in ("사람:", "시점:", "장소:", "문제:", "게이트", "multi_cep", "결속", "논브랜드", "가능한 결정", "아이»이", "라운드랩가", "«선크림»가", "미점유")
            if w in vis]
     check(page and not bad and "CEP" not in front.split("지도입니다")[1] if "지도입니다" in front else False,
           "화면 말: 사전 코드 접두사 · 내부 용어 · 조사 오류가 화면에 남았다(CEP 는 경계 문장에서 한 번만 풀어 쓴다)", str(bad))
-    order = [page.find(x) for x in ('class="box ans"', 'class="chart', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="bk"')]
+    order = [page.find(x) for x in ('class="answer"', 'class="chart', 'class="pts"', 'class="impl"', 'class="recs"', 'id="r6"')]
     check(-1 not in order and order == sorted(order), "렌더: 한 장의 순서(답 → 그림 → 메시지 → 의미 → 권고 → 받침)가 아니다", str(order))
 
 

@@ -3,6 +3,7 @@
 
 사용법: python3 export_universe.py <run> [--out <폴더>] [--gate 3000]     coverage.py 뒤(판정이 «도달» · «부분 도달» · 마지막 라운드)
 쓰는 것: <out>/keyword_universe.csv · <out>/trend.csv · work/universe/summary.json(리포트 숫자 — 리포트에는 이 값만 옮긴다)
+        · work/universe/answer.md(리포트 8절 — 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제, 그대로 붙인다)
 
 - 행은 분류에서 제외되지 않은 검색어 전부다(검색량이 비어도 행은 남는다 — 계약 T6).
 - 지표 결합 · canonical · 같은 검색의 중복(dup_of) · 하한~상한은 공유 build_universe.py 가 계산한다.
@@ -20,6 +21,99 @@ sys.path.insert(0, HERE)
 from series_dedup import canon  # noqa: E402
 
 ROUNDS = [("R1", ("r0_", "r1_")), ("R2", ("r2_",)), ("R3", ("r3_",)), ("R4", ("r4_",)), ("R5", ("r5_",)), ("R6", ("r6_",))]
+
+
+# ── 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제 (consulting-voice.md §2 · §3 · 2026-12-13 사용자 결정)
+#    숫자는 이 스크립트가 계산한 값만 쓴다. 길이: 핵심 판단 60자 · 과제 이름 30자 · 질문 32자(** 제외).
+THESIS_MAX, TASK_MAX, QUESTION_MAX = 60, 30, 32
+CATALOG = "https://lm-skill-catalog.vercel.app/skills/{}/"
+
+
+def fit(cands, n):
+    """후보 문장 중 n자 이하인 첫 문장(질문은 ** 를 빼고 센다). 모두 길면 마지막 후보."""
+    for c in cands:
+        if c and len(c.replace("**", "")) <= n:
+            return c
+    return cands[-1]
+
+
+def answer_lines(ans):
+    """ans = {thesis, tag, situation[], action[], risks[], tasks[{id,title,scope,kpi,scale,stop}],
+    questions[{id,q,how,branches,skill,pass}]} → 마크다운 줄."""
+    L = ["## 핵심 판단과 실행 과제", "",
+         "### 전략적 핵심 판단", "", f"**{ans['thesis']}**", ""]
+    if ans.get("tag"):
+        L += [f"- 근거 수준: {ans['tag']}", ""]
+    L += ["### 경영진 요약", ""]
+    for head, key in (("현황", "situation"), ("우선 실행 과제", "action"), ("핵심 리스크", "risks")):
+        L += [f"**{head}**", ""] + [f"- {x}" for x in ans[key][:3]] + [""]
+    L += ["### 실행 과제", "",
+          "| ID | 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
+          "|---|---|---|---|---|---|"]
+    for t in ans["tasks"]:
+        L.append(f"| {t['id']} | {t['title']} | {t['scope']} | {t['kpi']} | {t['scale']} | {t['stop']} |")
+    L += ["", "### 후속 검증 과제", ""]
+    for q in ans["questions"]:
+        L += [f"- **{q['id']}** {q['q']}",
+              f"  - 검증 방법: {q['how']}",
+              f"  - 판단 기준: {q['branches']}",
+              f"  - 연계 스킬: [`{q['skill']}`]({CATALOG.format(q['skill'])}) · 인계 항목: {q['pass']}"]
+    L += ["", "본 판단은 검색 관심 지표에 근거한 가설이며, 판매 · 매출 · 광고 성과는 포함하지 않았습니다."]
+    return L
+
+def map_answer(S, sub_nb, fallback, seed):
+    """커버리지 리포트 8절(답 · 과제 · 후속 질문). 자사가 없는 스킬이라 대상은 논브랜드 검색량이 가장 큰 세부 카테고리(주목할 지점)다."""
+    cov = S["coverage"].get("verdict", "판정 없음")
+    closed = cov == "도달"
+    cov = {"한 라운드 더": "추가 수집 필요", "판정 없음": "미반영"}.get(cov, cov)   # 화면 말(판정 코드는 summary 그대로)
+    named = {k: v for k, v in sub_nb.items() if k and k != fallback and v > 0}
+    focus = max(named, key=named.get) if named else None
+    fv = named.get(focus, 0)
+    nb_lo, nb_hi = S["nonbrand_share_lo"], S["nonbrand_share_hi"]
+    pct = lambda x: "미반영" if x is None else f"{x:.1%}"
+    if focus and closed:
+        thesis = fit([f"«{focus}» 논브랜드 검색 대응 콘텐츠부터 파일럿합니다.", "논브랜드 검색이 가장 큰 세부 카테고리부터 파일럿합니다."], THESIS_MAX)
+    elif focus:
+        thesis = fit([f"수집 범위 미확정으로, «{focus}» 논브랜드 검색부터 검증합니다.", "수집 범위 미확정으로, 논브랜드 검색부터 검증합니다."], THESIS_MAX)
+    else:
+        thesis = "논브랜드 검색 공간이 없어, 브랜드 사전 점검부터 진행합니다."
+    situation = [f"검색어 {S['rows']:,}개 · 최근 12개월 검색량 하한 {S['volume_lo']:,}건 ~ 상한 {S['volume_hi']:,}건",
+                 f"논브랜드 비중 하한 기준 {pct(nb_lo)} · 상한 기준 {pct(nb_hi)}",
+                 (f"«{focus}» 논브랜드 검색량 {fv:,}건 (상한 기준) · 커버리지 판정 {cov}" if focus else f"커버리지 판정 {cov}")]
+    tasks = []
+    if focus:
+        tasks.append(dict(id="A1", title=fit([f"«{focus}» 논브랜드 콘텐츠 파일럿", "논브랜드 검색 대응 콘텐츠 파일럿"], TASK_MAX),
+                          scope=f"«{focus}» 브랜드 없는 검색어 상위", kpi=f"«{focus}» 논브랜드 검색어의 자사 유입 · 노출 순위",
+                          scale="자사 유입이 늘어날 경우 단계적 확대", stop="유입 변화가 없을 경우 현행으로 원복"))
+    tasks.append(dict(id=f"A{len(tasks) + 1}", title="브랜드 사전 점검 후 논브랜드 재집계",
+                      scope="논브랜드 상위 50개 검색어", kpi="보강 전후 브랜드 수 · 논브랜드 비중",
+                      scale="브랜드 혼입이 없을 경우 진입 여지 판정 확정", stop="혼입이 있을 경우 사전 보강 후 판정 보류"))
+    if not closed:
+        tasks.append(dict(id=f"A{len(tasks) + 1}", title="확장 수집 후 커버리지 재판정",
+                          scope="마지막 수집 단계의 신규 상위 검색어", kpi="마지막 단계 기여율(하한 · 상한 중 큰 쪽)",
+                          scale="기여율이 임계 아래일 경우 결론 확정", stop="확장 3단계 뒤에도 임계 위일 경우 미도달로 기록"))
+    risks = ["검색량 기준 근사, 구매 · 판매 미반영", f"커버리지 판정 {cov}, 수집 범위 밖 검색어 미확인"]
+    if S.get("no_volume_rows"):
+        risks.append(f"검색량 없는 검색어 {S['no_volume_rows']:,}개 (미반영)")
+    else:
+        risks.append("분류 사전 구성에 따른 민감도")
+    tgt = f"«{focus}»" if focus else "논브랜드"
+    qs = [
+        dict(id="Q1", q=fit([f"{tgt} **논브랜드 수요**가 늘고 있습니까?", "**논브랜드 수요**가 늘고 있습니까?"], QUESTION_MAX),
+             how="trend.csv 에서 해당 세부 카테고리 논브랜드 검색어의 전년 동기 대비 증감 확인 (비용 없음)",
+             branches="증가할 경우 A1 유지 · 감소할 경우 A1 대상을 다음 세부 카테고리로 재설정",
+             skill="spot-trends", **{"pass": f"{tgt} 논브랜드 상위 검색어 · 국가"}),
+        dict(id="Q2", q="**논브랜드에 남은 브랜드**는 없습니까?",
+             how="논브랜드 상위 50개 검색어의 앞말 후보 점검 (브랜드 낱말 점검 · 비용 없음)",
+             branches="브랜드가 있을 경우 사전 보강 후 재집계 · 없을 경우 진입 여지 판정 확정",
+             skill="rank-category-brands", **{"pass": "확정 브랜드 · 제품 라인 목록 · 국가"}),
+        dict(id="Q3", q=fit([f"{tgt} 검색은 **어떤 니즈**입니까?", "논브랜드 검색은 **어떤 니즈**입니까?"], QUESTION_MAX),
+             how="논브랜드 상위 검색어의 기능 · 속성 · 불편 분류 (크레딧 소요)",
+             branches="불편 · 요구가 뚜렷할 경우 A1 콘텐츠 주제로 반영 · 흩어질 경우 A1 범위 축소",
+             skill="find-customer-needs", **{"pass": f"«{seed}» · {tgt} 논브랜드 상위 검색어"}),
+    ]
+    return dict(thesis=thesis, tag="검색 관심 지표 기반 가설 · 사내 지표 검증", situation=situation,
+                action=[f"{t['id']} {t['title']}" for t in tasks], risks=risks, tasks=tasks, questions=qs)
 
 
 def run_py(args):
@@ -118,8 +212,11 @@ def main():
         "labels": {"rows": "실제 데이터", "volume": "추정(하한~상한)", "nonbrand": "추정(분류 기반)", "by_subcategory": "추정(상한 기준 행 합)"},
     }
     json.dump(summary, open(os.path.join(U, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    # 리포트 8절 — 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제(숫자는 summary 값뿐)
+    ans = answer_lines(map_answer(summary, sub_nb, T.get("fallback_subcategory", ""), T.get("seed", "")))
+    open(os.path.join(U, "answer.md"), "w", encoding="utf-8").write("\n".join(ans) + "\n")
     print(bu.strip().splitlines()[0] if bu.strip() else "")
-    print(f"→ {uni}\n→ {trend_csv}\n→ {os.path.join(U, 'summary.json')}")
+    print(f"→ {uni}\n→ {trend_csv}\n→ {os.path.join(U, 'summary.json')}\n→ {os.path.join(U, 'answer.md')} (리포트 8절)")
     print(f"행 {summary['rows']:,} · 그룹 {summary['groups']:,} · 볼륨 하한 {t_lo:,} ~ 상한 {t_hi:,} · 논브랜드 비중 "
           f"{summary['nonbrand_share_lo']} ~ {summary['nonbrand_share_hi']} [추정] · 커버리지 {summary['coverage']['verdict']}")
     print("(build_universe 가 출력한 «논브랜드 비중 · 테마 구성»은 문자열 매칭 값이다 — 리포트에는 summary.json 만 쓴다)")

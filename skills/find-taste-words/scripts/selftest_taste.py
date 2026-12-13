@@ -152,7 +152,7 @@ def consulting_checks(check, rep, page, settled):
     else:
         check("가설" in lede, "희소 판정인데 답을 가설로 낮추지 않았다", lede)
     if page:
-        order = [page.find(x) for x in ('class="box ans"', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'class="bk"')]
+        order = [page.find(x) for x in ('class="answer"', 'class="pts"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'id="r6"')]
         check(-1 not in order and order == sorted(order), "렌더된 한 장의 순서가 답 → 메시지 → 의미 → 권고 → 위험 · 다음 → 받침이 아니다", order)
 
 
@@ -358,7 +358,7 @@ def main():
         rc, out = asm("edited.json", "", "draft.json")
         dr = json.loads((t / "draft.json").read_text(encoding="utf-8")) if rc == 0 else {}
         check(rc == 0 and dr["meta"]["review"] == "none" and "판정 전 초안" in dr["boundary"]
-              and "기록 없음" in json.dumps(dr["sections"][-1], ensure_ascii=False), "검토 기록이 없는데 초안 표시 · 검토 기록 표가 없다", out)
+              and "미기록" in json.dumps(dr["sections"][-1], ensure_ascii=False), "검토 기록이 없는데 초안 표시 · 검토 기록 표가 없다", out)
         rc, out = run(CMDS["review_task"].replace("analysis.json", "edited.json"), t)
         task = (o / "review_task.md").read_text(encoding="utf-8") if rc == 0 else ""
         check(rc == 0 and "해석 파일 지문" in task and "취향 언어" in task and "K1" in task, "review-task 가 과제(지문 · 기준 · 후보)를 쓰지 않았다", out)

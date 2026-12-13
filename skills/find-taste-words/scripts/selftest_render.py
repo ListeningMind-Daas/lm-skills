@@ -137,6 +137,13 @@ CASES = [
     ("검색 순서 맵", lambda r: r["sections"][0]["blocks"].append(copy.deepcopy(FLOW)), 0),
     ("문서형의 내부 용어는 경고만", lambda r: r["sections"][0]["blocks"].append({"type": "paragraph", "html": "갈래가 셋이다"}), 0),
     ("컨설팅 한 장", lambda r: consulting(r), 0),
+    ("기대는 것 채움", lambda r: consulting(r, lambda r: r.__setitem__("basis", {"context": {"state": "예시", "note": "자사 · 경쟁 · 품목 경계"},
+        "rules": {"assumed": ["증감 기준", "최소 검색량 기준"], "company": []}, "may_change": ["순위", "강조 대상"]})), 0),
+    ("실행 과제 없는 스킬", lambda r: consulting(r, lambda r: (r["meta"].__setitem__("no_tasks", True), r["sections"][0]["blocks"].pop(3))), 0),
+    ("실행 과제 없는 스킬에 과제", lambda r: consulting(r, lambda r: r["meta"].__setitem__("no_tasks", True)), 0),
+    ("이어 쓸 스킬", lambda r: consulting(r, lambda r: r["sections"][0]["blocks"][5]["questions"][0].update(
+        {"skill": "read-search-context", "pass": [{"label": "주요 경로", "file": "journey_edges.csv"}]})), 0),
+    ("모르는 스킬 이름", lambda r: consulting(r, lambda r: r["sections"][0]["blocks"][5]["questions"][0].update({"skill": "no-such-skill"})), 0),
     ("실행 조건 속 사실 ID", lambda r: next(b for s in r["sections"] for b in s["blocks"] if b.get("type") == "action")["criteria"].__setitem__("stop", "유입이 {{F1}} 아래로 내려감"), 0),
     ("긴 막대 값 라벨", lambda r: block(r, "bar")["data"].update({"values": [22.0, -9.5], "abs": [12345678, -1900], "value_unit": "%"}), 0),
     ("끝 라벨이 겹치는 선", lambda r: block(r, "line")["data"].update({"series": [{"name": "예측 아주 긴 이름의 계열", "values": [100] * len(block(r, "line")["data"]["x"])},
@@ -318,6 +325,21 @@ def main():
                 probs = html_problems(page)
                 if probs:
                     fails.append(f"{name}: HTML {probs}")
+                if name == "컨설팅 한 장" and not ("분석 전제" in page and "미반영" in page and "스킬 기본 사전" in page):
+                    fails.append(f"{name}: 분석 전제가 비었을 때 «미반영»으로 그리지 않았다")
+                if name == "기대는 것 채움" and not ("예시 설정을 적용했습니다" in page and "가정 기준 2개" in page and "순위 · 강조 대상" in page):
+                    fails.append(f"{name}: 기대는 것의 상태가 화면에 없다")
+                if name.startswith("실행 과제 없는 스킬") and 'class="recs"' in page:
+                    fails.append(f"{name}: 실행을 권하지 않는 스킬에 권고 표를 그렸다")
+                if name == "이어 쓸 스킬":
+                    nf = out.parent / "next" / "read-search-context.json"
+                    if ("read-search-context" not in page or "주요 경로" not in page or "lm-skill-catalog.vercel.app/skills/read-search-context/" not in page
+                            or 'class="sk-tg"' not in page):
+                        fails.append(f"{name}: 후속 검증 과제에 연계 스킬 링크 · 펼치는 칸 · 인계 항목이 없다")
+                    elif not nf.is_file() or json.loads(nf.read_text(encoding="utf-8")).get("questions", [{}])[0].get("pass", [{}])[0].get("label") != "주요 경로":
+                        fails.append(f"{name}: next/read-search-context.json 을 쓰지 않았다")
+                if name == "모르는 스킬 이름" and "공개 키트에 없는 스킬 이름" not in p.stdout:
+                    fails.append(f"{name}: 모르는 스킬 이름을 경고하지 않았다")
                 if name == "제목 이스케이프" and "<script>alert(1)" in page:
                     fails.append(f"{name}: 입력 문자열이 이스케이프되지 않았다")
                 if name == "긴 막대 라벨" and "…</text>" not in page:
@@ -367,10 +389,12 @@ def main():
                 if name == "예측 구간이 있는 선" and ("예측 →" not in page or 'stroke-dasharray="6 4"' not in page):
                     fails.append(f"{name}: 예측 구간 표시(세로 점선 · 점선 계열)가 없다")
                 if name == "컨설팅 한 장":
-                    order = [page.find(x) for x in ('class="box ans"', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'class="bk"')]
+                    marks = (('class="answer"', 'class="pts"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'id="r6"')   # 통합 분석 리포트 서식(theme 있음)
+                             if 'class="tot"' in page else ('class="box ans"', 'class="msgs"', 'class="impl"', 'class="recs"', 'class="risks"', 'class="next"', 'class="bk"'))
+                    order = [page.find(x) for x in marks]
                     if -1 in order or order != sorted(order):
                         fails.append(f"{name}: 답 → 메시지 → 의미 → 권고 → 위험 · 다음 → 근거 자료 순서가 아니다 {order}")
-                    for frag in ("사내 지표 입력", "미검토: 비용", "앞당겨지면", "(해석)", "근거 강도"):
+                    for frag in ("사내 지표 기준값 입력", "미검토 영역: 비용", "앞당겨지면", "(해석)", "근거 강도"):
                         if frag not in page:
                             fails.append(f"{name}: «{frag}» 없음")
                 if name == "검색 순서 맵":

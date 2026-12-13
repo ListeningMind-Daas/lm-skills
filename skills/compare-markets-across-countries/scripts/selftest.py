@@ -19,6 +19,22 @@
 import csv, json, pathlib, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+VOICE = HERE.parent.parent.parent / "shared" / "scripts"   # 키트 저장소 안에서만 있다
+
+
+def voice_hits(text):
+    """금지 어휘(consulting-voice.md) — 키트의 check_text 에 이 스킬이 쓰지 않기로 한 말을 더한다. 키트 밖이면 뒤만."""
+    import re
+    hits = []
+    if (VOICE / "check_voice_examples.py").exists():
+        sys.path.insert(0, str(VOICE))
+        from check_voice_examples import check_text
+        hits += [f"«{w}» → {rp} · {ln}" for w, rp, ln in check_text(text)]
+    for ln in text.split("\n"):
+        bare = re.sub(r"«[^»]*»", "«»", ln)
+        hits += [f"«{w}» · {ln[:80]}" for w in ("자리", "그래서", "시험", "실행 과제") if w in bare]
+    return hits
 ASSET = HERE.parent / "assets" / "concepts.stick-vacuum.example.json"
 
 
@@ -162,6 +178,25 @@ def main():
             if list(kws[0].keys()) != KW_COLS:
                 fails.append(("compare", f"키워드표 컬럼 불일치: {list(kws[0].keys())}", ""))
             g = {(r["country"], r["concept_id"]): r for r in rows}
+            # 답 · 후속 검증 MD (consulting-voice.md · 2026-12-13 — 실행 과제 칸 없음)
+            ap_md = tmp / "cross_country_stick-vacuum_answer.md"
+            md = ap_md.read_text(encoding="utf-8") if ap_md.exists() else ""
+            need = ["## 전략적 핵심 판단", "## 경영진 요약", "**현황**", "**우선 검증 과제**", "**핵심 리스크**",
+                    "## 후속 검증 과제", "`map-your-market`", "- 검증 방법:", "- 판단 기준:"]
+            if not md or any(x not in md for x in need) or "실행 과제" in md:
+                fails.append(("answer", "답 MD에 핵심 판단 · 경영진 요약 · 후속 검증 과제가 없거나 실행 과제가 있다", md[:400]))
+            else:
+                import re as _re
+                from cross_country import answer_problems
+                th = _re.search(r"## 전략적 핵심 판단\n\n\*\*(.+?)\*\*", md)
+                chips = _re.findall(r"^### Q\d+\. (.+)$", md, _re.M)
+                bad = answer_problems({"thesis": th.group(1) if th else "x" * 99, "questions": [{"q": c} for c in chips],
+                                       "situation": ["-"], "checks": ["-"], "risks": ["-"]})
+                if bad or len(chips) < 2:
+                    fails.append(("answer", "핵심 판단 · 칩 길이 · 형식이 어긋났다", " · ".join(bad) or str(chips)))
+                vh = voice_hits(md)
+                if vh:
+                    fails.append(("answer", f"답 MD에 금지 어휘 {len(vh)}건", " | ".join(vh[:6])))
             if "기준월이 다르다" not in out or g[("us", "cordless_stick")]["window_end"] != "2026-06":
                 fails.append(("compare", "국가별 기준월 차이를 공통 창(가장 이른 기준월 −1)으로 맞추지 않음", out))
             if "마지막 달 제외" not in out:

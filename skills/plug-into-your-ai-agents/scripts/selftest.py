@@ -290,7 +290,7 @@ def main():
                 if rc != 1 or "boundary" not in out or "증감률 열만" not in out:
                     fails.append(("render_report", "계약 위반(경계 문장 없음 · 증감률만 있는 표)을 거부하지 못했다", out[-300:]))
 
-    # 우리 맥락 — 맥락 파일이 있으면 스키마 필수 키 · 검증표 질문 ID 를 본다(references/context-schema.md)
+    # 회사 맥락 — 맥락 파일이 있으면 스키마 필수 키 · 검증표 질문 ID 를 본다(references/context-schema.md)
     ctx_f, vt_f = HERE.parent / "assets" / "context.json", HERE.parent / "assets" / "validation-table.json"
     if ctx_f.is_file():
         try:

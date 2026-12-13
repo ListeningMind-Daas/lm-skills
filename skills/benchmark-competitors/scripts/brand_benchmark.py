@@ -48,11 +48,136 @@ BOUND_COLS = ["brand", "bucket_type", "is_focal", "groups_n", "rows_n", "volume_
 THEME_COLS = ["theme", "brand", "stage1_groups", "stage1_volume_12m_lo", "stage2_groups", "stage2_volume_12m_lo",
               "theme_coverage", "cell_status", "label"]
 SERIES_BASIS = "대표 행 + 네이버 분리 변형(하한 기준)"
+CELL_S2 = "2단 조회됨"
 ALONE_WARN = 0.5   # [가정] 브랜드명 단독 비중이 이 이상이면 점유율을 브랜드 인지도 쪽으로 읽으라고 경고
 
 
 def rnd(x, n=4):
     return "" if x is None else round(x, n)
+
+
+# ── 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제 (consulting-voice.md §2 · §3 · 2026-12-13 사용자 결정)
+#    숫자는 이 스크립트가 계산한 값만 쓴다. 길이: 핵심 판단 60자 · 과제 이름 30자 · 질문 32자(** 제외).
+THESIS_MAX, TASK_MAX, QUESTION_MAX = 60, 30, 32
+CATALOG = "https://lm-skill-catalog.vercel.app/skills/{}/"
+
+
+def fit(cands, n):
+    """후보 문장 중 n자 이하인 첫 문장(질문은 ** 를 빼고 센다). 모두 길면 마지막 후보."""
+    for c in cands:
+        if c and len(c.replace("**", "")) <= n:
+            return c
+    return cands[-1]
+
+
+def answer_lines(ans):
+    """ans = {thesis, tag, situation[], action[], risks[], tasks[{id,title,scope,kpi,scale,stop}],
+    questions[{id,q,how,branches,skill,pass}]} → 마크다운 줄."""
+    L = ["## 핵심 판단과 실행 과제", "",
+         "### 전략적 핵심 판단", "", f"**{ans['thesis']}**", ""]
+    if ans.get("tag"):
+        L += [f"- 근거 수준: {ans['tag']}", ""]
+    L += ["### 경영진 요약", ""]
+    for head, key in (("현황", "situation"), ("우선 실행 과제", "action"), ("핵심 리스크", "risks")):
+        L += [f"**{head}**", ""] + [f"- {x}" for x in ans[key][:3]] + [""]
+    L += ["### 실행 과제", "",
+          "| ID | 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
+          "|---|---|---|---|---|---|"]
+    for t in ans["tasks"]:
+        L.append(f"| {t['id']} | {t['title']} | {t['scope']} | {t['kpi']} | {t['scale']} | {t['stop']} |")
+    L += ["", "### 후속 검증 과제", ""]
+    for q in ans["questions"]:
+        L += [f"- **{q['id']}** {q['q']}",
+              f"  - 검증 방법: {q['how']}",
+              f"  - 판단 기준: {q['branches']}",
+              f"  - 연계 스킬: [`{q['skill']}`]({CATALOG.format(q['skill'])}) · 인계 항목: {q['pass']}"]
+    L += ["", "본 판단은 검색 관심 지표에 근거한 가설이며, 판매 · 매출 · 광고 성과는 포함하지 않았습니다."]
+    return L
+
+
+def bench_answer(a, cfg, at, end, data_ref, brands, ok_month, alerts, held, gaps, moves, heavy, flips, suspects, weak):
+    """갭 경고 끝의 답 · 과제 · 후속 질문. 관점 브랜드가 없으면 전년 동월 대비 점유율 변화가 가장 큰 브랜드가 주목할 변화다."""
+    def dy(b):
+        v = at[b]["sov_brandset_delta_prev_year_pp"]
+        return v if v != "" else None
+    if cfg.focal:
+        F = cfg.focal
+    else:
+        moved = [b for b in brands if dy(b) is not None]
+        F = max(moved, key=lambda b: abs(dy(b))) if moved else brands[0]
+    r = at[F]
+    s, d, y = r["sov_brandset"], dy(F), r["yoy_3m"]
+    gap = gaps[0][0] if (gaps and cfg.focal) else None
+    if not ok_month or s == "":
+        case = "incomplete"
+    elif gap:
+        case = "gap"
+    elif d is not None and d <= -a.sov_pp:
+        case = "down"
+    elif d is not None and d >= a.sov_pp:
+        case = "up"
+    else:
+        case = "flat"
+    thesis = fit({
+        "incomplete": [f"{F} 점유율 계산 불가 월로, 결측 원인 검색어 재집계부터 진행합니다.", "결측 원인 검색어 재집계부터 진행합니다."],
+        "gap": [f"«{gap}» 수식어 검색의 {F} 공백 대응 콘텐츠부터 파일럿합니다.", f"«{gap}» 수식어 검색 공백 대응부터 파일럿합니다.",
+                "수식어 검색 공백 대응 콘텐츠부터 파일럿합니다."],
+        "down": [f"{F} 점유율 하락 구간의 수식어 검색 대응부터 파일럿합니다.", "점유율 하락 수식어 검색 대응부터 파일럿합니다."],
+        "up": [f"{F} 점유율 상승 수식어 검색의 확대 여부부터 검증합니다.", "점유율 상승 수식어 검색의 확대 여부부터 검증합니다."],
+        "flat": [f"{F} 점유율은 전년 동월 수준으로, 수식어별 점유 모니터링을 유지합니다.",
+                 "점유율은 전년 동월 수준으로, 수식어별 점유 모니터링을 유지합니다."],
+    }[case], THESIS_MAX)
+    situation = [f"{F} 브랜드 합 대비 점유율 {s:.1%} (전년 동월 대비 {d:+.1f}%p)" if (s != "" and d is not None)
+                 else (f"{F} 브랜드 합 대비 점유율 {s:.1%} (전년 동월 대비 미반영)" if s != "" else f"{F} 분석 월 점유율 계산 불가"),
+                 (f"{F} 전년 동기 3개월 대비 검색량 {y:+.1%}" if y != "" else f"{F} 전년 동기 3개월 비교 미반영 (기준 미달 · 결측)"),
+                 f"경고 {len(alerts)}건 · 판정 보류 {len(held)}건 (분석 월 {end})"]
+    t1 = {
+        "incomplete": dict(title="결측 원인 검색어 재집계", scope="결측 월이 있는 묶음 대표 검색어", kpi="점유율 계산 가능 월 수",
+                           scale="계산 가능 월이 늘어날 경우 판정 재개", stop="결측이 유지될 경우 해당 월 판정 보류"),
+        "gap": dict(title=fit([f"«{gap}» 수식어 대응 콘텐츠 파일럿", "수식어 공백 대응 콘텐츠 파일럿"], TASK_MAX),
+                    scope=f"«{gap}» 수식어 검색 · {F}", kpi=f"«{gap}» 테마 내 {F} 점유율",
+                    scale="테마 내 점유율이 오를 경우 단계적 확대", stop="테마 내 점유율 변화가 없을 경우 현행으로 원복"),
+        "down": dict(title=fit([f"{F} 하락 수식어 대응 파일럿", "하락 수식어 대응 파일럿"], TASK_MAX),
+                     scope=f"{F} 점유율 하락 수식어 검색", kpi=f"{F} 브랜드 합 대비 점유율 (전년 동월 대비)",
+                     scale="하락폭이 줄어들 경우 단계적 확대", stop="하락폭이 유지될 경우 현행으로 원복"),
+        "up": dict(title=fit([f"{F} 상승 수식어 검색 광고 파일럿", "상승 수식어 검색 광고 파일럿"], TASK_MAX),
+                   scope=f"{F} 점유율 상승 수식어 검색", kpi=f"{F} 브랜드 합 대비 점유율 (전년 동월 대비)",
+                   scale="점유율 상승이 유지될 경우 단계적 확대", stop="점유율이 전년 동월 수준으로 돌아갈 경우 현행으로 원복"),
+        "flat": dict(title="수식어별 점유 모니터링 기준 고정", scope="비교 브랜드 전체 · 수식어 테마",
+                     kpi="브랜드 합 대비 점유율 · 테마 내 점유율",
+                     scale=f"점유율이 ±{a.sov_pp:g}%p 이상 움직일 경우 대응 과제로 확대", stop="변화가 없을 경우 현행 기준 유지"),
+    }[case]
+    tasks = [dict(id="A1", **t1)]
+    if suspects or heavy or flips:
+        tasks.append(dict(id="A2", title="브랜드 별칭 사전 보강 후 재집계", scope=" · ".join(x for x, on in (("별칭 누락 의심", suspects), ("순위 뒤집힘", flips), ("브랜드명 단독 비중 경고", heavy)) if on) + " 브랜드",
+                          kpi="순위 뒤집힘 브랜드 수 · 브랜드명 단독 비중",
+                          scale="보강 후 하한 · 상한 순위가 같을 경우 순위 판정 확정", stop="보강 후에도 뒤집힐 경우 순위 판정 보류"))
+    action = [f"{t['id']} {t['title']}" for t in tasks]
+    risks = ["검색량 기준 근사, 판매 점유율 미반영", f"월 단위 데이터, 기준월 {data_ref} 이후 미반영"]
+    if heavy:
+        risks.append(f"{', '.join(heavy[:2])} 브랜드명 단독 비중 {ALONE_WARN:.0%} 이상 (인지도 신호 혼입)")
+    elif flips:
+        risks.append(f"순위 뒤집힘 {len(flips)}개 브랜드 (표기변형 판정에 따른 민감도)")
+    elif weak:
+        risks.append(f"테마 커버리지 미달 {len(weak)}개 테마 (메시지 구성 미확인)")
+    questions = [
+        dict(id="Q1", q="점유율 변화가 **특정 검색어 하나**에서 옵니까?",
+             how="경고 브랜드의 주요 검색어별 전년 동기 3개월 증감 재계산 (STEP 6 · 비용 없음)",
+             branches="한 검색어에 집중될 경우 A1 적용 대상을 그 검색어로 축소 · 넓게 분포할 경우 A1 유지",
+             skill="spot-trends", **{"pass": f"{F} 변화 상위 검색어 · 국가 · 분석 월 {end}"}),
+        dict(id="Q2", q="변화한 수식어 검색은 **어떤 목적**입니까?",
+             how="변화한 수식어 테마의 상위 검색어 앞뒤 검색과 검색 결과 화면 대조 (크레딧 소요)",
+             branches="비교 · 구매 목적일 경우 A1 유지 · 정보 탐색 목적일 경우 A1 콘텐츠 형식 재설정",
+             skill="read-search-context", **{"pass": "변화한 수식어 테마의 상위 검색어 · 국가"}),
+        dict(id="Q3", q="이 변화가 **자사 유입과 전환**으로 이어집니까?",
+             how="같은 기간 사내 판매 · 유입 지표와 점유율 변화 방향 대조 (비용 없음)",
+             branches="같은 방향일 경우 A1 확대 검토 · 다른 방향일 경우 A1 KPI 재설정",
+             skill="draft-search-campaigns", **{"pass": "이 벤치마크의 경고 목록 · 브랜드 점유율 표"}),
+    ]
+    for q in questions:
+        q["q"] = fit([q["q"]], QUESTION_MAX)
+    return dict(thesis=thesis, tag=("가설 기반 파일럿 · 사내 지표 검증" if case in ("gap", "down", "up") else "검색 관심 지표 기반 · 사내 지표 검증"), situation=situation, action=action,
+                risks=risks, tasks=tasks, questions=questions)
 
 
 def main():
@@ -230,13 +355,13 @@ def main():
             s2 = [c for c in cs if c["panel"]]
             v1, v2 = sum(c["lo"] for c in s1), sum(c["lo"] for c in s2)
             if s2:
-                st = "2단 조회됨"
+                st = CELL_S2
             elif not has_s1:
-                st = "미확인(--stage1 없음) [데이터 공백]"
+                st = "미확인(1단 조회 결과 없음) [데이터 공백]"
             elif not cs:
-                st = "1단 응답 없음(미요청·미반환) [데이터 공백]"
+                st = "1단 조회 결과 없음(미요청 · 미반환) [데이터 공백]"
             elif v1 > 0:
-                st = f"게이트 밖(1단 12개월 {v1:,}건 · 2단 미조회) [데이터 공백]"
+                st = f"조회 기준 밖(1단 12개월 {v1:,}건 · 2단 미조회) [데이터 공백]"
             else:
                 st = "실제 0(1단 12개월 0건) [실제 데이터]"
             cell[(t, b)] = (st, v1, v2)
@@ -274,7 +399,7 @@ def main():
     rank = {k: {b: 1 + sum(1 for x in brands if V[x] > V[b]) for b in brands}
             for k, V in (("lo", BL), ("hi", BH))}
     flips = [b for b in brands if rank["lo"][b] != rank["hi"][b]]
-    src = "1단 ads_metrics + 2단 all" if a.stage1 else "2단 all 응답의 행만"
+    src = "1단 · 2단 조회" if a.stage1 else "2단 조회의 행만"
     bounds = []
     for b in buckets:
         isb = b in brands
@@ -296,35 +421,36 @@ def main():
 
     # ── 갭 경고
     at = {r["brand"]: r for r in rows_out if r["month"] == end}
-    L = [f"# 경쟁 벤치마크 갭 경고 — {a.category} · 분석 월 {end}", "",
+    L = [f"# 경쟁 벤치마크 갭 경고 · {a.category} · 분석 월 {end}", "",
          f"- 데이터 기준월 {data_ref} / 조회일 {a.queried_at} / 지연 {lag}개월 [실제 데이터]"
-         ". 기준월은 응답에서 읽습니다(고정값이 아닙니다)",
-         f"- 마지막 달({data_ref}): " + ("포함 — 미완결 가능성 있음, 잠정 [가정]" if a.include_last_month
-                                      else "제외 — 미완결 가능성 때문에 분석 월을 한 달 앞당김 [가정]"),
-         f"- 기저 게이트: 전년 같은 3개월 합 {a.gate:,}건 미만 브랜드는 yoy_3m 비움 [가정]",
+         ". 기준월은 조회 결과에서 읽습니다(고정값이 아닙니다)",
+         f"- 마지막 달({data_ref}): " + ("포함. 집계 미완결 가능성이 있어 잠정입니다 [가정]" if a.include_last_month
+                                      else "제외. 집계 미완결 가능성 때문에 분석 월을 한 달 앞당겼습니다 [가정]"),
+         f"- 전년 동기 비교 기준: 전년 동기 3개월 검색량 {a.gate:,}건 미만 브랜드는 전년 동기 3개월 증감 미반영 [가정]",
          f"- 경고 임계: 점유율 ±{a.sov_pp}%p · 전년 동기 ±{a.yoy_pct:.0%} · 테마 커버리지 {a.min_theme_coverage:.0%} [가정]",
          f"- 이력 시작 이전 달: {'0으로 간주 [가정]' if a.pre_history_zero else '결측(계산 불가) [데이터 공백]'}",
-         f"- 집계 행: 2단 응답 {len(data)}행 → 월 패널 대표 {len(used)}행 (같은 검색의 중복·표기변형·구글 지표 공유 "
+         f"- 집계 행: 2단 조회 {len(data)}행 → 월별 집계 대표 {len(used)}행 (같은 검색의 중복 · 표기변형 · 구글 지표 공유 "
          "묶음마다 1행 · 제외 규칙 반영) [추정]",
          "- 점유율은 검색량 기준 근사이며 판매 점유율이 아닙니다. 검색량 단위는 건(사람 수 아님)", ""]
     if not complete(end):
         L += [f"**{end}은 결측 월이 있어 점유율 계산 불가 [데이터 공백]**. "
-              "missing_keywords 컬럼으로 원인 키워드를 확인합니다", ""]
+              "결측 원인 검색어는 benchmark CSV 의 missing_keywords 열에서 확인합니다", ""]
     L += ["## 브랜드 점유율 (분석 월)", "",
-          "표의 수치는 monthly_volume 직접 계산입니다 [실제 데이터]. 비어 있으면 결측·게이트 미달입니다 [데이터 공백]. "
-          "브랜드명 단독 비중은 브랜드명·별칭만 검색한 비중입니다 [추정: 별칭 사전 기반].", "",
+          "표의 수치는 월별 검색량의 직접 계산입니다 [실제 데이터]. 빈칸은 결측 또는 전년 동기 기준 미달입니다 [데이터 공백]. "
+          "브랜드명 단독 비중은 브랜드명 · 별칭만 검색한 비중입니다 [추정: 별칭 사전 기반].", "",
           "| 브랜드 | 검색량(건) | 브랜드 합 대비 | 카테고리 대비 | 전월 대비 %p | 전년 동월 대비 %p | 전년 동기 3개월 | 브랜드명 단독 비중 |",
           "|---|---:|---:|---:|---:|---:|---:|---:|"]
     fmt = lambda x, pct=True: "계산 불가" if x == "" else (f"{x:.1%}" if pct else f"{x:+.2f}")
+    NA = "-"
     for b in buckets:
         r = at[b]
-        y = "게이트 미달" if r["yoy_gated_out"] else fmt(r["yoy_3m"])
+        y = "기준 미달" if r["yoy_gated_out"] else fmt(r["yoy_3m"])
         name = f"**{b}** (관점)" if r["is_focal"] else b
         L.append(f"| {name} | {r['volume'] if r['volume'] != '' else '결측'} | "
-                 f"{fmt(r['sov_brandset']) if b in brands else '—'} | {fmt(r['sov_category'])} | "
-                 f"{fmt(r['sov_brandset_delta_prev_month_pp'], False) if b in brands else '—'} | "
-                 f"{fmt(r['sov_brandset_delta_prev_year_pp'], False) if b in brands else '—'} | {y} | "
-                 f"{fmt(r['brand_alone_share']) if b in brands else '—'} |")
+                 f"{fmt(r['sov_brandset']) if b in brands else NA} | {fmt(r['sov_category'])} | "
+                 f"{fmt(r['sov_brandset_delta_prev_month_pp'], False) if b in brands else NA} | "
+                 f"{fmt(r['sov_brandset_delta_prev_year_pp'], False) if b in brands else NA} | {y} | "
+                 f"{fmt(r['brand_alone_share']) if b in brands else NA} |")
     nb = at[NONBRAND]["sov_category"]
     heavy = [b for b in brands if isinstance(at[b]["brand_alone_share"], float) and at[b]["brand_alone_share"] >= ALONE_WARN]
     L += ["", f"- 논브랜드 검색 비중(카테고리 대비): {fmt(nb)} [실제 데이터]. "
@@ -332,56 +458,56 @@ def main():
     if heavy:
         L.append(f"- ⚠️ 브랜드명 단독 비중이 {ALONE_WARN:.0%} 이상인 브랜드: "
                  + ", ".join(f"{b} {at[b]['brand_alone_share']:.1%}" for b in heavy)
-                 + f" [추정]. 이 브랜드들의 점유율은 «{a.category} 점유율»이 아니라 브랜드명 검색(인지도·다른 카테고리 수요 포함) "
-                 "점유에 가깝습니다. 카테고리 안의 경쟁은 수식어·모델 검색(message_share)으로 봅니다")
+                 + f" [추정]. 이 브랜드들의 점유율은 «{a.category} 점유율»이 아니라 브랜드명 검색(인지도 · 다른 카테고리 수요 포함) "
+                 "점유에 가깝습니다. 카테고리 안의 경쟁은 수식어 · 모델 검색(메시지 구성)으로 봅니다")
     L += [f"- 위 표와 아래 경고는 묶음 대표 시계열({SERIES_BASIS})입니다 [추정]. 2단은 대표 행(과 네이버 분리 변형)만 "
           "조회하므로 상한 기준 월 시계열은 없습니다 [데이터 공백]"]
     sp_in = sorted(k for c in live.values() for k in c["panel_nv"])
     sp_out = sorted(((k, info[k]["nv"] or 0, c["bucket"]) for c in live.values() for k in c["panel_nv_missing"]),
                     key=lambda x: -x[1])
     if sp_in:
-        L.append(f"- 네이버 분리 변형 {len(sp_in)}행(구글 지표는 대표와 같고 네이버 볼륨이 다름 — 네이버에서는 다른 검색)은 "
-                 "월 패널에 네이버 볼륨만 더했습니다 [추정]: " + ", ".join(sp_in[:10]))
+        L.append(f"- 네이버 분리 변형 {len(sp_in)}행(구글 지표는 대표와 같고 네이버 검색량이 다른 행 · 네이버에서는 다른 검색)은 "
+                 "월별 집계에 네이버 검색량만 더했습니다 [추정]: " + ", ".join(sp_in[:10]))
     if sp_out:
-        L.append(f"- ⚠️ 네이버 분리 변형 {len(sp_out)}행이 2단에 없어 월 패널이 과소집계됩니다 [데이터 공백]: "
+        L.append(f"- ⚠️ 네이버 분리 변형 {len(sp_out)}행이 2단에 없어 월별 집계가 과소집계됩니다 [데이터 공백]: "
                  + ", ".join(f"{k}({b} 네이버 12개월 {v:,})" for k, v, b in sp_out[:10])
-                 + ". plan_queries stage2를 다시 돌려 2단에 넣어야 합니다")
+                 + ". 2단 조회 대상에 더해 재집계해야 합니다")
     L.append("")
     rng = lambda lo, hi: "계산 불가" if lo == "" else f"하한 기준 {lo:.1%} / 상한 기준 {hi:.1%}"
-    L += ["## 12개월 검색량·점유율 범위 (중복 묶음 하한~상한)", "",
-          "하한 = 묶음 최댓값 + 네이버 분리 변형의 네이버 볼륨(변형이 같은 검색의 중복일 때) · "
-          "상한 = 구글 공유 1회 + 네이버 합(서로 다른 검색일 때). "
-          "시계열·지표가 같은 행과 구글 지표가 같은 행은 같은 검색으로 보고 한 번만 셌습니다(계약 T5 · 확장). "
-          "점유율은 하한·상한 각자의 분모로 계산해서 «하한 기준 / 상한 기준»으로 적습니다. 범위가 아닙니다 [추정]. "
+    L += ["## 12개월 검색량 · 점유율 범위 (중복 묶음 하한 ~ 상한)", "",
+          "하한은 묶음 최댓값에 네이버 분리 변형의 네이버 검색량을 더한 값입니다(변형이 같은 검색의 중복일 때). "
+          "상한은 구글 공유 1회에 네이버 합을 더한 값입니다(서로 다른 검색일 때). "
+          "시계열 · 지표가 같은 행과 구글 지표가 같은 행은 같은 검색으로 보고 한 번만 셌습니다(계약 T5 · 확장). "
+          "점유율은 하한 · 상한 각자의 분모로 계산해 «하한 기준 / 상한 기준»으로 적습니다. 범위가 아닙니다 [추정]. "
           f"출처: {src}", "",
           "| 브랜드 | 12개월 검색량(건) | 브랜드 합 대비 | 카테고리 대비 | 브랜드명 단독 비중(하한) | 순위(하한/상한) |",
           "|---|---:|---:|---:|---:|---:|"]
     for r in bounds:
         isb = r["bucket_type"] == "brand"
-        rk = f"{r['rank_lo']} / {r['rank_hi']}" + (" ⚠️ 뒤집힘" if r["rank_flip"] == "yes" else "") if isb else "—"
+        rk = f"{r['rank_lo']} / {r['rank_hi']}" + (" ⚠️ 뒤집힘" if r["rank_flip"] == "yes" else "") if isb else NA
         L.append(f"| {r['brand']} | 하한 {r['volume_12m_lo']:,} ~ 상한 {r['volume_12m_hi']:,} | "
-                 f"{rng(r['sov_brandset_12m_lo'], r['sov_brandset_12m_hi']) if isb else '—'} | "
+                 f"{rng(r['sov_brandset_12m_lo'], r['sov_brandset_12m_hi']) if isb else NA} | "
                  f"{rng(r['sov_category_12m_lo'], r['sov_category_12m_hi'])} | "
-                 f"{fmt(r['brand_alone_share_lo']) if isb else '—'} | {rk} |")
+                 f"{fmt(r['brand_alone_share_lo']) if isb else NA} | {rk} |")
     L += ["", "- 순위는 하한 기준입니다 [가정]. " + (
         "상한에서 순위가 뒤집히는 브랜드가 있습니다. 순위를 단정하지 않고 두 값을 함께 적습니다" if flips
-        else "하한·상한에서 브랜드 순위가 같습니다"), ""]
+        else "하한 · 상한에서 브랜드 순위가 같습니다"), ""]
 
     L += ["## 메시지 분석 범위 (테마 커버리지)", "",
-          "테마 커버리지 = 그 수식어 테마에 배정된 묶음 중 2단(월 시계열)에 들어간 12개월 하한 ÷ 1단 전체 [추정]. "
-          "2단 게이트는 볼륨으로 자르므로 수식어 검색이 빠지기 쉽습니다. 낮으면 메시지 구성은 [데이터 공백]입니다.", "",
+          "테마 커버리지는 그 수식어 테마에 배정된 묶음 중 2단(월별 시계열)에 들어간 12개월 하한을 1단 전체로 나눈 값입니다 [추정]. "
+          "2단 조회 기준은 검색량으로 자르므로 수식어 검색이 빠지기 쉽습니다. 낮으면 메시지 구성은 [데이터 공백]입니다.", "",
           f"| 테마 | 커버리지 | 관점 브랜드({cfg.focal or '미지정'}) 칸 |", "|---|---:|---|"]
     for t in theme_names:
         cv = theme_cov[t]
-        fst = cell[(t, cfg.focal)][0] if cfg.focal else "—"
+        fst = cell[(t, cfg.focal)][0] if cfg.focal else NA
         L.append(f"| {t} | {'미확인' if cv is None else f'{cv:.1%}'}"
                  f"{' ⚠️ 기준 미만' if t in weak else ''} | {fst} |")
     L.append("")
     if not has_s1:
-        L += ["- `--stage1`이 없어 테마 커버리지와 «게이트 밖 vs 실제 0»을 가를 수 없습니다. 메시지 공백 경고를 내지 않습니다 "
+        L += ["- 1단 조회 결과가 없어 테마 커버리지와 «조회 기준 밖 vs 실제 0»을 가를 수 없습니다. 메시지 공백 경고를 내지 않습니다 "
               "[데이터 공백]", ""]
 
-    alerts, held = [], []
+    alerts, held, gaps, moves = [], [], [], []
     for b in brands:
         r = at[b]
         for col, lab in (("sov_brandset_delta_prev_year_pp", "전년 동월 대비"),
@@ -400,11 +526,13 @@ def main():
             top = max(comp_, key=lambda x: x["volume"])
             st, v1, _ = cell[(t, cfg.focal)]
             fv = next(x["volume"] for x in mm if x["theme"] == t and x["brand"] == cfg.focal)
-            if st == "2단 조회됨":
+            if st == CELL_S2:
                 if fv == 0:
+                    gaps.append((t, top["brand"], top["volume"]))
                     alerts.append(f"- 메시지 공백: «{t}» 수식어 검색에 {cfg.focal} {end} 0건, "
                                   f"{top['brand']} {top['volume']}건 [실제 데이터 · 수식어 분류는 추정]")
             elif st.startswith("실제 0"):
+                gaps.append((t, top["brand"], top["volume"]))
                 alerts.append(f"- 메시지 공백: «{t}» 수식어 검색에 {cfg.focal} 1단 12개월 0건, "
                               f"{top['brand']} {end} {top['volume']}건 [실제 데이터 · 수식어 분류는 추정]")
             else:
@@ -419,39 +547,44 @@ def main():
                 line = (f"- 메시지 이동: {b}의 «{t}» 내 점유 {old:.1%} → {cur:.1%} (전년 동월 대비) "
                         "[실제 데이터 · 수식어 분류는 추정]")
                 if t in weak:
-                    held.append("- (보류 — 테마 커버리지 미달) " + line[2:])
+                    held.append("- (보류 · 테마 커버리지 미달) " + line[2:])
                 else:
+                    moves.append((b, t))
                     alerts.append(line)
     for b in flips:
         alerts.append(f"- 순위 뒤집힘: {b} 12개월 검색량 순위 하한 {rank['lo'][b]}위 → 상한 {rank['hi'][b]}위. "
                       "변형이 같은 검색인지에 따라 순위가 달라집니다 [추정]")
-    L += ["## 경고", "", f"점유율·수요 경고는 월 패널({SERIES_BASIS}) 기준입니다. 상한 기준으로는 판정할 수 없습니다 "
-          "[데이터 공백]. 순위 뒤집힘은 12개월 하한·상한 대조입니다. 메시지 공백은 관점 브랜드 칸이 2단에 있거나 "
+    L += ["## 경고", "", f"점유율 · 수요 경고는 월별 집계({SERIES_BASIS}) 기준입니다. 상한 기준으로는 판정할 수 없습니다 "
+          "[데이터 공백]. 순위 뒤집힘은 12개월 하한 · 상한 대조입니다. 메시지 공백은 관점 브랜드 칸이 2단에 있거나 "
           "1단에서 실제 0일 때만 냅니다.", ""] + (alerts or ["- 임계를 넘은 변화 없음"])
     if held:
-        L += ["", "### 판정 보류 (데이터 공백 — 경고 아님)", ""] + held
+        L += ["", "### 판정 보류 (데이터 공백 · 경고 아님)", ""] + held
     inc = sum(1 for m in months if not complete(m))
     mk = sorted(((k, len(ms & set(months))) for k, ms in miss_kw.items() if ms & set(months)), key=lambda x: -x[1])
+    suspects = list(alias_suspects(info))
     L += ["", "## 데이터 공백", "",
           f"- 산출 {len(months)}개월 중 결측으로 점유율 계산 불가: {inc}개월 [데이터 공백]"]
     if mk:
-        L.append("- 결측 월 원인 키워드(산출 기간 결측 월 수): "
+        L.append("- 결측 월 원인 검색어(산출 기간 결측 월 수): "
                  + ", ".join(f"{k}({n})" for k, n in mk[:8])
-                 + ". 묶음 대표 행의 결측입니다. 비대표 변형(오타·구글 공유 행)은 월 패널에 넣지 않았습니다 [데이터 공백]")
-    for kws in alias_suspects(info):
+                 + ". 묶음 대표 행의 결측입니다. 비대표 변형(오타 · 구글 공유 행)은 월별 집계에 넣지 않았습니다 [데이터 공백]")
+    for kws in suspects:
         L.append("- 별칭 누락 의심(구글 지표가 같은데 버킷이 다름 · 합치지 않음): "
                  + " · ".join(f"{k}({info[k]['bucket']} {info[k]['vol']:,})" for k in kws)
-                 + ". brand_aliases를 보강한 뒤 다시 돌려야 합니다 [추정]")
-    L += [f"- 비교(복수 브랜드) 키워드는 어느 브랜드에도 배분하지 않고 별도 버킷으로 둡니다 "
+                 + ". 브랜드 별칭 사전을 보강한 뒤 재집계해야 합니다 [추정]")
+    gated = [b for b in brands if at[b]["yoy_gated_out"]]
+    L += [f"- 비교(복수 브랜드) 검색어는 어느 브랜드에도 배분하지 않고 별도 버킷으로 둡니다 "
           f"(분석 월 {at[MULTI]['volume'] or 0}건) [가정]",
-          f"- 게이트 미달로 yoy_3m을 비운 브랜드: "
-          f"{', '.join(b for b in brands if at[b]['yoy_gated_out']) or '없음'} [데이터 공백]",
+          f"- 전년 동기 기준 미달로 전년 동기 3개월 증감을 비운 브랜드: "
+          f"{', '.join(gated) or '없음'} [데이터 공백]",
           f"- 테마 커버리지 미달 테마: {', '.join(weak) or '없음'} [데이터 공백]",
-          "- API volume_trend는 판정에 쓰지 않았습니다 (keyword_map의 참고 컬럼으로만 보존)", "",
+          "- 조회 결과의 추세 값(volume_trend)은 판정에 쓰지 않았습니다(keyword_map CSV 의 참고 열로만 보존)", "",
           "## 해석 한계", "",
-          "- 월 그레인이고 기준월이 조회일보다 늦습니다(지연은 응답에서 읽습니다). 주간·실시간 모니터링이 아닙니다",
-          "- 검색은 관심 신호이지 구매가 아닙니다. 점유율 변화의 원인(광고·출시·이슈)은 이 산출물이 말하지 않습니다",
-          "- 인과 단정 없이 동향으로만 서술합니다"]
+          "- 월 단위 데이터이고 기준월이 조회일보다 늦습니다(지연은 조회 결과에서 읽습니다). 주간 · 실시간 모니터링이 아닙니다",
+          "- 검색은 관심 신호이지 구매가 아닙니다. 점유율 변화의 원인(광고 · 출시 · 이슈)은 이 산출물이 말하지 않습니다",
+          "- 인과 단정 없이 동향으로만 서술합니다", ""]
+    L += answer_lines(bench_answer(a, cfg, at, end, data_ref, brands, complete(end), alerts, held, gaps, moves,
+                                   heavy, flips, suspects, weak))
     p4 = out / f"gap_alert_{a.category}.md"
     p4.write_text("\n".join(L) + "\n", encoding="utf-8")
 

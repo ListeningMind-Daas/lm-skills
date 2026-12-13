@@ -283,7 +283,7 @@ def cmd_select(a):
             skipped.append(gl)
             for r in report:
                 if r["country"] == gl and r["concept_id"] == ANCHOR:
-                    r["passed_gate"], r["reason"] = False, "개념 동의어 전멸 — 2단 생략"
+                    r["passed_gate"], r["reason"] = False, "개념 동의어 전멸 · 2단 생략"
         (out_dir / f"stage2_{gl}.json").write_text(json.dumps(chosen, ensure_ascii=False, indent=1),
                                                    encoding="utf-8")
         total_p += len(chosen); total_n += len(m.raw_terms(gl)); total_c += len(req)
@@ -311,6 +311,148 @@ def cmd_select(a):
     if skipped:
         print(f"2단 생략 국가: {', '.join(skipped)} [데이터 공백]")
     print(f"→ {out_dir}/stage2_<gl>.json · {out_dir}/screen_report.csv")
+
+
+# ── 답 · 후속 검증 (consulting-voice.md · report-contract §8-2 no_tasks) ──────────
+# 이 스킬은 실행을 권하지 않는다(사용자 결정 2026-12-13). 리포트 끝에 붙일 핵심 판단 → 경영진 요약 →
+# 후속 검증 과제를 비교표 값으로만 쓴다. 실행 과제 칸은 없다.
+THESIS_MAX, CHIP_MAX = 60, 32
+COUNTRY = {"kr": "한국", "us": "미국", "jp": "일본"}
+
+
+def chip_len(q):
+    return len(q.replace("**", ""))
+
+
+def answer_problems(ans):
+    """핵심 판단 60자 · 칩 32자 · 물음표 · 굵은 핵심어 · 경영진 요약 칸당 셋 — 어긋난 곳 목록."""
+    bad = []
+    if len(ans["thesis"]) > THESIS_MAX:
+        bad.append(f"핵심 판단 {len(ans['thesis'])}자 > {THESIS_MAX}")
+    for k in ("situation", "checks", "risks"):
+        if not 1 <= len(ans[k]) <= 3:
+            bad.append(f"경영진 요약 {k} {len(ans[k])}줄")
+        bad += [f"경영진 요약 명사형 아님: {x}" for x in ans[k] if x.rstrip().endswith(("다.", "다"))]
+    for q in ans["questions"]:
+        t = q["q"]
+        if chip_len(t) > CHIP_MAX or not t.endswith("?") or "**" not in t:
+            bad.append(f"칩 형식: {t} ({chip_len(t)}자)")
+    return bad
+
+
+def answer_step(out, base, refs, flips):
+    """주목할 변화 하나 — 3개월 성장률이 나라 사이에서 가장 크게 갈리는 개념(성장률을 쓸 수 없으면 지수 격차)."""
+    name = lambda gl: COUNTRY.get(gl, gl)
+    rows = [r for r in out if r["concept_id"] != ANCHOR]
+    by = {}
+    for r in rows:
+        by.setdefault(r["concept_id"], []).append(r)
+    clean = lambda r: (r["yoy_3m"] != "" and not r.get("bucket_warning") and not r.get("offseason_flag")
+                       and not r.get("variant_yoy_split"))
+    focus, kind = None, ""
+    spread = {c: [r for r in rs if clean(r)] for c, rs in by.items()}
+    spread = {c: rs for c, rs in spread.items() if len(rs) >= 2}
+    if spread:
+        focus = max(spread, key=lambda c: max(r["yoy_3m"] for r in spread[c]) - min(r["yoy_3m"] for r in spread[c]))
+        kind = "yoy"
+    else:
+        idx = {c: [r for r in rs if r["index_vs_anchor_lo"] not in ("", 0) and r["index_vs_anchor_hi"] != ""
+                   and not r.get("index_rank_flip")] for c, rs in by.items()}
+        idx = {c: rs for c, rs in idx.items() if len(rs) >= 2}
+        if idx:
+            focus = max(idx, key=lambda c: max(r["index_vs_anchor_lo"] for r in idx[c])
+                        / min(r["index_vs_anchor_lo"] for r in idx[c]))
+            kind = "index"
+    risks = []
+    bk = sum(1 for r in rows if r.get("bucket_warning"))
+    if bk:
+        risks.append(f"구글 버킷 반올림 · 평탄 경고 {bk}칸, 성장률 추정")
+    if flips:
+        risks.append(f"하한 · 상한 기준 국가 순위 뒤집힘 {len(flips)}건")
+    thin = sum(1 for r in rows if r["groups_used"] == 1 and r["index_vs_anchor_lo"] != "")
+    if thin:
+        risks.append(f"표기 묶음 1개로 지수를 낸 칸 {thin}개, 지수 하한")
+    mult = sum(1 for r in rows if str(r.get("index_reading", "")).startswith("배율"))
+    if mult:
+        risks.append(f"기준어가 개념을 포괄하지 않는 칸 {mult}개, 배율로 해석")
+    gaps = sum(1 for r in rows if str(r.get("yoy_status", "")).startswith("데이터 공백"))
+    if gaps:
+        risks.append(f"동의어 미반환 칸 {gaps}개, 데이터 공백")
+    risks = risks[:2] + ["국가 간 절대 검색량 비교 불가, 나라 안 상대 지표만 비교"]
+    q_anchor = {"q": "**기준어를 바꿔도** 국가 순위가 유지됩니까?",
+                "how": "다른 상위어를 기준어로 두고 이 스킬의 비교를 다시 집계합니다.",
+                "branches": ["유지되면: 국가 순위를 핵심 판단 근거로 씁니다",
+                             "바뀌면: 국가 순위를 기준어 선택에 따른 민감도로 적고 단정하지 않습니다"],
+                "skill": "", "pass": "", "cost": "크레딧 소요(새 기준어 검색량 조회)"}
+    if focus is None:
+        return {"thesis": "국가 간에 같은 척도로 비교할 수 있는 개념이 없습니다.",
+                "situation": [f"비교 가능 칸 없음 (국가 {len(refs)}개 · 개념 {len(by)}개)"],
+                "checks": ["Q1 기준어 변경 후 국가 순위 유지 여부"],
+                "risks": risks, "questions": [q_anchor]}
+    rs = by[focus]
+    label = rs[0]["concept_label"] or focus
+    if kind == "yoy":
+        ok = sorted(spread[focus], key=lambda r: -r["yoy_3m"])
+        hi, lo = ok[0], ok[-1]
+        thesis = (f"«{label}» 3개월 성장률이 {name(hi['country'])} {hi['yoy_3m']:+.1%}, "
+                  f"{name(lo['country'])} {lo['yoy_3m']:+.1%}로 갈립니다.")
+        if len(thesis) > THESIS_MAX:
+            thesis = f"«{label}» 개념의 3개월 성장률 격차가 가장 큽니다."
+        lead = hi["country"]
+    else:
+        ok = sorted([r for r in rs if r["index_vs_anchor_lo"] not in ("", 0)], key=lambda r: -r["index_vs_anchor_lo"])
+        hi, lo = ok[0], ok[-1]
+        thesis = (f"«{label}» 기준어 대비 지수는 {name(hi['country'])} {hi['index_vs_anchor_lo']:.2f}, "
+                  f"{name(lo['country'])} {lo['index_vs_anchor_lo']:.2f}입니다(하한 기준).")
+        if len(thesis) > THESIS_MAX:
+            thesis = f"«{label}» 개념의 국가 간 지수 격차가 가장 큽니다."
+        lead = hi["country"]
+    if len(thesis) > THESIS_MAX:
+        thesis = "개념 하나에서 국가 간 격차가 가장 크게 나타납니다."
+    situation = []
+    for r in sorted(rs, key=lambda r: r["country"] != base)[:3]:
+        idx = (f"기준어 대비 지수 {r['index_vs_anchor_lo']:.2f}"
+               + (f" ~ {r['index_vs_anchor_hi']:.2f}" if r["index_vs_anchor_hi"] != "" else "")
+               if r["index_vs_anchor_lo"] != "" else "지수 미산출")
+        g = (f"3개월 성장률 {r['yoy_3m']:+.1%}" + (" (추정)" if r.get("bucket_warning") else "")
+             if r["yoy_3m"] != "" else f"성장률 {r['yoy_status'] or '미산출'}")
+        situation.append(f"{name(r['country'])} «{label}» {idx} · {g}")
+    lead_name = name(lead)
+    questions = [
+        {"q": f"**{lead_name} 시장 구조**에서도 같은 격차가 보입니까?",
+         "how": "격차가 큰 나라의 개념 검색어를 시장 지도 스킬에 넘겨 그 나라 안 하위 구성을 봅니다. 나라마다 따로 실행합니다.",
+         "branches": [f"하위 구성에서도 보이면: {lead_name}을 우선 검토 시장으로 분류합니다",
+                      "검색어 하나가 만든 격차면: 동의어 마스터를 재설정하고 비교를 다시 집계합니다"],
+         "skill": "map-your-market",
+         "pass": f"동의어 마스터의 {lead_name}({lead}) 표기 · 기준어 · 데이터 기준월 {refs.get(lead, '')}",
+         "cost": "크레딧 소요(연계 스킬 견적 확인)"},
+        q_anchor,
+    ]
+    checks = [f"Q1 {lead_name} 시장 구조 안의 격차 유지 여부", "Q2 기준어 변경 후 국가 순위 유지 여부"]
+    lowc = [r for r in rs if r["country"] != base and isinstance(r.get("season_corr_vs_base"), float)
+            and r["season_corr_vs_base"] < 0.5]
+    if lowc:
+        questions.append({"q": "국가별 **시즌 차이**가 전년에도 같습니까?",
+                          "how": "저장된 월별 검색량으로 전년 12개월 시즌 프로필을 다시 계산해 상관을 대조합니다.",
+                          "branches": ["같으면: 나라별 시즌 캘린더를 따로 두는 근거로 씁니다",
+                                       "다르면: 올해만의 차이로 보고 시즌 차이를 단정하지 않습니다"],
+                          "skill": "", "pass": "", "cost": "비용 없음(저장 응답 사용)"})
+        checks.append("Q3 국가별 시즌 차이의 전년 반복 여부")
+    return {"thesis": thesis, "situation": situation, "checks": checks, "risks": risks, "questions": questions}
+
+
+def answer_lines(ans):
+    L = ["## 전략적 핵심 판단", "", f"**{ans['thesis']}**", "", "## 경영진 요약", ""]
+    for title, k in (("현황", "situation"), ("우선 검증 과제", "checks"), ("핵심 리스크", "risks")):
+        L += [f"**{title}**", ""] + [f"- {x}" for x in ans[k]] + [""]
+    L += ["## 후속 검증 과제", ""]
+    for i, q in enumerate(ans["questions"], 1):
+        L += [f"### Q{i}. {q['q']}", "", f"- 검증 방법: {q['how']}", "- 판단 기준:"]
+        L += [f"  - {b}" for b in q["branches"]]
+        if q["skill"]:
+            L.append(f"- 연계 스킬: `{q['skill']}` · 인계 항목: {q['pass']}")
+        L += [f"- 비용: {q['cost']}", ""]
+    return L
 
 
 # ── compare ───────────────────────────────────────────────────────────
@@ -463,9 +605,9 @@ def cmd_compare(a):
             demo_status = "반환"
         else:
             f_ratio, top = "", ""
-            demo_status = "반환" if gl == "kr" else "미반환(gl 사양 — 공백 아님)"
+            demo_status = "반환" if gl == "kr" else "미반환(gl 사양 · 공백 아님)"
             if gl == "kr":
-                demo_status = "미반환(kr인데 없음 — 데이터 공백)"
+                demo_status = "미반환(kr인데 없음 · 데이터 공백)"
         peak = prof[p.index(max(p))][5:7] if profile else ""
         # 버킷 반올림(P1-3): 엔진 분해가 없는 응답(us·jp)은 구글 버킷 값이라 전년 대비가 계단식이다
         warn = []
@@ -499,7 +641,7 @@ def cmd_compare(a):
             return "기준어"
         if idx == "":
             return ""
-        return "배율(지수>1 — 기준어가 개념을 포괄하지 않음)" if idx > 1 else "비중(≤1)"
+        return "배율(지수>1 · 기준어가 개념을 포괄하지 않음)" if idx > 1 else "비중(≤1)"
     out = []
     for (gl, cid), s in sorted(S.items(), key=lambda kv: (kv[0][1] != ANCHOR, kv[0][1], kv[0][0])):
         anc = S.get((gl, ANCHOR))
@@ -546,7 +688,7 @@ def cmd_compare(a):
             out.append({k: "" for k in out[0]} | {
                 "country": gl, "concept_id": c["id"], "concept_label": m.label(c["id"]),
                 "groups_used": 0, "multi_variant_groups": 0,
-                "yoy_status": "데이터 공백(1단에서 개념 동의어 전멸 — 2단 생략)",
+                "yoy_status": "데이터 공백(1단에서 개념 동의어 전멸 · 2단 생략)",
                 "base_country": base, "window_end": end})
 
     # 개념별 국가 순위 — 하한 지수 기준. 상한 지수 순위와 다르면 뒤집힘을 적는다(한쪽을 고르지 않는다)
@@ -610,7 +752,9 @@ def cmd_compare(a):
           f"게이트 미달 {sum(1 for r in out if str(r['yoy_status']).startswith('게이트'))} · "
           f"데이터 공백 {sum(1 for r in out if str(r['yoy_status']).startswith('데이터 공백'))}")
     print("volume_trend 필드는 읽지 않는다 — 성장은 전년 동기 비교(yoy_3m)만 쓴다")
-    print(f"→ {a.out} · {kpath}")
+    apath = a.answer or str(pathlib.Path(a.out).with_name(pathlib.Path(a.out).stem + "_answer.md"))
+    pathlib.Path(apath).write_text("\n".join(answer_lines(answer_step(out, base, refs, flips))) + "\n", encoding="utf-8")
+    print(f"→ {a.out} · {kpath} · {apath}(리포트 끝에 붙일 핵심 판단 · 경영진 요약 · 후속 검증 과제)")
 
 
 def main():
@@ -636,6 +780,7 @@ def main():
     c.add_argument("--skipped", action="append", default=[], help="select가 2단을 생략한 국가 (데이터 공백 행)")
     c.add_argument("-o", "--out", default="cross_country.csv")
     c.add_argument("--keywords-out", help="키워드 단위 CSV (기본: <out>_keywords.csv)")
+    c.add_argument("--answer", help="리포트 끝에 붙일 답 MD (기본: <out>_answer.md)")
     a = ap.parse_args()
     {"select": cmd_select, "check": cmd_check, "compare": cmd_compare}[a.cmd](a)
 

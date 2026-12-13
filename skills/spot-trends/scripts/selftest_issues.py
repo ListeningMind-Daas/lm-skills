@@ -22,6 +22,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 FIX = HERE.parent / "assets" / "fixtures"
 sys.path.insert(0, str(HERE))
 from selftest_trends import grow, row  # noqa: E402  같은 합성 시계열(기준월 2026-08)
+from voice_check import check_md  # noqa: E402  리포트 md 금지 어휘(consulting-voice.md)
 
 
 def run(args, cwd):
@@ -146,7 +147,7 @@ def main():
             F.append(("I2", "반복 인덱스일이 지속(n_index_dates)으로 세지지 않았다", ""))
         if any(r["source_checked"] for r in ev) or "[추정]" not in out:
             F.append(("I2", "AI 요약이 [추정]으로 안내되지 않았거나 source_checked가 미리 채워졌다", ""))
-        if "50×1호출(결과 있음) + 2×7반환 = 64" not in out or "cost_detail 합 64" not in out or "⚠️ 결정식" in out:
+        if "50×1호출(결과 있음) + 2×7반환 = 64" not in out or "호출 비용 합 64" not in out or "⚠️ 결정식" in out:
             F.append(("I4", "크레딧 결정식(빈 결과 호출 0)이 cost_detail과 대조되지 않았다", out[-400:]))
         if "limit 절단" not in out or "14일 범위 안 이슈 0건 → 90일" not in out:
             F.append(("I4", "절단 경고 또는 넓힘 기록이 없다", out[-300:]))
@@ -200,9 +201,27 @@ def main():
             rc, out = run(base + ["--issue-only", "sig_issue_only.csv", "--issue-meta", "issue_meta.json", "-o", "a1.md"], t)
             md = (t / "a1.md").read_text(encoding="utf-8") if not rc else ""
             if rc or "이슈 신호만 · 검색량 미확인 (2건)" not in md or "구글 기반" not in md or "[추정" not in md \
-                    or "신생·저기저 급등 후보 (1건" not in md or "limit 절단" not in md or "cost_detail 합 64" not in md:
+                    or "신생·저기저 급등 후보 (1건" not in md or "limit 절단" not in md or "호출 비용 합 64" not in md:
                 F.append(("I7", "알림에 미확인 절(2건)·신생·저기저 절(1건)·절단·크레딧 사실·구글 기반 한계·[추정] 라벨이 없다",
                           (out + md)[:3000]))
+            # V1 — 답 · 과제 · 후속 검증 단계(2026-12-13)와 금지 어휘
+            for must in ("## 핵심 판단과 실행 과제", "### 전략적 핵심 판단", "**현황**", "**우선 실행 과제**",
+                         "**핵심 리스크**", "| ID | 실행 과제 |", "확대 조건 (Scale)", "### 후속 검증 과제", "`map-entry-situations`",
+                         "`track-search-share`", "next/map-entry-situations.json"):
+                if md and must not in md:
+                    F.append(("V1", f"알림에 답 · 과제 · 후속 검증 단계 «{must}»가 없다", ""))
+            thesis = next((ln.strip("*") for ln in md.splitlines() if ln.startswith("**") and ln.endswith("니다.**")), "")
+            if md and (not thesis or len(thesis) > 60):
+                F.append(("V1", f"핵심 판단이 없거나 60자를 넘는다: {thesis}", ""))
+            chips = [ln.split("** ", 1)[1] for ln in md.splitlines() if ln.startswith("- **Q")]
+            if md and (not chips or any(len(c.replace("**", "")) > 32 or not c.endswith("?") or "**" not in c for c in chips)):
+                F.append(("V1", f"후속 검증 과제가 칩 질문(32자 이하 · «?» · 굵은 핵심어)이 아니다: {chips}", ""))
+            nx = t / "next" / "map-entry-situations.json"
+            if md and (not nx.exists() or json.loads(nx.read_text(encoding="utf-8")).get("schema") != "lm-skill-next/v1"):
+                F.append(("V1", "인계 파일 next/map-entry-situations.json(lm-skill-next/v1)을 쓰지 않았다", ""))
+            hits = check_md(md)
+            if hits:
+                F.append(("V2", f"알림 md에 금지 어휘 {len(hits)}건(consulting-voice.md)", " / ".join(f"«{w}» {ln}" for w, ln in hits[:12])))
 
         # 스크린 통과분이 없어 all을 안 부른 경우 — 전부 미확인으로 남아야 한다
         (t / "none.json").write_text(json.dumps({"data": [{"keyword": "하이백 캠핑의자", "ads_metrics": {}}]},
@@ -218,7 +237,7 @@ def main():
         for name, why, detail in F:
             print(f"  ✗ {name}: {why}")
             if detail:
-                print(f"      {str(detail)[:300]}")
+                print(f"      {str(detail)[:3000]}")
         return 1
     print("통과 — issue_candidates.py · trend_signals.py --evidence · write_alert.py --issue-only 회귀 검사 완료 (API 호출 없음)")
     return 0

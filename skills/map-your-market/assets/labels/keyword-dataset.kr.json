@@ -10,7 +10,7 @@
  "meta_period": "검색량 기간",
  "meta_made": "작성일",
  "meta_source": "출처",
- "source_text": "ListeningMind DaaS API · intent_finder(수집) · keyword_info(48개월 검색량) · {engine}",
+ "source_text": "리스닝마인드 DaaS · 연관 검색어 조회(수집) · 월별 검색량 조회(48개월) · {engine}",
  "toc_head": [
   "시트",
   "검색어 수"
@@ -145,7 +145,7 @@
  },
  "dict_zero_none": "없음",
  "meta_dict": "고객사 분류 사전",
- "credits_line": "사용 크레딧 {n:,} (응답 cost_detail 합계)",
+ "credits_line": "사용 크레딧 {n:,} (호출 비용 합계)",
  "meta_credits": "사용 크레딧",
  "total_note": "「최근 12개월 합계」는 {span}({n}개월) 검색량의 합입니다. 그 기간에 값이 있는 달이 없으면 비워 둡니다."
 }

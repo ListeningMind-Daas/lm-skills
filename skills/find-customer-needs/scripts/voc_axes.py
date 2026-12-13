@@ -301,7 +301,7 @@ def main():
         if r["axis_rank"] != r["axis_rank_hi"]:
             fl.append(f"순위 {r['axis_rank']}→{r['axis_rank_hi']}")
         if r["trend_call"] != r["trend_call_hi"]:
-            fl.append(f"판정 {r['trend_call'] or '—'}→{r['trend_call_hi'] or '—'}")
+            fl.append(f"판정 {r['trend_call'] or '-'}→{r['trend_call_hi'] or '-'}")
         r["flip_under_hi"] = " · ".join(fl)
     order = {v: i for i, v in enumerate(AXES + (UNCLASSIFIED,))}
     it_rows.sort(key=lambda r: (order[r["axis"]], r["brand_scope"] != "논브랜드", r["axis_rank"]))
@@ -328,23 +328,23 @@ def main():
         st[g["status"]] += 1
 
     # ── md
-    L = [f"# 고객 니즈 3축 분해 — {a.category}", "",
+    L = [f"# 고객 니즈 3축 분해 · {a.category}", "",
          f"- 데이터 기준월: **{ref or '미확인'}** · 조회일: **{a.queried_at or '미기재'}** · "
          f"지연: **{f'{lag}개월' if lag is not None else '미계산'}** (기준월은 응답에서 읽습니다)",
          f"- 추세 비교 창: {yoy_window or '없음'} · 마지막 달 {last_mode} · 게이트(전년 창) 그룹 {a.gate:,}건 · "
          f"항목 합산 {a.item_gate:,}건 [가정]",
          f"- 마지막 달 미완결 의심: {suspects}/{len(series_by_kw)}행 (최신 월 MoM이 전년 같은 구간보다 30%p 이상 나쁨 · "
-         "check_refmonth.py와 같은 규칙) [추정]",
+         "전년 같은 구간 비교 규칙) [추정]",
          f"- 카테고리 기준선({', '.join(base_kws)}) 전년 동기: "
          + (f"**{base_yoy:+.1%}** [실제 데이터 계산]. 항목 추세를 이 값과 함께 읽습니다(«기준선 대비» 열)"
-            if base_yoy != "" else "계산 불가: 기준선 검색어의 시계열이 2단에 없습니다 [데이터 공백]. "
-            "select_stage2.py로 기준선을 2단에 넣어야 합니다"),
-         f"- 수집 범위 판정: {a.coverage or '⚠ 미기재 — coverage_curve.py 판정을 넣을 것(절단이면 보류)'}",
+            if base_yoy != "" else "계산 불가: 기준선 검색어의 월별 검색량이 2단 조회에 없습니다 [데이터 공백]. "
+            "기준선 검색어를 2단 조회 대상에 넣어야 합니다"),
+         f"- 수집 범위 판정: {a.coverage or '⚠ 미기재 (수집 범위 판정을 넣어야 합니다. 조회 한도에 도달한 호출이 있으면 보류입니다)'}",
          f"- 분류율(canonical 그룹 볼륨 기준 [추정]): {pr(cls)} · 논브랜드 비중 {pr(nb)} · "
          f"검색량 미반환 그룹 {no_vol}개" if tot["lo"] else "- 분류율: 계산 불가(볼륨 없음)",
          f"- 그룹 볼륨 합 [추정]: 하한 {int(tot['lo']):,} ~ 상한 {int(tot['hi']):,}. 하한 = 표기변형 그룹 최댓값"
          "(변형이 같은 검색의 중복) · 상한 = 그룹 합(변형이 서로 다른 검색). 응답만으로 어느 쪽인지 알 수 없어 둘 다 싣습니다",
-         f"- 같은 검색의 중복 행(시계열·지표 일치, build_universe `dup_of`) {n_dup}행은 한 번만 셌습니다 [추정]",
+         f"- 같은 검색의 중복 행(시계열·지표 일치) {n_dup}행은 한 번만 셌습니다 [추정]",
          f"- 카테고리 경계: 경계 밖(exclude) {len(ex_rows)}행 · "
          f"{sum(num(r['volume_total']) or 0 for r in ex_rows):,.0f}건 집계 제외 · 경계 점검 대상 {len(chk)}그룹 [가정]"
          if a.axes else "- 카테고리 경계: ⚠ --axes 미지정. 인접 카테고리 검색어가 섞였는지 점검하지 않았습니다",
@@ -367,13 +367,13 @@ def main():
                   "전년 동기 [실제 데이터 계산 · 대표 검색어 합산 = 하한 기준] | 판정 | 기준선 대비 [추정] | 상한 시 뒤집힘 | 대표 검색어 |",
                   "|---:|---|---:|---:|---:|---|---|---|---|"]
             for r in sel:
-                y = f"{r['yoy']:+.0%}" if r["yoy"] != "" else f"— ({r['yoy_status']})"
-                rl = (f"{r['yoy_rel_baseline']:+.0%} {r['trend_call_rel']}" if r["yoy_rel_baseline"] != "" else "—")
+                y = f"{r['yoy']:+.0%}" if r["yoy"] != "" else f"- ({r['yoy_status']})"
+                rl = (f"{r['yoy_rel_baseline']:+.0%} {r['trend_call_rel']}" if r["yoy_rel_baseline"] != "" else "-")
                 L.append(f"| {r['axis_rank']} | {r['need_item']} [추정·분류] | "
                          f"하한 {r['volume_12m_lo']:,} ~ 상한 {r['volume_12m_hi']:,} | "
                          f"{r['volume_share_in_axis_lo']:.0%} / {r['volume_share_in_axis_hi']:.0%} | {y} | "
-                         f"{r['trend_call'] or '—'} | {rl} | "
-                         f"{('⚠ ' + r['flip_under_hi']) if r['flip_under_hi'] else '—'} | {r['top_keywords']} |")
+                         f"{r['trend_call'] or '-'} | {rl} | "
+                         f"{('⚠ ' + r['flip_under_hi']) if r['flip_under_hi'] else '-'} | {r['top_keywords']} |")
             if n_all > len(sel):
                 L.append(f"\n상위 {len(sel)}개만 실었습니다. 전체 {n_all}개는 roadmap_priority CSV에 있습니다")
             extra = ([r["need_item"] for r in it_rows if r["axis"] == ax and r["brand_scope"] == sc
@@ -383,7 +383,7 @@ def main():
             L.append("")
     if a.axes:
         L += ["## 카테고리 경계 점검", "",
-              "경계 밖(exclude 패턴 — 집계 제외): "
+              "경계 밖(제외 패턴 · 집계 제외): "
               + (", ".join(f"{r['keyword']}({int(num(r['volume_total']) or 0):,})"
                            for r in sorted(ex_rows, key=lambda r: -(num(r["volume_total"]) or 0))[:15]) or "없음"), "",
               "카테고리어를 포함하지 않는 검색어(집계에는 남아 있음: 인접 카테고리면 exclude에 추가, 맞으면 category_terms 보강): "
@@ -405,23 +405,24 @@ def main():
     if un_all:
         def vol_of(gs):
             return f"{sum(gv(g, 'lo') for g in gs):,.0f}~{sum(gv(g, 'hi') for g in gs):,.0f}"
-        L += ["## 미분류 검색어 — 지명 검색과 사전 공백 후보", "",
+        L += ["## 미분류 검색어 · 지명 검색과 사전 공백 후보", "",
               f"미분류 {len(un_all)}그룹 = 지명 검색 {len(named)}그룹(하한~상한 {vol_of(named)}) + "
               f"사전 공백 후보 {len(gaps)}그룹({vol_of(gaps)}) [추정 · 브랜드명·카테고리어를 걷어낸 잔여어 기준]", "",
               "**지명 검색(하한 순)**: 브랜드명·카테고리어뿐이라 니즈 사전으로 채울 것이 없습니다(브랜드 범위 표는 브랜드 지명 검색을 따로 봅니다): "
               + (", ".join(f"{g['rep']}({int(gv(g, 'lo')):,}~{int(gv(g, 'hi')):,})" for g in named[:15]) or "없음"), "",
-              "**사전 공백 후보(하한 순) — 축 사전 보강 후보** · 괄호 안 «잔여어»가 제품명·브랜드면 brands에, "
+              "**사전 공백 후보(하한 순) · 축 사전 보강 후보** · 괄호 안 «잔여어»가 제품명·브랜드면 brands에, "
               "구매 탐색어(추천·순위·가격)면 미분류로 둡니다: "
               + (", ".join(f"{g['rep']}(잔여어 «{residual(g['canon'])}»{' · 브랜드' if g['scope'] == '브랜드' else ''}"
                            f" · {int(gv(g, 'lo')):,}~{int(gv(g, 'hi')):,})" for g in gaps[:15]) or "없음"), ""]
     L += ["## 라벨", "",
-          "- `[실제 데이터]` 검색량·monthly_volume과 그로부터의 직접 계산(전년 동기 · 기준선 전년 동기)",
+          "- `[실제 데이터]` 검색량 · 월별 검색량과 그로부터의 직접 계산(전년 동기 · 기준선 전년 동기)",
           "- `[추정]` 축·니즈 항목 분류(정규식 사전 규칙) · 표기변형 그룹 볼륨 하한(최댓값)·상한(합)과 그 합계·비중·추세 커버리지 · "
           "같은 검색 중복 판정 · 기준선 대비 · 마지막 달 미완결 의심",
           f"- `[가정]` 게이트 그룹 {a.gate:,} · 항목 합산 {a.item_gate:,} · 판정 임계 ±20% · 기준선 대비 임계 ±{a.rel_threshold:.0%} · "
           f"추세 커버리지 50% 미만은 잠정 · 마지막 달 {last_mode} · 순위·판정을 하한으로 매김 · 카테고리 경계 패턴",
           "- `[데이터 공백]` 시계열 없음·결측 월·게이트 미달 그룹, 검색량 미반환 키워드, 기준선 시계열 없음", ""]
     f3 = out / f"roadmap_priority_{a.category}.md"
+    L += answer_step(a, it_rows, base_yoy, flips, tot, nb, last_mode)
     f3.write_text("\n".join(L), encoding="utf-8")
 
     print(f"기준월 {ref or '미확인'} · 비교 창 {yoy_window or '없음'} · 마지막 달 {last_mode} · 미완결 의심 {suspects}행")
@@ -438,6 +439,107 @@ def main():
     if not a.coverage:
         print("⚠ --coverage 미기재 — 수집이 절단(limit 도달)이면 순위가 긴 꼬리 Pain을 놓친다")
     print(f"→ {f1}\n→ {f2}\n→ {f3}")
+
+
+# ── 결론과 실행 과제 · 후속 검증 과제 (references/consulting-voice.md §3) ─────────
+# 숫자는 이 스크립트의 산출(it_rows · 기준선)만 쓴다. 자사가 없으므로 «주목할 변화» 하나를 고른다.
+
+def _vis(s):
+    return s.replace("**", "")
+
+
+def fit(limit, *cands):
+    """길이 제한(굵게 표시 제외) 안에 드는 첫 후보. 다 넘으면 마지막(이름 없는 일반형)."""
+    for c in cands:
+        if c and len(_vis(c)) <= limit:
+            return c
+    return cands[-1]
+
+
+def eul(w):
+    """목적격 조사 — 받침이 있으면 «을», 없으면 «를»."""
+    c = w[-1] if w else ""
+    return w + ("을" if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else "를")
+
+
+ACT = {"Pain": ("불편 대응 개선안", "불편"), "Feature": ("기능 반영안", "기능"), "Attribute": ("속성 강조 콘텐츠", "속성")}
+
+
+def answer_step(a, it_rows, base_yoy, flips, tot, nb, last_mode):
+    nbr = [r for r in it_rows if r["brand_scope"] == "논브랜드" and r["axis"] in AXES]
+    top = {ax: next((r for r in nbr if r["axis"] == ax and r["axis_rank"] == 1), None) for ax in AXES}
+    strong = sorted((r for r in nbr if r["trend_call_rel"] == "기준선보다 강함"), key=lambda r: -r["volume_12m_lo"])
+    focus = (strong[0] if strong else None) or top["Pain"] or top["Feature"] or top["Attribute"]
+    L = ["## 결론과 실행 과제", ""]
+    if not focus:
+        return L + ["분류된 니즈 항목이 없어 결론을 내지 않습니다. 축 사전을 보강한 뒤 다시 집계합니다.", ""]
+    ax, it = focus["axis"], focus["need_item"]
+    act, noun = ACT[ax]
+    named = lambda x, n: f"«{x}»" + ("" if x.endswith(n) else f" {n}")      # «소음 불편» 불편 같은 겹침을 막는다
+    why = ("카테고리 기준선보다 강하게 움직이는 항목" if focus in strong else f"{ax} 논브랜드 검색량 1위")
+    L += [f"**주목할 변화**: {ax} «{it}» · {why} · 12개월 검색량 하한 {focus['volume_12m_lo']:,}건"
+          + (f" · 전년 동기 {focus['yoy']:+.0%}" if focus["yoy"] != "" else ""), "",
+          "### 전략적 핵심 판단", "",
+          fit(60, f"«{it}» {eul(act.removeprefix(noun + ' ') if it.endswith(noun) else act)} 우선 검토 과제로 파일럿합니다.", f"{ax} 1위 {eul(act)} 우선 검토 과제로 파일럿합니다."), "",
+          "꼬리표: 검토 후보 · 사내 VOC 검증", "", "### 경영진 요약", ""]
+    now = [f"{ax} 논브랜드 «{it}» 12개월 검색량 하한 {focus['volume_12m_lo']:,}건"]
+    if focus["yoy"] != "" and focus["yoy_rel_baseline"] != "":
+        now.append(f"«{it}» 전년 동기 {focus['yoy']:+.0%} · 기준선 대비 {focus['yoy_rel_baseline']:+.0%}")
+    now.append(f"카테고리 기준선 전년 동기 {base_yoy:+.1%}" if base_yoy != "" else "카테고리 기준선 전년 동기 계산 불가")
+    tasks, tid = [], {}
+
+    def add(row, axis):
+        i = f"A{len(tasks) + 1}"
+        tid[axis] = i
+        ac, nn = ACT[axis]
+        ac2 = ac.removeprefix(nn + " ") if row["need_item"].endswith(nn) else ac
+        name = fit(30, f"«{row['need_item']}» {ac2} 파일럿", f"{axis} 1위 {ac} 파일럿")
+        rep = row["top_keywords"].split(" · ")[0]
+        tasks.append((i, name, f"대표 검색어 «{rep}» 외 상위 검색어" if rep else f"{axis} «{row['need_item']}»",
+                      f"{nn} 검색량 기준선 대비 · 사내 CS · 리뷰 언급 건수",
+                      f"사내 CS · 리뷰에서도 상위 {nn}인 경우 단계적 확대",
+                      f"사내 CS · 리뷰에서 확인되지 않는 경우 현행으로 원복"))
+    add(focus, ax)
+    for axis in AXES:
+        if axis != ax and top[axis] and len(tasks) < 3:
+            add(top[axis], axis)
+    risk = ["검색 관심 지표 기준, 구매 · 만족도 미반영"]
+    cov = a.coverage or ""
+    if not cov or "보류" in cov:
+        risk.append(f"수집 범위 판정 {'보류' if cov else '미기재'}, 긴 꼬리 불편 누락 가능")
+    if flips:
+        risk.append(f"상한 기준 순위 · 판정 뒤집힘 {len(flips)}개 항목")
+    elif base_yoy == "":
+        risk.append("카테고리 기준선 미산출, 불편 추세 해석 제한")
+    L += ["**현황**", ""] + [f"- {x}" for x in now[:3]]
+    L += ["", "**우선 실행 과제**", ""] + [f"- {t[0]} {t[1]}" for t in tasks[:3]]
+    L += ["", "**핵심 리스크**", ""] + [f"- {x}" for x in risk[:3]] + ["",
+          "### 실행 과제", "",
+          "| ID | 실행 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
+          "|---|---|---|---|---|---|"] + [f"| {' | '.join(t)} |" for t in tasks] + [""]
+    pain = top["Pain"] or focus
+    qs = [(fit(32, f"{named(it, noun)}이 **사내 VOC에서도 상위**입니까?", f"이 {noun}이 **사내 VOC에서도 상위**입니까?"),
+           "사내 CS · 리뷰 분류 건수와 니즈 항목 순위 대조",
+           f"상위인 경우 {tid[ax]} 단계적 확대 · 하위인 경우 {tid[ax]} 현행으로 원복",
+           "해당 없음 (사내 CS · 리뷰 데이터)", "니즈 항목 · 대표 검색어 · 순위", "비용 없음")]
+    if top["Pain"]:
+        qs.append((fit(32, f"{named(pain['need_item'], '불편')}은 **어떤 상황**에서 검색됩니까?",
+                       "상위 불편은 **어떤 상황**에서 검색됩니까?"),
+                   "Pain 상위 항목 대표 검색어로 검색 상황 · 진입 맥락 분류",
+                   f"특정 상황 집중인 경우 {tid['Pain']} 적용 대상을 그 상황으로 재설정 · 분산인 경우 {tid['Pain']} 유지",
+                   "map-entry-situations", "Pain 상위 항목 · 대표 검색어", "크레딧 소요 (연계 스킬 견적 기준)"))
+    at = tid.get("Attribute")
+    qs.append(("원하는 속성을 **어떤 표현**으로 찾습니까?",
+               "Attribute 상위 항목 대표 검색어로 감각 · 취향 표현 수집",
+               (f"표현이 모이는 경우 {at} 콘텐츠 문구에 반영 · 흩어진 경우 {at} 중단" if at else
+                "표현이 모이는 경우 속성 강조 콘텐츠 과제 추가 · 흩어진 경우 추가하지 않음"),
+               "find-taste-words", "Attribute 상위 항목 · 대표 검색어", "크레딧 소요 (연계 스킬 견적 기준)"))
+    L += ["### 후속 검증 과제", ""]
+    for i, (q, how, br, sk, pas, cost) in enumerate(qs, 1):
+        L += [f"{i}. {q}", f"   - 검증 방법: {how}", f"   - 판단 기준: {br}",
+              f"   - 연계 스킬: {sk} · 인계 항목: {pas}", f"   - 비용: {cost}"]
+    L += ["", "본 결론은 검색 관심 지표에 근거한 검토 후보이며, 구매 · 만족도 · 사내 VOC는 포함하지 않았습니다.", ""]
+    return L
 
 
 if __name__ == "__main__":

@@ -188,6 +188,14 @@ def main():
         if "표기 그룹 안에서 성장률 부호가 갈리는 그룹" not in smd or "확산 폭은 이번에 의미가 없습니다" not in smd \
                 or "미점검 [데이터 공백]" not in smd:
             fails.append(("V16", "알림에 부호 갈림·작은 풀 확산 무의미·미점검 표시가 없다", smd[:300]))
+        # V2 — 알림 md 금지 어휘(consulting-voice.md) · 작은 풀 · 부호 갈림 · 기본 세 경우
+        sys.path.insert(0, str(HERE))
+        from voice_check import check_md
+        for name in ("p0.md", "alert.md", "sp.md"):
+            f = tmp / name
+            hits = check_md(f.read_text(encoding="utf-8")) if f.exists() else [("파일 없음", name)]
+            if hits:
+                fails.append(("V2", f"{name}: 금지 어휘 {len(hits)}건", " / ".join(f"«{w}» {ln}" for w, ln in hits[:10])))
         rc, out = run([str(HERE / "write_alert.py"), "sig.csv", "--category", "합성", "--queried-at", "2026-09-28",
                        "--include-last-month", "--no-refmonth-check", "-o", "x.md"], tmp)
         if rc == 0:

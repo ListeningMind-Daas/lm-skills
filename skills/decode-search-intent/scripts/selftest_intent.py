@@ -26,6 +26,11 @@
   V13-1 층 포함률 L5 «시드 표현 제외» 열이 0.0%로 고정되지 않는다(브랜드가 시드에 없으면 포함)
   V13-2 브랜드 행 안의 L1 표현도 L1 층 표본 후보다(«나이키 무릎 통증»이 L1 표본으로 뽑힌다)
   V13-3 pick이 단계 분류 그룹을 --min-stage-groups까지 보강하고 수를 출력한다
+  문체(consulting-voice.md · 2026-12-13):
+  A1   요약 MD 끝에 핵심 판단(60자 이하) → 경영진 요약(현황 · 우선 검증 과제 · 핵심 리스크) → 후속 검증 과제
+       (32자 이하 «?» 칩 · 굵은 핵심어 · 연계 스킬 separate-buyers-from-browsers · find-customer-needs)가 있고,
+       실행 과제 칸은 없다
+  A2   요약 MD 글자에 금지 어휘가 없다(shared/scripts/check_voice_examples.py `check_text` — 키트 밖이면 건너뜀)
 
 합성 픽스처만 쓴다 — API 호출·크레딧 없음.
 
@@ -35,6 +40,21 @@ import csv, json, pathlib, re, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent
+sys.path.insert(0, str(HERE))
+VOICE = SKILL.parent.parent / "shared" / "scripts"      # 키트 저장소 안에서만 있다(스킬 단독 설치면 없음)
+
+
+def voice_hits(text):
+    """금지 어휘 검사 — 키트의 check_text 를 쓰고, 이 스킬이 쓰지 않기로 한 말(자리 · 그래서 · 시험)을 더한다."""
+    hits = []
+    if (VOICE / "check_voice_examples.py").exists():
+        sys.path.insert(0, str(VOICE))
+        from check_voice_examples import check_text
+        hits += [f"«{w}» → {rp} · {ln}" for w, rp, ln in check_text(text)]
+    for ln in text.split("\n"):
+        bare = re.sub(r"«[^»]*»", "«»", ln)
+        hits += [f"«{w}» · {ln[:80]}" for w in ("자리", "그래서", "시험", "실행 과제") if w in bare]
+    return hits
 
 
 def ki(kw, vol, brandish=False):
@@ -186,12 +206,32 @@ def main():
                     fails.append(("T5", "상한 기준 층 순위 뒤집힘(L1↔L5)이 보고되지 않음", ""))
                 if "순위 뒤집힘" not in out:
                     fails.append(("T5", "콘솔 출력에 순위 뒤집힘 요약이 없다", out[-200:]))
-                if "절단 — " not in md:
+                if "절단 · " not in md:
                     fails.append(("T7", "limit=반환 호출이 요약에서 절단으로 보고되지 않음", ""))
                 if "논브랜드 비중 하한 기준" not in md or "논브랜드 비중 상한 기준" not in md:
                     fails.append(("T8", "요약에 논브랜드 분포가 없음", ""))
                 if "데이터 기준월: 2026-07" not in md:
                     fails.append(("기준월", "total 있는 최신 월(2026-07)이 헤더에 찍히지 않음", md[:200]))
+                # A1 — 답 · 후속 검증 단계
+                tail = md[md.find("## 전략적 핵심 판단"):] if "## 전략적 핵심 판단" in md else ""
+                need = ["## 경영진 요약", "**현황**", "**우선 검증 과제**", "**핵심 리스크**", "## 후속 검증 과제",
+                        "`separate-buyers-from-browsers`", "`find-customer-needs`", "- 검증 방법:", "- 판단 기준:"]
+                if not tail or any(x not in tail for x in need):
+                    fails.append(("A1", "요약 MD 끝에 핵심 판단 · 경영진 요약 · 후속 검증 과제가 없다", tail[:400]))
+                if "실행 과제" in md:
+                    fails.append(("A1", "실행을 권하지 않는 스킬인데 «실행 과제»가 있다", ""))
+                from intent_layers import answer_problems, chip_len
+                th = re.search(r"## 전략적 핵심 판단\n\n\*\*(.+?)\*\*", md)
+                chips = re.findall(r"^### Q\d+\. (.+)$", md, re.M)
+                ap = answer_problems({"thesis": th.group(1) if th else "x" * 99, "questions": [{"q": c} for c in chips],
+                                      "situation": ["-"], "checks": ["-"], "risks": ["-"]})
+                if ap or len(chips) < 2:
+                    fails.append(("A1", "핵심 판단 · 칩 길이 · 형식이 어긋났다", " · ".join(ap) or str(chips)))
+                if "«L3 해결책»" not in (th.group(1) if th else ""):     # 픽스처의 논브랜드 1위 층(하한 기준)
+                    fails.append(("A1", "핵심 판단이 논브랜드 1위 층(L3 해결책)이 아니다", th.group(1) if th else ""))
+                vh = voice_hits(md)
+                if vh:
+                    fails.append(("A2", f"요약 MD에 금지 어휘 {len(vh)}건", " | ".join(vh[:6])))
 
         # P1-2 — 짧은 브랜드 가드 (별도 미니 픽스처)
         mini = tmp / "mini"; mini.mkdir()

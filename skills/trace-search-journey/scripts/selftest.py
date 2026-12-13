@@ -15,6 +15,8 @@ import csv, json, pathlib, re, subprocess, sys, tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent / "SKILL.md"
 STAGES = HERE.parent / "assets" / "stages.camping-chair-kr.example.json"
+sys.path.insert(0, str(HERE))
+from voice_check import check_md  # noqa: E402  리포트 md 금지 어휘(consulting-voice.md)
 
 
 def fixture(tmp: pathlib.Path):
@@ -218,9 +220,9 @@ def main():
                               ("표기변형 인접(전이에서 제외) 2건", "표기변형 인접 수가 틀리다 (T5)"),
                               ("50+40×U", "크레딧 식 재계산 열이 없다"),
                               ("`time_point` = curr", "헤더에 time_point 실제 값이 없다 (P2)"),
-                              ("시드가 낀 인접", "단계 간 전이에서 시드가 낀 인접을 빼지 않았다 (P2)"),
-                              ("시드 제외", "단계 분포에서 시드 자신을 빼지 않았다 (P2)"),
-                              ("요청 limit이 시드마다 다릅니다", "limit이 다른 시드를 경고 없이 나란히 두었다 (P2)"),
+                              ("분석 키워드가 낀 인접", "단계 간 전이에서 시드가 낀 인접을 빼지 않았다 (P2)"),
+                              ("분석 키워드 제외", "단계 분포에서 시드 자신을 빼지 않았다 (P2)"),
+                              ("조회 한도가 분석 키워드마다 다릅니다", "limit이 다른 시드를 경고 없이 나란히 두었다 (P2)"),
                               ("보류한 출발 후보", "path_plan 보류 후보가 요약에 없다 (P2)"),
                               ("hold_volume", "보류 후보 표에 판정이 없다 (P2)"),
                               ("[실제 데이터] · 식 재계산 합", "크레딧 소진 줄에 라벨이 없다 (P2)")):
@@ -228,6 +230,31 @@ def main():
                     fails.append(("journey_paths", why, ""))
             if "구매" in summ and "전환율" in summ:
                 fails.append(("journey_paths", "요약이 전환율을 말한다 — 이 데이터로는 못 한다", ""))
+            # V1 — 답 · 과제 · 후속 검증 단계(2026-12-13) · read-search-context 로 잇는다
+            for must in ("## 핵심 판단과 실행 과제", "### 전략적 핵심 판단", "**현황**", "**우선 실행 과제**",
+                         "**핵심 리스크**", "| ID | 실행 과제 |", "확대 조건 (Scale)", "중단 조건 (Stop)", "### 후속 검증 과제",
+                         "`read-search-context`", "next/read-search-context.json", "주요 경로", "분석 키워드 캠핑의자"):
+                if must not in summ:
+                    fails.append(("V1", f"요약에 답 · 과제 · 후속 검증 단계 «{must}»가 없다", ""))
+            thesis = next((ln.strip("*") for ln in summ.splitlines() if ln.startswith("**") and ln.endswith("니다.**")), "")
+            if not thesis or len(thesis) > 60:
+                fails.append(("V1", f"핵심 판단이 없거나 60자를 넘는다: {thesis}", ""))
+            chips = [ln.split("** ", 1)[1] for ln in summ.splitlines() if ln.startswith("- **Q")]
+            if not chips or any(len(c.replace("**", "")) > 32 or not c.endswith("?") or "**" not in c for c in chips):
+                fails.append(("V1", f"후속 검증 과제가 칩 질문(32자 이하 · «?» · 굵은 핵심어)이 아니다: {chips}", ""))
+            if "겹" in summ.split("## 핵심 판단과 실행 과제")[-1]:
+                fails.append(("V1", "read-search-context 를 겹치는 스킬로 적었다 · 차례로 쓰는 다음 단계다", ""))
+            nx = o / "next" / "read-search-context.json"
+            nj = json.loads(nx.read_text(encoding="utf-8")) if nx.exists() else {}
+            labels = [x.get("label") for q in nj.get("questions", []) for x in q.get("pass", [])]
+            if nj.get("schema") != "lm-skill-next/v1" or nj.get("from_skill") != "trace-search-journey" \
+                    or "분석 키워드" not in labels or "주요 경로" not in labels:
+                fails.append(("V1", "인계 파일 next/read-search-context.json(분석 키워드 · 주요 경로)을 쓰지 않았다",
+                              json.dumps(nj, ensure_ascii=False)[:300]))
+            hits = check_md(summ)
+            if hits:
+                fails.append(("V2", f"요약 md에 금지 어휘 {len(hits)}건(consulting-voice.md)",
+                              " / ".join(f"«{w}» {ln}" for w, ln in hits[:10])))
 
         # 인라인 JSON 단계 사전도 받는가 (문서가 인라인도 허용한다고 적었다)
         rc, out = run([f"{S}/journey_paths.py", "--run", "캠핑의자=resp_camping_chair.json",
@@ -282,7 +309,9 @@ def main():
             if sn.get("선크림추천", {}).get("stems_with_keyword") != "2":
                 fails.append(("v0.3-4", "stems_with_keyword가 틀리다(선크림추천: 줄기 2)", json.dumps(sn.get("선크림추천"), ensure_ascii=False)))
             ss = (tmp / "out_sun" / "journey_summary_sun.md").read_text(encoding="utf-8")
-            if "서로 다른 줄기 2개" not in ss or "가장 큰 줄기 5/6경로" not in ss or "갈래 수" not in ss:
+            for w, ln in check_md(ss)[:5]:
+                fails.append(("V2", f"선크림 요약 md 금지 어휘 «{w}»", ln))
+            if "서로 다른 시작 경로 2개" not in ss or "가장 큰 시작 경로 5/6경로" not in ss or "갈래 수" not in ss:
                 fails.append(("v0.3-4", "요약에 공통 줄기 통계·경고가 없다", ""))
 
         # ② 사용자 지정 시드 고정 — 볼륨 순이면 «선크림 추천», 지정하면 «선스틱»
@@ -344,7 +373,7 @@ def main():
         for name, why, detail in fails:
             print(f"  ✗ {name}: {why}")
             if detail:
-                print(f"      {detail.strip()[:200]}")
+                print(f"      {detail.strip()[:1500]}")
         print("\n문서의 예시와 스크립트가 어긋나 있다. 배포 전에 고칠 것.")
         return 1
     print("통과 — 고유 스크립트 2종(path_budget·journey_paths) 계약·v0.3.0 회귀 검증 완료 (API 호출 없음)")
