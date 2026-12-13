@@ -18,7 +18,7 @@ ROLES = ("콘텐츠", "퍼포먼스", "브랜드", "상품기획", "SEO", "마�
 OVERCLAIM = ("전환율", "이탈률", "한 사람이", "구매로 이어", "시장 점유율", "시장 규모는")
 ANALYSIS_KEYS = ["lede", "support", "messages", "implication", "summary", "branches", "paths", "actions"]
 REQUIRED_HEADINGS = ("summary", "purpose")              # 결론을 말하는 문장 — 이름표(«요약») 대신
-MAP_SLOT = '<span data-slot="context-map">경로 맵은 함께 나온 <code>context_map.html</code>에 있습니다. <code>build_map.py --embed</code>로 이 자리에 넣습니다.</span>'
+MAP_SLOT = '<span data-slot="context-map">경로 맵은 이 리포트와 같은 폴더의 context_map.html 파일로 함께 나옵니다.</span>'
 
 
 def kw_key(t):

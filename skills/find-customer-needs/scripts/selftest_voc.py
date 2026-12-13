@@ -245,7 +245,7 @@ def main():
         if not dj or dj["yoy"] == "" or dj["yoy_status"] != "계산됨":
             fails.append(("P1-4", "게이트 아래 Pain 긴 꼬리(M_pain)가 항목 합산으로 추세를 얻지 못함",
                           dj and dj["yoy_status"]))
-        if "카테고리 기준선(전동칫솔) 전년 동기: **-30%**" not in md:
+        if "카테고리 기준선(전동칫솔) 전년 동기: **-30.0%**" not in md:
             fails.append(("P1-4", "md 헤더에 카테고리 기준선 전년 동기가 없음", ""))
 
         # P2 같은 검색 중복 — 지표까지 같은 변형이 상한을 부풀려 거짓 뒤집힘을 내지 않는다

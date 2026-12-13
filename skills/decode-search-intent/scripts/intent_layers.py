@@ -15,6 +15,8 @@
   브랜드         사전 `brands`. 긴 이름은 canonical 부분일치, **짧은 이름**(한글 1자 · 영문·숫자 3자 이하)은
                  검색어의 **단어(공백 단위 토큰) 전체가 일치**할 때만 — `려`가 `가려움`에 걸리지 않게.
   층(layer)      브랜드가 걸리면 L5, 아니면 사전 themes 배열에서 먼저 선언된 층. 걸린 층 전부는 layer_facets.
+                 층 · 단계 표현은 **걸린 브랜드 이름을 지운 뒤** 찾는다 — 브랜드 이름 속 낱말(«피지오겔»의 «피지»)이
+                 니즈 · 단계로 걸리지 않게.
                  layer_facets_beyond_seed는 **시드에 들어 있는 사전 표현을 뺀** 층 — 시드 토큰
                  (`탈모`)이 모든 반환에 들어가 층 포함률이 자명해지는 것을 막는다. L5 브랜드도 포함한다
                  (브랜드가 시드에 들어 있을 때만 뺀다 — 예전에는 늘 빠져 «시드 표현 제외» L5가 0.0%였다).
@@ -116,6 +118,16 @@ class Dict:
             return b, ""
         return "", blocked
 
+    def mask_brand(self, c, brand):
+        """층 · 단계를 찾기 전에 걸린 브랜드 이름만 지운다(2026-12-13). 짧은 브랜드는 brand_of 와 같이 단어 전체만 —
+        «려 두피 가려움»에서 «가려움»의 «려»까지 지우지 않게. 긴 브랜드는 처음 한 번만 지운다."""
+        bc = self.canon(brand) if brand else ""
+        if not bc:
+            return c
+        if self.is_short(bc):
+            return re.sub(rf"(?<!\S){re.escape(bc)}(?!\S)", " ", c, count=1)
+        return c.replace(bc, " ", 1)
+
     def layers(self, c):
         return [n for n, p in self.themes if p.search(c)]
 
@@ -160,11 +172,13 @@ def annotate(rows, d, seeds, metrics=None):
         r["brand"], blk = d.brand_of(r["keyword"])
         if blk:
             blocked[blk].append(r["keyword"])
-        facets = d.layers(c)
-        beyond = d.layers_beyond(c, seed_terms)
+        # 브랜드 이름 속 낱말은 층·단계 표현으로 세지 않는다 — «피지오겔»의 «피지»가 니즈로 걸리던 오탐(2026-12-13)
+        cm = d.mask_brand(c, r["brand"])
+        facets = d.layers(cm)
+        beyond = d.layers_beyond(cm, seed_terms)
         if r["brand"] and not any(d.canon(r["brand"]) in sc for sc in seed_c):
             beyond = [LAYER_BRAND] + beyond
-        hits = [n for n, p in d.stages if p.search(c)]
+        hits = [n for n, p in d.stages if p.search(cm)]
         r["stage"] = hits[0] if hits else UNCLASSIFIED
         r["layer"] = LAYER_BRAND if r["brand"] else (facets[0] if facets else UNCLASSIFIED)
         r["layer_facets"] = "|".join(([LAYER_BRAND] if r["brand"] else []) + facets)
@@ -353,7 +367,8 @@ def cmd_report(a):
     multi = 0
     for r in rows:
         c = r["canonical"]
-        hits = [n for n, p in d.stages if p.search(c)]
+        cm = d.mask_brand(c, r.get("brand"))   # 브랜드 이름 속 낱말은 단계 표현이 아니다
+        hits = [n for n, p in d.stages if p.search(cm)]
         r["stage"] = hits[0] if hits else UNCLASSIFIED
         r["stage_facets"] = "|".join(hits)
         fl = api.get(c)

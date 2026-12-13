@@ -344,6 +344,8 @@ def prepare(a):
                          "사람 판단으로 승격(처음엔 범위 미확인)" if str(r.get("scope", "")).startswith("승격") else "") if t)),
                      "meta": dict(meta_common, method="전체 최소 기준 · 고객층 최소 기준 · 급등 최소 전년비를 모두 넘은 검색어 · 절대 증감 순(마지막 달 제외)")}]
     small = S.get("exploded_out", []) + S.get("seg_small_out", [])
+    trend_blocks[0]["empty"] = ("세 기준(전체 · 고객층 최소 기준 · 급등 최소 전년비)을 모두 넘은 검색어가 없습니다."
+                                + (" 작년 값이 작아 순위에서 뺀 상승은 바로 아래 표에 있습니다." if small else ""))
     if small:
         trend_blocks.append({"type": "table", "caption": "순위에서 뺀 급등 검색어 · 작년 값이 작아 증가율이 부푼 것", "columns": cols_kw,
                              "rows": kw_rows(small, lambda r: "작년 전체 검색량이 최소 기준 미만" if r["keyword"] in exploded_kw else f"작년 {who} 검색량이 최소 기준 미만"),
@@ -362,6 +364,7 @@ def prepare(a):
                                      {"key": "c", "label": f"{who} {win['cur']}"}, {"key": "i", "label": idx_lab}],
                          "rows": [{"q": r["keyword"], "e": r["group"], "m": r["first_active_month"], "c": num(r["audience_volume_window"]), "i": idx_show(num(r["over_index"]), g["min_index"]),
                                    "note": "작년 창 결측 · 증감률 없음"} for r in newc],
+                         "empty": f"최근 {g['new_within']}개월 안에 처음 검색되기 시작한 검색어 가운데 고객층 최소 기준을 넘은 것이 없습니다.",
                          "meta": dict(meta_common, method=f"검색 시작 월이 최근 창 끝에서 {g['new_within']}개월 안 · 그 전 달은 결측 또는 0 · 고객층 최근 창이 최소 기준 이상")})
     struct_blocks = [table_ent] + ([table_cand] if cands else [])
     if applied:

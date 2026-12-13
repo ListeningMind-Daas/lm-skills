@@ -3,7 +3,7 @@
   "title": "검색 맥락: 캠핑의자",
   "subtitle": "kr · 현재 시점 · 합성 픽스처 예시(assets/fixtures) · 실제 시장 값 아님 · 조회일 2026-12-08",
   "skill": "read-search-context",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "layout": "consulting"
  },
  "support": [
@@ -1940,7 +1940,7 @@
     },
     {
      "type": "paragraph",
-     "html": "<span data-slot=\"context-map\">경로 맵은 함께 나온 <code>context_map.html</code>에 있습니다. <code>build_map.py --embed</code>로 이 자리에 넣습니다.</span>"
+     "html": "<span data-slot=\"context-map\">경로 맵은 이 리포트와 같은 폴더의 context_map.html 파일로 함께 나옵니다.</span>"
     }
    ]
   },

@@ -195,10 +195,12 @@ def main():
 
         # P1-2 — 짧은 브랜드 가드 (별도 미니 픽스처)
         mini = tmp / "mini"; mini.mkdir()
-        (mini / "m.json").write_text(json.dumps({"data": [ki("두피 가려움", 1000), ki("려 샴푸", 500)]},
+        (mini / "m.json").write_text(json.dumps({"data": [ki("두피 가려움", 1000), ki("려 샴푸", 500), ki("피지오겔 선크림", 700),
+                                                ki("지성 피지 선크림", 300),
+                                                ki("려 두피 가려움", 200)]},
                                      ensure_ascii=False), encoding="utf-8")
-        (mini / "d.json").write_text(json.dumps({"themes": [{"name": "L1 니즈", "pattern": "가려움"}],
-            "brands": ["려"], "stages": [{"name": "비교", "pattern": "추천"}],
+        (mini / "d.json").write_text(json.dumps({"themes": [{"name": "L1 니즈", "pattern": "가려움|피지"}],
+            "brands": ["려", "피지오겔"], "stages": [{"name": "비교", "pattern": "추천"}],
             "no_match": {"with_brand": "L5 브랜드", "without_brand": "미분류"}}, ensure_ascii=False), encoding="utf-8")
         rc, out = run([f"{S}/build_universe.py", "--metrics", "m.json", "--themes", "d.json", "-o", "u.csv"], mini)
         rc2, out2 = run([f"{S}/intent_layers.py", "report", "--universe", "u.csv", "--dict", "d.json",
@@ -210,6 +212,14 @@ def main():
             if mb["두피 가려움"]["layer"] != "L1 니즈" or mb["려 샴푸"]["layer"] != "L5 브랜드":
                 fails.append(("P1-2", "짧은 브랜드 «려»가 «가려움»에 부분일치했거나 단어 일치를 놓쳤다",
                               f"{mb['두피 가려움']['layer']} / {mb['려 샴푸']['layer']}"))
+            if "L1 니즈" in mb["피지오겔 선크림"]["layer_facets"].split("|"):
+                fails.append(("P1-3", "브랜드 이름 속 낱말(«피지오겔»의 «피지»)이 니즈 층으로 걸렸다",
+                              mb["피지오겔 선크림"]["layer_facets"]))
+            if "L1 니즈" not in mb["려 두피 가려움"]["layer_facets"].split("|"):
+                fails.append(("P1-3", "짧은 브랜드 «려»를 지우며 «가려움»의 «려»까지 지워 니즈를 놓쳤다",
+                              mb["려 두피 가려움"]["layer_facets"]))
+            if mb["지성 피지 선크림"]["layer"] != "L1 니즈":
+                fails.append(("P1-3", "브랜드 밖의 «피지»를 니즈로 잡지 못했다", mb["지성 피지 선크림"]["layer"]))
             if "브랜드 가드" not in out2:
                 fails.append(("P1-2", "가드로 막은 행 수를 출력하지 않음", out2[-200:]))
 

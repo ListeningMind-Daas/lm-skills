@@ -549,6 +549,8 @@ def table_html(b, facts):
     body = []
     unit_of = lambda c: "%" if c.get("role") == "pct_change" else c.get("unit", "")
     digs = {c["key"]: c["digits"] if isinstance(c.get("digits"), int) else col_digits([r.get(c["key"]) for r in b.get("rows") or []], unit_of(c)) for c in cols}
+    if not b.get("rows"):   # 빈 표는 머리줄만 남기지 않고 «해당 없음»을 적는다(2026-12-13 · 견본 리뷰 지적)
+        body.append(f'<tr><td class="note" colspan="{len(cols) + (1 if has_note else 0)}">{esc(b.get("empty") or "이번 분석에서 조건에 맞는 행이 없습니다.")}</td></tr>')
     for r in b.get("rows") or []:
         tds = []
         for c in cols:

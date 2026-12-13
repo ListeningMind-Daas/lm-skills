@@ -2179,7 +2179,7 @@
     },
     {
      "type": "paragraph",
-     "html": "<span data-slot=\"context-map\">경로 맵은 함께 나온 <code>context_map.html</code>에 있습니다. <code>build_map.py --embed</code>로 이 자리에 넣습니다.</span>"
+     "html": "<span data-slot=\"context-map\">경로 맵은 실제 실행에서 이 리포트와 같은 폴더의 context_map.html 파일로 함께 나옵니다. 이 예시 페이지에는 싣지 않았습니다.</span>"
     }
    ]
   },
