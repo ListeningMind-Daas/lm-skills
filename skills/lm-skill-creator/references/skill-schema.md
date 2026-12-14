@@ -99,7 +99,7 @@ work/<스킬>/<YYYYMMDD-HHMMSS>-<시드>/
 | 파일 | 칸 (read-search-context 기준) |
 |---|---|
 | `request.json` | `request`(요청 원문) · 입력 칸(`seed` · `gl` · `lang` · `limit` …) · `budget` · `time_point` · `source`(api · mcp) · `queried_at` · `estimate` |
-| `calls.jsonl` | `id` · `at` · `step` · `tool` · `params` · `purpose` · `returned` · `cost`(응답 `cost_detail.total_cost`) · `raw`(원본 경로) · `status` · `source` · `monthly_used`(월간 누적 — 잔여량이 아님) |
+| `calls.jsonl` | `id` · `at` · `step` · `tool` · `params` · `purpose` · `returned` · `cost`(응답 `cost_detail.total_cost`) · `raw`(원본 경로) · `status` · `source` |
 
 - 공급원이 `mcp`여도 원장은 같은 모양이다 — 커넥터 원본을 `ingest`로 넣고 건수를 대조하며, 비용이 응답에 없으면 사람이 준 값을 적는다(0으로 채우지 않는다).
 - 원본 재사용은 같은 실행 폴더의 `raw/`에서 한다. 세션 캐시 · 숨은 전역 캐시를 두지 않는다.
@@ -118,6 +118,6 @@ work/<스킬>/<YYYYMMDD-HHMMSS>-<시드>/
 
 입력 형식의 정본은 `python3 scripts/render_report.py --schema`, 규칙의 정본은 `references/report-contract.md`다.
 맨 위 칸: `meta`(`layout` 포함) · `kpis` · `boundary`(필수) · `lede_html`(필수) · `scope`(7칸) · `facts`(`F#` → 값 · 단위 · 라벨 · 출처 · 계산) ·
-`provenance`(`calls` · 견적 · 월간 누적 — 호출 원장에서 만든다) · `sections`(블록: paragraph · table · chart · finding · action · message · implication · risks · next · tasks · support · details).
+`provenance`(`calls` · 견적 — 호출 원장에서 만든다 · 응답의 `used_credits`는 API 키 단위 월간 누적이라 싣지 않는다) · `sections`(블록: paragraph · table · chart · finding · action · message · implication · risks · next · tasks · support · details).
 렌더러는 계약 위반(사실 목록을 거치지 않은 숫자 · 메타 없는 차트 · 호출 기록 누락 등)이면 렌더하지 않는다.
 차트는 렌더러가 그리는 inline SVG 뿐이다.

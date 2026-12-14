@@ -371,7 +371,7 @@ context_summary.json
   map_depth, actual_cost, formula_cost, volume_missing, seed_volume, time_point, gl, rules
 
 calls.jsonl
-  id, at, step, tool, params, purpose, returned, cost, raw, status, source, monthly_used
+  id, at, step, tool, params, purpose, returned, cost, raw, status, source
 ```
 
 - `raw/metrics_1.json` …은 1,000개씩 나눠 받은 원본(원장이 가리키는 파일)이고, `raw/metrics.json`은 그것을 합친 파일이다 — 집계는 합친 파일을 읽는다.
@@ -382,7 +382,7 @@ calls.jsonl
 - `volume_avg`: 묶음 하한(가장 큰 값) · `volume_avg_upper`: 상한(합) · 값이 없으면 빈 칸 · `volume_label`: 4-Label
 - `google_avg` · `naver_avg`: 하한 행의 구글 · 네이버 월 검색량(같은 최신 3개월 평균) · `google_share`: 구글 비중(%) — 한국만, 다른 국가는 빈 칸
 - `status`(evidence): `ok` / `no_snapshot`(저장본 없음) / `not_called`(예산으로 부르지 않음) / `error`
-- `monthly_used`: 응답의 `used_credits` — **월간 누적 사용량**이지 잔여량이 아니다
+- 응답의 `used_credits`는 API 키 하나의 **월간 누적 사용량**이라 원장 · 리포트에 싣지 않는다. 이번 분석 소진은 `cost`(응답 `cost_detail.total_cost`)의 합이다
 
 ## 4-Label
 

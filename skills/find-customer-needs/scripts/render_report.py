@@ -69,7 +69,7 @@ SCHEMA = """report.json
   "provenance": {"calls": [{"id": "C1", "step": "확장", "at": "2026-10-12 14:03", "tool": "intent_finder",
                   "params": "seed=보습크림 · limit 50", "purpose": "연관 검색어로 후보 넓히기", "returned": 27,
                   "cost": 84, "raw": "raw/intent_보습크림.json", "data_through": null, "status": "ok"}],
-                 "estimate": 500, "monthly_used": 12345, "currency": "크레딧"},          ← 필수 · 호출 순서 · 로그 · 비용 보고서
+                 "estimate": 500, "currency": "크레딧"},          ← 필수 · 호출 순서 · 로그 · 비용 보고서
      저장본만 썼으면 호출마다 "cost": 0 · "reused_from": "원래 호출 ID 또는 파일" · 사실의 source 는 "C1" 처럼 호출 ID 로 쓸 수 있다
   "sections": [ {"kind": "summary|trend|structure|action|appendix", "title": "결론을 말하는 헤딩", "fold": false, "blocks": [ … ]} ]
      fold — dashboard 에서 접어 둘 섹션(report 에서는 무시 · 데이터 범위는 dashboard 에서 늘 접힌다 · 부록은 fold 를 안 주면 접힌다)
@@ -1295,7 +1295,7 @@ def cost_summary(pv):
             b["calls"] += 1; b["cost"] += cl.get("cost") or 0
     reused = sum(1 for cl in calls if cl.get("reused_from"))
     return {"total": total, "calls": len(calls), "reused": reused, "by_tool": by_tool, "by_step": by_step,
-            "estimate": pv.get("estimate"), "monthly_used": pv.get("monthly_used"), "unit": pv.get("currency", "크레딧")}
+            "estimate": pv.get("estimate"), "unit": pv.get("currency", "크레딧")}
 
 
 def appx_parts(s: dict) -> list:
@@ -1364,8 +1364,7 @@ def provenance_html(pv, gl=None):
     est = cs["estimate"]
     kv = [("이번 분석 소진", f'{fmt(cs["total"])} {unit} · 호출 {cs["calls"]}건의 비용 합(응답에 적힌 호출별 비용)'),
           ("재사용 호출", f'{cs["reused"]}건 (비용 0)'),
-          ("견적 대비", f'견적 {fmt(est)} {unit} · 차이 {"+" if cs["total"] - est > 0 else ""}{fmt(cs["total"] - est)} {unit}' if isinstance(est, (int, float)) else "견적 미반영"),
-          ("월간 누적", f'{fmt(cs["monthly_used"])} {unit} · 이번 달 계정 전체 사용량(잔여량 아님)' if cs["monthly_used"] is not None else "미반영")]
+          ("견적 대비", f'견적 {fmt(est)} {unit} · 차이 {"+" if cs["total"] - est > 0 else ""}{fmt(cs["total"] - est)} {unit}' if isinstance(est, (int, float)) else "견적 미반영")]
     kvh = "".join(f'<tr><th scope="row">{a}</th><td>{b}</td></tr>' for a, b in kv)
     return (f'<h3 id="calls-seq">호출 순서</h3><ol class="calls">{seq}</ol>'
             f'<h3 id="calls-log">호출 로그</h3><div class="tbl wide"><table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
@@ -2458,7 +2457,7 @@ def workbook_sheets(r: dict) -> list:
     cs = cost_summary(pv)
     unit = cs["unit"]
     cost = [["항목", "값", "설명"], ["이번 분석 소진", cs["total"], f"{unit} · 호출 {cs['calls']}건의 비용 합"], ["재사용 호출", cs["reused"], "건 (비용 0)"],
-            ["견적", cs["estimate"] if cs["estimate"] is not None else "미반영", unit], ["월간 누적", cs["monthly_used"] if cs["monthly_used"] is not None else "미반영", f"{unit} · 이번 달 계정 전체 사용량(잔여량 아님)"], [],
+            ["견적", cs["estimate"] if cs["estimate"] is not None else "미반영", unit], [],
             ["도구", "호출", f"비용({unit})"]]
     tools = {}
     for k, v in cs["by_tool"].items():

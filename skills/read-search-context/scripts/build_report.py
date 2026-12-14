@@ -941,8 +941,7 @@ def cmd_assemble(a):
                                     if tr else {"검색 경로": "현재 시점", "비교": "없음"})},
               "facts": F,
               "provenance": {"calls": [{k: (plain(c.get(k)) if k in ("step", "purpose", "params") else c.get(k)) for k in ("id", "step", "at", "tool", "params", "purpose", "returned", "cost", "raw", "status")} for c in d["calls"]],
-                             "estimate": req.get("estimate"), "currency": "크레딧",
-                             **({"monthly_used": m} if (m := next((c.get("monthly_used") for c in reversed(d["calls"]) if c.get("monthly_used")), None)) else {})},
+                             "estimate": req.get("estimate"), "currency": "크레딧"},
               "sections": S}
     kidx = kw_index(d["nodes"])
     todo = [{"id": x["id"], "title": x["title"], "owner_role": x["owner_role"], "keywords": x["keywords"],

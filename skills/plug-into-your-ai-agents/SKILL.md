@@ -356,7 +356,7 @@ python3 scripts/lm_tools.py summary ledger.jsonl -o usage_2026-09.md --period 20
 
 **이번 세션 소진 = 성공 호출의 `cost_detail.total_cost` 합산**이다. 응답의 `used_credits`는
 **월간 누적 사용량**이라 잔여량도, 이번 세션 소진도 아니다(다른 세션·파이프라인 소비가 섞인다)
-— 요약은 두 값을 따로 적는다. 결정식 불일치 · `cost_detail` 없는 호출 · 절단 호출 · 차단 사유를
+— API 키 하나의 월간 누적이므로 요약 · 리포트 · 예시에 값을 싣지 않는다. 결정식 불일치 · `cost_detail` 없는 호출 · 절단 호출 · 차단 사유를
 점검 목록으로 낸다.
 
 ### STEP 6 · 실연결 전환 (크레딧 소모 — 사용자 확인 후)
@@ -402,14 +402,14 @@ ledger.jsonl
   call_id, ts, tool, endpoint, spec_version, gl, data_type, n_inputs, requested_limit,
   estimate, estimate_basis, status, block_reason, http_status, attempts,
   returned, truncated, formula_cost, actual_cost, formula_match,
-  spent_after, budget, monthly_used_credits_seen
+  spent_after, budget
 
 raw/<call_id>_<tool>.json
   응답 본문 + lm_meta (요청 헤더 없음)
 
 usage_{period}.md
   호출 수(성공·차단·오류) · 세션 소진(cost_detail 합산) · 사전 추정 합 · 예산 ·
-  used_credits(월간 누적) · 도구별 표 · 결정식 불일치 · 절단 · 차단 사유 · 라벨 규약
+  used_credits 값은 싣지 않음(키 단위 월간 누적) · 도구별 표 · 결정식 불일치 · 절단 · 차단 사유 · 라벨 규약
 ```
 
 `lm_keyword_info` 응답 행에 붙는 주석 필드:
@@ -444,7 +444,7 @@ variant_groups.<canonical>
 
 | 라벨 | 이 스킬에서의 적용 |
 |---|---|
-| `[실제 데이터]` | 응답 반환값 · `cost_detail.total_cost` · `used_credits`(월간 누적으로만) · 응답에서 직접 계산한 `yoy_ex_last_month` |
+| `[실제 데이터]` | 응답 반환값 · `cost_detail.total_cost` · 응답에서 직접 계산한 `yoy_ex_last_month` |
 | `[추정]` | 호출 전 intent 비용 추정(반환 ≤ limit) · `last_month_suspect` 판정 · `dup_of`(같은 검색의 중복 판정) · 표기변형 그룹 볼륨 경계 `volume_lo`·`volume_hi`(응답값으로 계산했지만 어느 쪽이 맞는지는 모른다) |
 | `[가정]` | 노드·경로 상한(limit+1 · limit×3) · 기저 게이트 3,000 · `canonical` 정규화·치환 규칙 · 절단 판정 규칙 |
 | `[데이터 공백]` | 오류 호출의 비용(null) · `cost_detail` 미반환 · 명세에 단가 없는 도구(usage)의 비용 · SERP 수집 시각 없음 · 결측 월 · 계산 불가 · `not_returned` · 일부 시장의 `demography` 미반환(사양) |

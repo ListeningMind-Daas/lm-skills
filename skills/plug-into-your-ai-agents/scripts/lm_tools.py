@@ -43,7 +43,7 @@ LEDGER_FIELDS = [
     "call_id", "ts", "tool", "endpoint", "spec_version", "gl", "data_type", "n_inputs", "requested_limit",
     "estimate", "estimate_basis", "status", "block_reason", "http_status", "attempts",
     "returned", "truncated", "formula_cost", "actual_cost", "formula_match",
-    "spent_after", "budget", "monthly_used_credits_seen",
+    "spent_after", "budget",
 ]
 
 
@@ -1059,7 +1059,7 @@ class Runtime:
         row.update(status="ok", returned=returned, truncated=truncated, formula_cost=fcost,
                    actual_cost=actual,
                    formula_match=(actual == fcost) if (actual is not None and fcost is not None) else None,
-                   spent_after=self.spent, monthly_used_credits_seen=body.get("used_credits"))
+                   spent_after=self.spent)
         self._write(row)
         if self.raw:                                   # 응답 본문만 — 요청 헤더(키)는 저장하지 않는다
             self.raw.mkdir(parents=True, exist_ok=True)
@@ -1090,7 +1090,6 @@ def summarize(ledger_path, period, registry=None):
     trunc = [r for r in ok if r["truncated"]]
     expansion = {n for n, t in reg.tools.items() if t.expansion}
     unk = [r for r in ok if r["truncated"] is None and r["tool"] in expansion]
-    seen = [r["monthly_used_credits_seen"] for r in ok if r.get("monthly_used_credits_seen") is not None]
     versions = sorted({r.get("spec_version") for r in rows if r.get("spec_version")})
     L = [f"# 크레딧 원장 요약 — {period}", "",
          f"- 원장: `{pathlib.Path(ledger_path).name}` · 호출 {len(rows)}건 (성공 {len(ok)} · 차단 {len(blocked)} · 오류 {len(err)})",
@@ -1099,9 +1098,9 @@ def summarize(ledger_path, period, registry=None):
          f"- 예산: {rows[-1]['budget']:,} · 마지막 누적: {rows[-1]['spent_after']:,}" if rows else "- 원장이 비었다",
          f"- 단가 출처: 명세 {', '.join(versions)} (잠금 파일)" if versions else "- 단가 출처: 기록 없음",
          ""]
-    if seen:
-        L += [f"- 응답의 `used_credits` 마지막 값: {seen[-1]:,} [실제 데이터] — **월간 누적 사용량**이다. "
-              "잔여량이 아니고, 이번 세션 소진도 아니다(다른 세션·파이프라인 소비가 섞인다).", ""]
+    if ok:
+        L += ["- 응답의 `used_credits`는 API 키 하나의 **월간 누적 사용량**이라 이 요약에 값을 싣지 않는다. "
+              "잔여량도, 이번 세션 소진도 아니다(같은 키의 다른 사용이 섞인다).", ""]
     L += ["## 도구별", "", "| 도구 | 성공 | 차단 | 소진(cost_detail) | 결정식 재계산 |", "|---|---:|---:|---:|---:|"]
     for t in dict.fromkeys([r["tool"] for r in rows]):
         o = [r for r in ok if r["tool"] == t]

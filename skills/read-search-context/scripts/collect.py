@@ -333,8 +333,7 @@ def do(run, req, tool, payload, rel, step, purpose, params):
     if tool == "serp" and status == "ok" and not returned_of(body):
         status = "no_snapshot"                                   # 저장본 없음 — 과금 0 · 실패가 아니다
     row = record(run, step=step, tool=tool, params=params, purpose=purpose, returned=returned_of(body), cost=cost,
-                 raw=save(run, rel, body), status=status, source=req.get("source"),
-                 monthly_used=body.get("used_credits") if isinstance(body, dict) else None)
+                 raw=save(run, rel, body), status=status, source=req.get("source"))
     return body, row
 
 
@@ -468,7 +467,7 @@ def cmd_ingest(a):
     if a.collected_at and not body.get("collected_at"):
         body["collected_at"] = a.collected_at
     row = record(run, step="넣기", tool=a.tool, params=a.params, purpose="커넥터로 받은 원본 넣기", returned=returned_of(body),
-                 cost=cost, raw=save(run, rel, body), status="ok", source="mcp", monthly_used=body.get("used_credits"))
+                 cost=cost, raw=save(run, rel, body), status="ok", source="mcp")
     print(f"{row['id']} 넣기 — {a.tool} · 레코드 {row['returned']}건 · 비용 {cost} → {rel}")
     return 0
 
