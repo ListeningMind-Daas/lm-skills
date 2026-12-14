@@ -95,13 +95,15 @@ def answer_lines(ans):
 def sov_answer(a, out, brands, flips, has_series, ref, end):
     """점유 리포트 마지막 절(답 · 과제 · 후속 질문). 자사(--focus)가 없으면 점유 변화가 가장 큰 브랜드가 주목할 변화다."""
     by = {r["bucket"]: r for r in out}
-    moved = [b for b in brands if by[b]["share_change_pp"] != ""]
+    # 주목 대상은 비교 브랜드(단독 검색을 조회한 브랜드)에서 고른다 — 분모 보호용 사전 브랜드 · 브랜드 미상 버킷은 대상이 아니다
+    cmp_ = [b for b in brands if by[b]["brand_only_volume"] != NOT_COLLECTED] or brands
+    moved = [b for b in cmp_ if by[b]["share_change_pp"] != ""]
     if a.focus:
         F = a.focus
     elif moved:
         F = max(moved, key=lambda b: abs(by[b]["share_change_pp"]))
     else:
-        F = min(brands, key=lambda b: by[b]["rank_lo"])
+        F = min(cmp_, key=lambda b: by[b]["rank_lo"])
     r = by[F]
     pp, prov, st = r["share_change_pp"], r["share_change_provisional"], r["share_change_status"]
     if not has_series:
@@ -121,7 +123,7 @@ def sov_answer(a, out, brands, flips, has_series, ref, end):
         "base": [f"{F} 12개월 점유율 기준선을 고정하고 전년 동기 비교부터 진행합니다.", "12개월 점유율 기준선 고정과 전년 동기 비교부터 진행합니다."],
         "gated": [f"{F} 점유 변화는 기준 미달로, 12개월 점유율 기준선부터 고정합니다.", "점유 변화는 기준 미달로, 12개월 기준선부터 고정합니다."],
         "provisional": [f"{F} 점유 변화는 잠정으로, 마지막 달 확정 후 재집계로 판정합니다.", "점유 변화는 잠정으로, 마지막 달 확정 후 재집계로 판정합니다."],
-        "down": [f"{F} 점유율 하락 구간의 브랜드 검색 대응부터 파일럿합니다.", "점유율 하락 구간의 브랜드 검색 대응부터 파일럿합니다."],
+        "down": [f"점유율이 떨어진 {F} 브랜드 검색어부터 파일럿으로 대응합니다.", "점유율이 떨어진 브랜드 검색어부터 파일럿으로 대응합니다."],
         "up": [f"{F} 점유율 상승을 이끄는 검색의 확대 여부부터 검증합니다.", "점유율 상승을 이끄는 검색의 확대 여부부터 검증합니다."],
         "flat": [f"{F} 점유율은 전년 동기 수준으로, 기준선 모니터링을 유지합니다.", "점유율은 전년 동기 수준으로, 기준선 모니터링을 유지합니다."],
     }[case], THESIS_MAX)
@@ -135,29 +137,29 @@ def sov_answer(a, out, brands, flips, has_series, ref, end):
     situation.append(f"논브랜드 비중 하한 기준 {g['sov_pct_lo']}% · 상한 기준 {g['sov_pct_hi']}%")
     t1 = {
         "base": dict(title="전년 동기 점유 변화 재집계", scope="2단 조회 대상 검색어", kpi=f"브랜드별 전년 동기 {w}개월 대비 점유 변화(%p)",
-                     scale="점유 변화가 계산될 경우 대응 과제로 확대", stop="기준 미달일 경우 12개월 점유율로만 판정"),
+                     scale="점유 변화가 계산될 경우 대응 과제로 단계적 확대", stop="기준 미달일 경우 현행으로 원복"),
         "gated": dict(title="12개월 점유율 기준선 고정", scope=f"{F} · 비교 브랜드 전체", kpi="최근 12개월 카테고리 점유율",
-                      scale="전년 동기 검색량이 기준을 넘을 경우 변화 판정으로 확대", stop="기준 미달이 유지될 경우 기준선만 모니터링"),
+                      scale="전년 동기 검색량이 기준을 넘을 경우 변화 판정으로 단계적 확대", stop="기준 미달이 유지될 경우 현행으로 원복"),
         "provisional": dict(title="마지막 달 확정 후 재집계", scope=f"{F} · 잠정 표시 브랜드", kpi=f"전년 동기 {w}개월 대비 점유 변화 부호",
-                            scale="두 집계 방식의 부호가 같을 경우 판정 확정", stop="부호가 계속 갈릴 경우 방향 판정 보류"),
+                            scale="두 집계 방식의 부호가 같을 경우 대응 과제로 단계적 확대", stop="부호가 계속 갈릴 경우 현행으로 원복"),
         "down": dict(title=fit([f"{F} 브랜드 검색 대응 파일럿", "브랜드 검색 대응 파일럿"], TASK_MAX), scope=f"{F} 브랜드 · 모델 검색",
-                     kpi=f"{F} 카테고리 점유율 (전년 동기 {w}개월 대비)",
+                     kpi=f"{F} 점유 변화 (최근 {w}개월 · 전년 동기 {w}개월 대비 · 대표 검색어 기준)",
                      scale="하락폭이 줄어들 경우 단계적 확대", stop="하락폭이 유지될 경우 현행으로 원복"),
         "up": dict(title=fit([f"{F} 상승 검색 광고 확대 파일럿", "상승 검색 광고 확대 파일럿"], TASK_MAX), scope=f"{F} 점유율 상승 검색",
-                   kpi=f"{F} 카테고리 점유율 (전년 동기 {w}개월 대비)",
+                   kpi=f"{F} 점유 변화 (최근 {w}개월 · 전년 동기 {w}개월 대비 · 대표 검색어 기준)",
                    scale="점유율 상승이 유지될 경우 단계적 확대", stop="점유율이 전년 동기 수준으로 돌아갈 경우 현행으로 원복"),
         "flat": dict(title="점유율 기준선 모니터링", scope="비교 브랜드 전체", kpi="카테고리 점유율 · 브랜드 간 점유율",
-                     scale="점유 변화의 부호가 바뀔 경우 대응 과제로 확대", stop="변화가 없을 경우 현행 기준 유지"),
+                     scale="점유 변화의 부호가 바뀔 경우 대응 과제로 단계적 확대", stop="변화가 없을 경우 현행으로 원복"),
     }[case]
     tasks = [dict(id="A1", **t1)]
-    trunc = [b for b in brands if by[b]["variant_list_truncated"] == "yes"]
-    uncollected = [b for b in brands if by[b]["brand_only_volume"] in (NOT_COLLECTED, NOT_RETURNED)]
+    trunc = [b for b in cmp_ if by[b]["variant_list_truncated"] == "yes"]
+    uncollected = [b for b in cmp_ if by[b]["brand_only_volume"] in (NOT_COLLECTED, NOT_RETURNED)]
     if flips or trunc or uncollected:
         tasks.append(dict(id="A2", title="브랜드 사전 · 표기변형 보강 후 재집계",
-                          scope=" · ".join(x for x, on in (("순위 뒤집힘", flips), ("표기변형 목록 절단", trunc),
+                          scope=" · ".join(x for x, on in (("순위 뒤집힘", flips), ("표기변형 목록 미완결", trunc),
                                                           ("브랜드 단독 검색 미수집", uncollected)) if on) + " 브랜드",
-                          kpi="순위 뒤집힘 브랜드 수 · 분모 밖 검색량",
-                          scale="보강 후 하한 · 상한 순위가 같을 경우 순위 판정 확정", stop="보강 후에도 뒤집힐 경우 순위 판정 보류"))
+                          kpi="순위 뒤집힘 브랜드 수 · 조회 한도에 도달한 조회 수",
+                          scale="보강 후 두 집계 기준의 순위가 같을 경우 순위 기반 과제로 단계적 확대", stop="보강 후에도 순위가 뒤집힐 경우 현행으로 원복"))
     risks = ["검색량 기준 근사, 판매 점유율 미반영"]
     if has_series:
         risks.append(f"점유 변화는 대표 행 기준(하한 기준), 기준월 {ref}")
@@ -170,7 +172,7 @@ def sov_answer(a, out, brands, flips, has_series, ref, end):
     qs = [
         dict(id="Q1", q="점유 변화가 **월별로도 같은 방향**입니까?",
              how="같은 브랜드 사전으로 월별 점유율 · 전년 동월 대비 변화 재집계 (크레딧 소요)",
-             branches="같은 방향일 경우 A1 유지 · 월마다 갈릴 경우 A1 보류 후 월간 경고로 판정",
+             branches="같은 방향일 경우 A1 유지 · 월마다 갈릴 경우 A1 보류 후 월간 추적 대상으로 판정",
              skill="benchmark-competitors", **{"pass": "브랜드 사전(themes.json) · 카테고리 경계 · 국가"}),
         dict(id="Q2", q=fit([f"{F} 검색 뒤 **경쟁 브랜드로 이탈**합니까?", "브랜드 검색 뒤 **경쟁 브랜드로 이탈**합니까?"], QUESTION_MAX),
              how=f"{F} 브랜드 검색어 상위 검색의 다음 검색 경로 표본 조회 (크레딧 소요)",

@@ -129,6 +129,12 @@ THESIS_MAX, CHIP_MAX = 60, 32
 NEXT_SKILL = "read-search-context"
 
 
+def josa(word, pair):
+    """받침에 맞는 조사 — pair 는 «을를» · «은는» · «이가» · «과와»."""
+    ch = next((c for c in reversed(str(word)) if "가" <= c <= "힣"), "")
+    return pair[0] if ch and (ord(ch) - 0xAC00) % 28 else pair[1]
+
+
 def fit(cands, n):
     """후보 문장 중 길이 n 이하인 첫 것 · 키워드가 길면 키워드를 뺀 문장으로 물러선다."""
     return next((c for c in cands if len(c.replace("**", "")) <= n), cands[-1])
@@ -139,9 +145,10 @@ def main_paths(r, k=3):
     return [f"{' → '.join(r['example'][c] for c in st)} ({n}경로)" for st, n in r["stems"].most_common(k)]
 
 
-def answer_step(a, runs, canon, cat):
+def decide(a, runs, canon, cat):
+    """핵심 판단 · 실행 과제 · 후속 검증 과제를 정한다 — 요약(md) · journey_answer_<cat>.json · 리포트(to_report.py)가 같은 결정을 쓴다."""
     main = next((r for r in runs if r["usable"] and r["seed_found"] and r.get("nxt")), None)
-    kpi = "사내 유입 · 클릭 (기준값은 사내 지표)"
+    kpi = "자사 유입 · 클릭 (기준값은 사내 지표)"
     tasks, qs, now, risks = [], [], [], []
     if main:
         seed, ex = main["seed"], main["example"]
@@ -151,12 +158,12 @@ def answer_step(a, runs, canon, cat):
                       f"«{seed}» 다음 검색 1위 지점에 맞춘 안내부터 파일럿합니다.",
                       "분석 키워드 다음 검색 1위 지점에 맞춘 안내부터 파일럿합니다."], THESIS_MAX)
         focus = f"«{ex[n1]}» (분석 키워드 «{seed}» 바로 다음 검색 1위)"
-        tasks.append(("A1", "다음 검색 1위 대응 안내 파일럿", f"«{seed}» 검색 뒤 «{ex[n1]}» 지점", kpi,
-                      "적용 지점의 사내 유입이 기준값 이상인 경우 단계적 확대", "사내 유입이 기준값 미달인 경우 현행으로 원복"))
+        tasks.append(("A1", f"«{seed}» 바로 다음 검색 1위 «{ex[n1]}»에 맞춘 안내 파일럿", f"«{seed}» 검색 뒤 «{ex[n1]}» 지점", kpi,
+                      "적용 지점의 자사 유입이 기준값 이상인 경우 단계적 확대", "자사 유입이 기준값 미달인 경우 현행으로 원복"))
         if main.get("prv"):
             p1, kp = main["prv"][0]
-            tasks.append(("A2", "직전 검색 연결 콘텐츠 파일럿", f"«{ex[p1]}» 검색 뒤 «{seed}» 지점", kpi,
-                          "연결 콘텐츠의 사내 유입이 기준값 이상인 경우 단계적 확대", "사내 유입이 기준값 미달인 경우 현행으로 원복"))
+            tasks.append(("A2", f"«{seed}» 바로 앞 검색 «{ex[p1]}»{josa(ex[p1], '과와')} «{seed}»{josa(seed, '을를')} 잇는 연결 콘텐츠 파일럿", f"«{ex[p1]}» 검색 뒤 «{seed}» 지점", kpi,
+                          "연결 콘텐츠의 자사 유입이 기준값 이상인 경우 단계적 확대", "자사 유입이 기준값 미달인 경우 현행으로 원복"))
         now.append(f"«{seed}» 분석 경로 {main['usable']}개 중 분석 키워드 포함 {main['seed_found']}개 (조회 표본 기준)")
         now.append(f"바로 다음 검색 1위 «{ex[n1]}» 인접 {k1}건 · 서로 다른 시작 경로 {s1}개")
         if main.get("prv"):
@@ -171,7 +178,7 @@ def answer_step(a, runs, canon, cat):
             risks.append("단계 분류는 규칙 기반 추정, 사전 구성에 따른 민감도")
         risks.append("검색 목적 · 구매 전환 미검토 (Q1 · Q3)")
         handoff = {"q": "**다음 검색 1위**는 어떤 목적의 검색입니까?",
-                   "how": f"분석 키워드 «{seed}» 하나로 read-search-context 를 실행해 다음 검색별 검색 목적을 검색 결과 화면 근거로 확인합니다 "
+                   "how": f"«{seed}»{josa(seed, '을를')} 분석 키워드로 검색 맥락 분석(read-search-context)을 실행해 다음 검색별 검색 목적을 검색 결과 화면 근거로 확인합니다 "
                           "(크레딧 소요 · 견적 승인 후).",
                    "why": "이 리포트가 그린 경로의 이유(검색 목적)를 읽는 다음 단계입니다.",
                    "run": f"python3 scripts/collect.py init --seed {seed} --gl {main['gl'] or '<국가>'} --limit <조회 한도> --budget <상한>",
@@ -186,12 +193,12 @@ def answer_step(a, runs, canon, cat):
         qs.append(handoff)
         if main["truncated"]:
             qs.append({"q": "표본을 늘려도 **다음 검색 상위 구성**이 유지됩니까?",
-                       "how": "같은 time_point로 조회 한도를 높여 표본 확대 재조회를 합니다 (크레딧 소요 · 50 + 40 × 고유 키워드 수).",
+                       "how": "같은 데이터 시점으로 조회 한도를 높여 경로를 다시 조회합니다 (크레딧 소요 · 경로 안 고유 검색어마다 누적).",
                        "branches": [("상위 구성이 유지되는 경우", "A1 실행 순서 유지"),
                                     ("1위가 바뀌는 경우", "A1 적용 대상을 새 1위 지점으로 재설정")],
                        "skill": "", "via": "이 스킬 재실행 (trace-search-journey)", "pass": []})
         qs.append({"q": "이 검색이 **자사 유입과 전환**으로 이어집니까?",
-                   "how": "A1 적용 지점의 사내 유입 · 전환 지표를 대조합니다 (비용 없음).",
+                   "how": "A1 적용 지점의 자사 유입 · 전환 지표를 대조합니다 (비용 없음).",
                    "branches": [("사내 지표가 기준값 이상인 경우", "A1 단계적 확대"), ("기준값 미달인 경우", "A1 현행으로 원복")],
                    "skill": "", "via": "사내 지표 대조", "pass": []})
         tag = "가설 기반 파일럿 · 사내 지표 검증"
@@ -205,10 +212,18 @@ def answer_step(a, runs, canon, cat):
                    "branches": [("전후 검색이 나타나는 경우", "이 리포트를 재집계"), ("나타나지 않는 경우", "다른 출발 후보로 재조회")],
                    "skill": "", "via": "이 스킬 재집계 · 재조회 (trace-search-journey)", "pass": []})
 
+    return {"main_seed": main["seed"] if main else None, "focus_keyword": (main["example"][main["nxt"][0][0]] if main else None),
+            "prev_keyword": (main["example"][main["prv"][0][0]] if main and main.get("prv") else None),
+            "thesis": thesis, "tag": tag, "focus": focus, "tasks": tasks, "now": now, "risks": risks, "qs": qs, "handoff": handoff}
+
+
+def answer_step(a, runs, canon, cat):
+    D = decide(a, runs, canon, cat)
+    thesis, tag, focus, tasks, now, risks, qs = (D[k] for k in ("thesis", "tag", "focus", "tasks", "now", "risks", "qs"))
     L = ["", "## 핵심 판단과 실행 과제", "",
          "### 전략적 핵심 판단", "", f"**{thesis}**", "", f"- 꼬리표: {tag}", f"- 주목할 변화: {focus}", "",
          "### 경영진 요약", "", "**현황**", ""] + [f"- {x}" for x in now[:3]] + \
-        ["", "**우선 실행 과제**", ""] + ([f"- {t[0]} {t[2]} {t[1]}" for t in tasks[:3]] or ["- 표기 확인 후 재집계 (실행 과제 없음)"]) + \
+        ["", "**우선 실행 과제**", ""] + ([f"- {t[0]} {t[1]}" for t in tasks[:3]] or ["- 표기 확인 후 재집계 (실행 과제 없음)"]) + \
         ["", "**핵심 리스크**", ""] + [f"- {x}" for x in risks[:3]] + ["", "### 실행 과제", ""]
     if tasks:
         L += ["| ID | 실행 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
@@ -229,7 +244,17 @@ def answer_step(a, runs, canon, cat):
                 L.append(f"  - 연계 이유: {q['why']}")
         else:
             L.append(f"  - 연계: {q.get('via', '사내 지표 대조')}")
-    return L, handoff
+    return L, D
+
+
+def write_answer(out, D, cat):
+    """결정을 구조로 남긴다 — to_report.py 가 문장을 다시 정하지 않고 그대로 읽는다."""
+    keep = {k: v for k, v in D.items() if k != "handoff"}
+    keep["tasks"] = [dict(zip(("id", "title", "scope", "kpi", "scale", "stop"), t)) for t in D["tasks"]]
+    keep["qs"] = [{**q, "branches": [{"if": c, "then": t} for c, t in q["branches"]]} for q in D["qs"]]
+    f = out / f"journey_answer_{cat}.json"
+    f.write_text(json.dumps({"schema": "trace-search-journey/answer-v1", **keep}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return f.name
 
 
 def write_next(out, handoff, cat, runs):
@@ -541,10 +566,11 @@ def main():
     L.append("- [가정] 단계 정의와 순서 · 변형치환 규칙 · 조회 한도 · 볼륨 게이트")
     L.append("- [데이터 공백] 빈 응답 · 분석 키워드 미포함 경로 · 방향별 인접 없음")
     L.append("- 공통 시작 경로 수 · stem_count는 [실제 데이터 · 로컬 집계], 시작 경로 길이(앞 걸음 수)는 [가정]")
-    ans, handoff = answer_step(a, runs, canon, cat)
+    ans, D = answer_step(a, runs, canon, cat)
     L += ans
     (out / f"journey_summary_{cat}.md").write_text("\n".join(L) + "\n", encoding="utf-8")
-    nxt_files = write_next(out, handoff, cat, runs)
+    nxt_files = write_next(out, D["handoff"], cat, runs)
+    ans_file = write_answer(out, D, cat)
 
     for r in runs:
         tr = "판정 불가" if r["truncated"] is None else ("절단" if r["truncated"] else "미절단")
@@ -553,7 +579,7 @@ def main():
               f"시드 발견 {r['seed_found']} · 줄기 {len(r['stems'])}")
         if r["usable"] and r["seed_found"] == 0:
             print(f"⚠️ 시드 «{r['seed']}»가 0경로에서 발견됐다 — 인접이 전부 off_seed다. 요약 경고를 볼 것", file=sys.stderr)
-    print(f"출력: journey_edges_{cat}.csv · journey_nodes_{cat}.csv · journey_summary_{cat}.md"
+    print(f"출력: journey_edges_{cat}.csv · journey_nodes_{cat}.csv · journey_summary_{cat}.md · {ans_file}"
           + (f" · 인계 파일 {', '.join(nxt_files)}" if nxt_files else ""))
     return 0
 

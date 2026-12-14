@@ -19,7 +19,7 @@ description: |
   가중치 근거가 없는 점수라 단계 분류와 API 의도 라벨로 대신한다.
 license: MIT
 metadata:
-  version: "1.4.2"
+  version: "1.5.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info; flags=expand,share; traps=T5,T7,T8 -->
@@ -332,6 +332,8 @@ python3 scripts/intent_layers.py report --universe keyword_universe.csv --dict i
 이미 니즈 단계를 지났다»는 가정이다 — 목적이 니즈 발굴이면 L1을 위로 올려도 된다(리포트에 명시).
 
 ## 산출물
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 숫자는 사실 목록에서만 오고, 후속 검증 질문은 `intent_layers.py`의 답 단계와 같다. 1위 층이 시드 층이면 그 비중은 시드 선택의 결과이므로 핵심 판단은 브랜드 비중으로 쓴다. 예시는 `assets/report.example.json`(선크림 kr 실측).
 
 아래 컬럼 목록은 `intent_layers.py report`의 실제 출력이다. 스크립트를 고치면 이 목록도 함께 고친다
 (`selftest_intent.py`가 집합 일치를 검사한다).

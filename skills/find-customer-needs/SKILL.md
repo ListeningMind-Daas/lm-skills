@@ -18,7 +18,7 @@ description: |
   목적이면 `spot-trends`로 간다. 리뷰·설문·CS 로그 같은 내부 VOC 분석은 이 스킬의 범위가 아니다.
 license: MIT
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -330,6 +330,8 @@ python3 scripts/trend_yoy.py metrics_all.json -o trend.csv --gate 3000
 
 6. 브랜드 범위 표는 **그 브랜드 제품에 대한** 니즈다. 카테고리 일반 니즈로 옮겨 말하지 않는다.
 7. 왜 그 불편이 검색되는지(특정 모델 결함·리콜 이슈·계절)는 이 스킬이 답하지 못한다. 상위 Pain은 SERP로 맥락을 따로 확인한다.
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 숫자는 사실 목록에서만 오고(지표 정의는 `references/metrics.json`), 핵심 판단 · 실행 과제 · 후속 검증 질문은 `voc_axes.py`의 답 단계와 같은 규칙으로 고른다. 예시는 `assets/report.example.json`(선크림 kr 실측).
 
 ## 산출물
 

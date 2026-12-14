@@ -36,7 +36,7 @@ yoy_3m·시즌 프로필·CPC·경쟁도·성연령은 그룹 대표 행(volume_
 입력은 keyword_info 응답 JSON 그대로 ({"data": [...]} 또는 [...]).
 API를 부르지 않는다.
 """
-import argparse, csv, json, math, pathlib, sys
+import argparse, csv, json, math, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from series_dedup import canon as _canon, dedup_map  # noqa: E402  같은 검색의 중복 판정 (계약 T5 ①)
@@ -391,6 +391,7 @@ def answer_step(out, base, refs, flips):
                 "risks": risks, "questions": [q_anchor]}
     rs = by[focus]
     label = rs[0]["concept_label"] or focus
+    sl = re.split(r"[(·]", label)[0].strip() or label
     if kind == "yoy":
         ok = sorted(spread[focus], key=lambda r: -r["yoy_3m"])
         hi, lo = ok[0], ok[-1]
@@ -419,16 +420,16 @@ def answer_step(out, base, refs, flips):
         situation.append(f"{name(r['country'])} «{label}» {idx} · {g}")
     lead_name = name(lead)
     questions = [
-        {"q": f"**{lead_name} 시장 구조**에서도 같은 격차가 보입니까?",
-         "how": "격차가 큰 나라의 개념 검색어를 시장 지도 스킬에 넘겨 그 나라 안 하위 구성을 봅니다. 나라마다 따로 실행합니다.",
-         "branches": [f"하위 구성에서도 보이면: {lead_name}을 우선 검토 시장으로 분류합니다",
-                      "검색어 하나가 만든 격차면: 동의어 마스터를 재설정하고 비교를 다시 집계합니다"],
+        {"q": f"{lead_name} 하위 시장에서도 **{sl} 비율**이 높습니까?",
+         "how": "비율이 높은 나라의 개념 검색어를 시장 지도 스킬에 넘겨 그 나라 안 하위 구성을 봅니다. 나라마다 따로 실행합니다.",
+         "branches": [f"하위 구성에서도 높으면: {lead_name} «{sl}» 비율 차이를 나라 안 구조로 확인된 차이로 적습니다",
+                      "검색어 하나가 만든 높은 비율이면: 동의어 마스터를 재설정하고 비교를 다시 집계합니다"],
          "skill": "map-your-market",
          "pass": f"동의어 마스터의 {lead_name}({lead}) 표기 · 기준어 · 데이터 기준월 {refs.get(lead, '')}",
          "cost": "크레딧 소요(연계 스킬 견적 확인)"},
         q_anchor,
     ]
-    checks = [f"Q1 {lead_name} 시장 구조 안의 격차 유지 여부", "Q2 기준어 변경 후 국가 순위 유지 여부"]
+    checks = [f"Q1 {lead_name} 하위 시장의 «{sl}» 비율 유지 여부", "Q2 기준어 변경 후 국가 순위 유지 여부"]
     lowc = [r for r in rs if r["country"] != base and isinstance(r.get("season_corr_vs_base"), float)
             and r["season_corr_vs_base"] < 0.5]
     if lowc:

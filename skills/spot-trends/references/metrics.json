@@ -1,0 +1,282 @@
+{
+ "schema": "lm-metrics/v1",
+ "skill": "spot-trends",
+ "metrics": [
+  {
+   "id": "month_vol",
+   "name": "검색어 월 검색량",
+   "kind": "원값",
+   "source": "월별 검색량 조회 → 월별 검색량",
+   "formula": "응답 값 그대로 (한국은 구글 · 네이버 합 · 빈 달은 0이 아니라 빈 값)",
+   "unit": "건",
+   "note": "아래 3개월 합의 바탕 · 리포트에 낱개로 싣지 않음",
+   "facts": []
+  },
+  {
+   "id": "sum3_now",
+   "name": "최근 3개월 검색량",
+   "kind": "집계",
+   "source": "월별 검색량 조회 → 월별 검색량",
+   "formula": "데이터 기준월 바로 앞 달로 끝나는 3개월의 월 검색량 합 (마지막 달 제외)",
+   "unit": "건",
+   "facts": [
+    "T#_NOW"
+   ]
+  },
+  {
+   "id": "sum3_prev",
+   "name": "전년 동기 3개월 검색량",
+   "kind": "집계",
+   "source": "월별 검색량 조회 → 월별 검색량",
+   "formula": "최근 3개월과 같은 달의 전년 월 검색량 합",
+   "unit": "건",
+   "facts": [
+    "T#_PREV"
+   ]
+  },
+  {
+   "id": "grp_now",
+   "name": "표기 묶음 최근 3개월 검색량",
+   "kind": "집계",
+   "source": "월별 검색량 조회 → 월별 검색량",
+   "formula": "표기만 다른 검색어(띄어쓰기 · «썬»과 «선»)의 최근 3개월 합을 더함",
+   "unit": "건",
+   "note": "상한 · 같은 검색이 두 표기로 잡혔으면 과대",
+   "facts": [
+    "G#_NOW"
+   ]
+  },
+  {
+   "id": "grp_prev",
+   "name": "표기 묶음 전년 동기 3개월 검색량",
+   "kind": "집계",
+   "source": "월별 검색량 조회 → 월별 검색량",
+   "formula": "표기만 다른 검색어의 전년 동기 3개월 합을 더함",
+   "unit": "건",
+   "note": "상한",
+   "facts": [
+    "G#_PREV"
+   ]
+  },
+  {
+   "id": "abs_chg",
+   "name": "전년 동기 대비 절대 증감",
+   "kind": "파생",
+   "inputs": [
+    "sum3_now",
+    "sum3_prev",
+    "grp_now",
+    "grp_prev"
+   ],
+   "formula": "최근 3개월 검색량 − 전년 동기 3개월 검색량",
+   "unit": "건",
+   "facts": [
+    "T#_ABS",
+    "G#_ABS"
+   ]
+  },
+  {
+   "id": "yoy",
+   "name": "전년 동기 대비 증감률",
+   "kind": "파생",
+   "inputs": [
+    "sum3_now",
+    "sum3_prev",
+    "grp_now",
+    "grp_prev"
+   ],
+   "formula": "최근 3개월 검색량 ÷ 전년 동기 3개월 검색량 − 1",
+   "unit": "%",
+   "facts": [
+    "T#_YOY",
+    "G#_YOY"
+   ]
+  },
+  {
+   "id": "yoy_prev",
+   "name": "직전 3개월 증감률",
+   "kind": "파생",
+   "inputs": [
+    "month_vol"
+   ],
+   "formula": "최근 3개월 바로 앞 3개월 합 ÷ 그 전년 동기 3개월 합 − 1 (= 최근 증감률 − 가속도)",
+   "unit": "%",
+   "facts": [
+    "T#_GPREV"
+   ]
+  },
+  {
+   "id": "accel",
+   "name": "가속도(증감률 변화)",
+   "kind": "파생",
+   "inputs": [
+    "yoy",
+    "yoy_prev"
+   ],
+   "formula": "최근 3개월 증감률 − 직전 3개월 증감률",
+   "unit": "%p",
+   "note": "직전 창의 전년 검색량도 기저 기준 이상일 때만 계산",
+   "facts": [
+    "T#_ACC"
+   ]
+  },
+  {
+   "id": "persist",
+   "name": "연속 상승 개월",
+   "kind": "판정",
+   "inputs": [
+    "month_vol"
+   ],
+   "formula": "기준 달부터 거슬러 «전년 같은 달보다 많음»이 이어진 개월 수",
+   "unit": "개월",
+   "facts": [
+    "T#_PER"
+   ]
+  },
+  {
+   "id": "gate",
+   "name": "기저 기준",
+   "kind": "기준값",
+   "formula": "전년 동기 3개월 검색량이 이 값 미만이면 증감률 판정 제외 · 실행 설정 값",
+   "unit": "건",
+   "threshold": 3000,
+   "facts": [
+    "GATE"
+   ]
+  },
+  {
+   "id": "th_grade",
+   "name": "등급 절대 기준",
+   "kind": "기준값",
+   "formula": "S · A · B 등급의 최소 증감률 · 연속 상승 개월 · 가속도 (판정 검색어가 10개 미만일 때)",
+   "unit": "% · 개월 · %p",
+   "threshold": "S 50% · 6개월 · 0 / A 30% · 3개월 · −20%p / B 15% · 2개월",
+   "facts": [
+    "TH_*"
+   ]
+  },
+  {
+   "id": "grade_count",
+   "name": "판정 · 등급 검색어 수",
+   "kind": "판정",
+   "inputs": [
+    "yoy",
+    "persist",
+    "accel",
+    "gate",
+    "th_grade"
+   ],
+   "formula": "기저 기준을 넘어 판정한 검색어 · 등급이 붙은 검색어 · 잠정 · 표기 묶음 안 방향 갈림 · 신생 검색어의 개수",
+   "unit": "개",
+   "facts": [
+    "N_ROWS",
+    "N_GRADED",
+    "N_PROV",
+    "N_SPLIT",
+    "N_FRESH"
+   ]
+  },
+  {
+   "id": "issue_count",
+   "name": "급상승 이슈 수",
+   "kind": "집계",
+   "source": "급상승 이슈 조회 → 이슈 목록 · 마지막 이슈 날짜",
+   "formula": "반환된 이슈 · 범위 안 이슈 · 데이터 기준월 이후 이슈의 개수",
+   "unit": "건",
+   "facts": [
+    "N_ISSUE",
+    "N_INSCOPE",
+    "N_AFTER"
+   ]
+  },
+  {
+   "id": "excl_count",
+   "name": "범위 밖 제외 이슈 수",
+   "kind": "판정",
+   "inputs": [
+    "issue_count"
+   ],
+   "formula": "범위 밖 낱말 목록(사람이 정함)에 걸린 이슈의 개수",
+   "unit": "건",
+   "facts": [
+    "N_EXCL"
+   ]
+  },
+  {
+   "id": "screen_vol",
+   "name": "최근 3개월 평균 월 검색량(스크린)",
+   "kind": "원값",
+   "source": "검색량 요약 조회 → 최근 3개월 평균 검색량",
+   "formula": "응답 값 그대로",
+   "unit": "건",
+   "note": "검색량 미확인 이슈 표에 표시",
+   "facts": []
+  },
+  {
+   "id": "screen_gate",
+   "name": "스크린 기준",
+   "kind": "기준값",
+   "formula": "최근 3개월 평균 월 검색량 × 3 이 이 값 미만이면 월별 조회 제외 · 실행 설정 값",
+   "unit": "건",
+   "threshold": 3000,
+   "facts": [
+    "SCREEN_GATE"
+   ]
+  },
+  {
+   "id": "screen_count",
+   "name": "스크린 결과 수",
+   "kind": "판정",
+   "inputs": [
+    "screen_vol",
+    "screen_gate"
+   ],
+   "formula": "스크린 대상 · 월별 조회 대상 · 스크린 미달 · 응답 없음 · 검색량 미확인 후보 · 응답에 함께 온 표기 변형의 개수",
+   "unit": "건",
+   "facts": [
+    "N_CAND",
+    "N_SENT",
+    "N_SCREEN",
+    "N_NORET",
+    "N_UNVER",
+    "N_VAR",
+    "N_SCRVAR"
+   ]
+  },
+  {
+   "id": "susp",
+   "name": "마지막 달 이상 의심 검색어 수",
+   "kind": "판정",
+   "inputs": [
+    "month_vol"
+   ],
+   "formula": "마지막 달의 전월 대비 변화가 전년 같은 구간보다 30%p 이상 나쁜 검색어의 개수",
+   "unit": "개",
+   "facts": [
+    "SUSP"
+   ]
+  },
+  {
+   "id": "lag",
+   "name": "데이터 지연",
+   "kind": "집계",
+   "source": "월별 검색량 조회 → 최신 월",
+   "formula": "조회일의 달 − 데이터 기준월",
+   "unit": "개월",
+   "facts": [
+    "LAG"
+   ]
+  },
+  {
+   "id": "cost",
+   "name": "이번 분석 크레딧",
+   "kind": "집계",
+   "source": "호출 기록 → 호출 비용",
+   "formula": "이번 분석 호출마다의 비용 합 (계정의 월간 누적 사용량이 아님)",
+   "unit": "크레딧",
+   "facts": [
+    "COST"
+   ]
+  }
+ ]
+}

@@ -17,7 +17,7 @@ description: |
   판매량 예측도, PMF 점수도 내지 않는다.
 license: MIT
 metadata:
-  version: "1.4.1"
+  version: "1.5.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -351,6 +351,8 @@ python3 scripts/idea_signals.py --universe keyword_universe.csv --trend trend.cs
 - 검색량은 **건**이다. 사람 수가 아니다.
 
 ## 산출물
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 핵심 그림은 층(속성) 레이더다: 축 = 검색어에 나온 층 + 시드로 물었지만 연관 검색어에 단어가 없는 층(검색 신호 없음), 계열 = 전체 검색 · 브랜드 없는 검색. 숫자는 사실 목록에서만 오고, 핵심 판단의 초점 · 후속 검증 질문은 `idea_signals.py`의 답 단계와 같다. 예시는 `assets/report.example.json`(선세럼 기대 속성 kr 실측).
 
 아래 컬럼 목록은 스크립트의 실제 출력이다. 스크립트를 고치면 이 목록도 함께 고친다
 (`scripts/selftest_ideas.py`가 대조한다).

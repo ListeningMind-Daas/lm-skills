@@ -26,7 +26,7 @@ description: |
   후속 검증 과제가 분석 키워드와 주요 경로를 `next/read-search-context.json`으로 넘긴다.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,path_finder; flags=expand; traps=T5,T7 -->
@@ -124,6 +124,10 @@ limit을 고정한다(limit이 다르면 반환 규모와 비용이 함께 달�
 | `scripts/path_budget.py` | 요청↔응답 canonical 대조(합쳐짐·미반환 기록) + 볼륨 게이트 + 파일럿 비율 → 시드별 계획 비용·누적·호출/보류 판정 · 고정 시드(`--seeds`) · 파일럿 시드 재호출(`--recall-pilot`)·limit 맞추기 비용 · 예산 안 최대 limit 제안 · 파일럿 시드 표기 변경 경고 (이 스킬 고유) | STEP 2 |
 | `scripts/journey_paths.py` | 경로 → canonical 그룹 전이·노드·단계 집계(시드 제외 단계 표), 시드 표기 변경 검사(0경로면 멈춤), 공통 줄기 통계, 절단·비용 대조, 보류 후보(전체 계획 포함), 요약 (이 스킬 고유) | STEP 4 |
 | `scripts/series_dedup.py` | canonical 정규화(치환은 공백 제거 전) — 위 두 스크립트가 쓴다 (공유 정본 사본) | STEP 2 · 4 |
+| `scripts/to_report.py` | 실행 폴더 저장본 → 리포트 세 문서 입력(`report.json`) · 사실 목록 · 호출 기록 · 문안 길이 검사 · 집계와 결정은 `journey_paths.py`를 저장 응답에 다시 돌려 얻는다 (이 스킬 고유) | 리포트 |
+| `scripts/render_report.py` | 리포트 세 문서(분석 리포트 · 전략 브리프 · 부록) 렌더 (공유 사본) | 리포트 |
+| `scripts/metrics_check.py` · `references/metrics.json` | 지표 정의서 검사 · 사실마다 지표 붙이기 (검사기는 공유 사본) | 리포트 |
+| `assets/report.example.json` · `assets/report.sample.json` | 리포트 입력 예시(선크림 kr 실측) · 계약 견본(공유 사본) | 리포트 · selftest |
 | `scripts/selftest.py` | 문서의 예시 명령과 컬럼 목록이 스크립트와 일치하는지, 요약의 답 · 과제 · 후속 검증 단계와 인계 파일, 요약 문장의 금지 어휘를 검증 (이 스킬 고유 — 공유 사본 아님) | 스킬 수정 후 |
 | `scripts/voice_check.py` | 요약 md 금지 어휘 검사(`consulting-voice.md` 어휘 표 · 키트 안에서는 공유 검사기 목록을 쓴다) | 스킬 수정 후 |
 | `references/consulting-voice.md` | 리포트 문체 · 어휘 정본 사본 | 요약 문장 |
@@ -325,6 +329,8 @@ python3 scripts/journey_paths.py --run "캠핑의자=resp_camping_chair.json@50"
   요약의 Q1 과 `next/read-search-context.json`이 그 입력이다. 두 스킬은 경로 → 이유 순서로 이어 쓴다
 
 ## 산출물
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 숫자는 사실 목록에서만 오고(지표 정의는 `references/metrics.json`), 핵심 판단 · 실행 과제 · 후속 검증 질문은 `journey_paths.py`의 답 단계(`decide` · `journey_answer_<접미사>.json`)와 같다. 파일럿 호출은 조회 한도가 달라 주 분석 키워드로 고르지 않는다. 예시는 `assets/report.example.json`(선크림 · 선스틱 kr 실측).
 
 아래 컬럼 목록은 스크립트의 실제 출력이다. 스크립트를 고치면 이 목록도 함께 고친다
 (`selftest.py`가 이 목록을 읽어 실제 헤더와 대조한다).

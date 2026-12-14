@@ -1,0 +1,29 @@
+{
+ "schema": "lm-metrics/v1",
+ "skill": "separate-buyers-from-browsers",
+ "metrics": [
+  {"id": "kw_vol", "name": "검색어 12개월 검색량", "kind": "원값", "source": "검색량 조회 → 12개월 검색량",
+   "formula": "응답 값 그대로 (한국은 구글 · 네이버 합)", "unit": "건", "note": "그룹 검색량의 바탕 · 리포트에 낱개로 싣지 않음", "facts": []},
+  {"id": "group_vol", "name": "그룹 검색량", "kind": "집계", "inputs": ["kw_vol"],
+   "formula": "표기만 다른 검색어 그룹의 검색량 (하한 = 그룹 내 최댓값 · 상한 = 그룹 내 합)", "unit": "건",
+   "facts": ["B#_VOL", "W#_VOL", "O#_VOL", "U#_VOL", "CH#_VOL", "S2_VOL", "TOT_LO", "TOT_HI"]},
+  {"id": "tier_share", "name": "의도 구분 비중", "kind": "파생", "inputs": ["group_vol"],
+   "formula": "의도 구분 그룹 검색량 ÷ 같은 범위(전체 · 논브랜드 · 충돌 제외) 그룹 검색량 × 100 (하한 · 상한 각자의 분모)", "unit": "%",
+   "facts": ["BUY_LO", "BUY_HI", "BRAND_LO", "BRAND_HI", "BRW_LO", "BRW_HI", "OWN_LO", "OWN_HI", "RES_LO", "RES_HI", "UNC_LO", "UNC_HI",
+             "NB_BUY_LO", "NB_BUY_HI", "PLUS_LO", "PLUS_HI", "STRICT_LO", "STRICT_HI", "CONF_LO", "CONF_HI"]},
+  {"id": "kw_share", "name": "의도 구분 내 비중", "kind": "파생", "inputs": ["group_vol"],
+   "formula": "그룹 · 표현 · 채널 검색량 ÷ 그 의도 구분 검색량 × 100 (하한)", "unit": "%",
+   "facts": ["B#_SH", "W#_SH", "O#_SH", "U#_SH", "CH#_SH", "BRW_CMP_SH", "BUY_CH_SH"]},
+  {"id": "cpc_w", "name": "가중 클릭당 비용", "kind": "파생", "source": "검색량 조회 → 클릭당 비용",
+   "formula": "의도 구분 검색어의 클릭당 비용을 그룹 검색량(하한)으로 가중 평균 (데이터 제공처 단위)", "unit": "", "note": "광고주 경쟁의 결과 · 의도 판정에 쓰지 않음", "facts": ["CPC_*"]},
+  {"id": "lm_buy_share", "name": "거래 플래그 비중", "kind": "파생", "source": "상세 조회 → 검색 의도 플래그",
+   "formula": "검색 의도 플래그가 «거래»인 상세 조회 대상 그룹의 검색량 ÷ 상세 조회 대상 검색량 × 100 (플래그 중복 가능)", "unit": "%", "facts": ["S2_BUY_SH"]},
+  {"id": "lm_buy_n", "name": "거래 플래그 그룹 수", "kind": "원값", "source": "상세 조회 → 검색 의도 플래그",
+   "formula": "검색 의도 플래그가 «거래»인 상세 조회 대상 그룹을 셈", "unit": "개", "facts": ["S2_BUY_N"]},
+  {"id": "counts", "name": "검색어 · 그룹 수", "kind": "집계", "source": "검색량 조회 → 검색어",
+   "formula": "카테고리 안 검색어 행 · 그룹 · 충돌 그룹 · 경계 밖 검색어 · 요청 검색어를 셈", "unit": "개", "facts": ["N_GROUPS", "N_ROWS", "N_OUT", "N_CONF", "N_REQ"]},
+  {"id": "s2_n", "name": "상세 조회 대상 수", "kind": "기준값", "formula": "미분류 · 충돌 그룹 중 그룹 검색량(하한) 1,000건 이상 상위 50개까지 (스킬 기본값)", "unit": "개", "facts": ["S2_N"]},
+  {"id": "credits", "name": "이번 분석 크레딧", "kind": "집계", "source": "호출 기록 → 호출 비용",
+   "formula": "이번 분석 호출 비용의 합", "unit": "크레딧", "facts": ["CREDITS"]}
+ ]
+}

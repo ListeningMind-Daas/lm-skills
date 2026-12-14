@@ -18,7 +18,7 @@ description: |
   예측하지 않는다** — 그런 요청에는 현재 격차와 시즌 차이까지만 답하고 예측은 하지 않는다고 말한다.
 license: MIT
 metadata:
-  version: "1.5.1"
+  version: "1.6.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly; traps=T1,T2,T3,T4,T5,T6 -->
@@ -288,6 +288,8 @@ python3 scripts/trend_yoy.py all_us.json -o trend_us.csv
   검색 데이터 월 그레인으로 검증할 수 없다. 현재 격차·성장 방향·시즌 차이만 보고한다
 
 ## 산출물
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 숫자는 사실 목록에서만 오고, 핵심 판단 · 후속 검증 질문은 `cross_country.py`의 답 단계와 같은 규칙으로 고른다. 예시는 `assets/report.example.json`(선크림 kr · us · jp 실측).
 
 아래 컬럼 목록은 `cross_country.py`의 실제 출력이다(`selftest.py`가 순서까지 대조한다).
 스크립트를 고치면 이 목록과 selftest를 함께 고친다.

@@ -24,7 +24,7 @@ description: |
   답하지, 구조나 순서를 답하지 않는다. 환경 변수 `LM_API_BASE` · `LM_API_KEY`가 있어야 한다.
 license: MIT
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -600,6 +600,8 @@ python3 {SKILL_DIR}/scripts/merge.py <run> && python3 {SKILL_DIR}/scripts/classi
 | 대화 | 결과 요약 없음. 결과물을 건넬 때는 `say.py deliver` · `deliver_report` 글만 | — |
 
 목차 맨 위에 «수집 N = 남김 A + 제외 B · 빠짐 0 · 빼거나 요약하지 않음»이 적힌다. 점검이 실패하면(`COMPLETENESS FAILED`) 원인을 고쳐 다시 돌린다. 점검을 지우거나 우회하지 않는다.
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> --universe-out <export_universe.py 출력 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. `summary.json`이 없으면 멈추고, 세부 카테고리 합계가 `summary.json`과 다르면 멈춘다. 숫자는 사실 목록에서만 오고, 핵심 판단 · 실행 과제 · 후속 검증 질문은 `export_universe.py`의 답 단계와 같은 규칙으로 고른다. 사용 크레딧은 호출 원장에서만 읽는다(월간 누적 사용량 아님). 예시는 `assets/report.example.json`(선크림 kr 실측 · 저장본 사본에서 0크레딧으로 다시 만듦).
 
 ## 엑셀 구성(고정)
 

@@ -18,7 +18,7 @@ description: |
   판정은 `spot-trends`로 간다. 이 스킬은 품목 하나를 유형으로 나누고 유형을 판정한다.
 license: MIT
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -335,6 +335,8 @@ STEP 7 명령에 `--report-out`을 주면 `types`가 리포트 md를 쓴다(헤�
   칸마다 셋까지 · 개조식 명사형) → 실행 과제 표(ID · 과제 이름 30자 이하 «… 파일럿» · 적용 대상 · 측정 지표 · 확대 조건 · 중단 조건) →
   후속 검증 과제(32자 이하 «?» 질문 · 핵심어 굵게 · 검증 방법 · 판단 기준 · 연계 스킬과 인계 항목 · 비용).
   연계 스킬은 하위 시장 안 떠오르는 고객층이면 `spot-segment-risers`, 하위 시장 안 브랜드 점유면 `track-search-share`다.
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 숫자는 사실 목록에서만 오고(지표 정의는 `references/metrics.json`), 핵심 판단 · 실행 과제 · 후속 검증 질문은 `submarkets.py`의 답 단계와 같은 규칙으로 고른다. 예시는 `assets/report.example.json`(선크림 kr 실측 · 2.0 방식 분석).
 
 ## 산출물
 

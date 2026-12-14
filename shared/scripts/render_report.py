@@ -321,7 +321,7 @@ def basis_rows(r: dict):
     if ctx.get("state") == "회사":
         rows.append(("비즈니스 맥락", "사내", f"사내 맥락 파일을 반영했습니다{note}."))
     elif ctx.get("state") == "예시":
-        rows.append(("비즈니스 맥락", "예시", f"예시 설정을 적용했습니다{note}. 실행 과제의 담당과 기준값은 제안입니다."))
+        rows.append(("비즈니스 맥락", "예시", f"예시 설정을 적용했습니다{note}." + ("" if (r.get("meta") or {}).get("no_tasks") else " 실행 과제의 담당과 기준값은 제안입니다.")))
     else:
         rows.append(("비즈니스 맥락", "미반영", "비즈니스 맥락을 반영하지 않았습니다. 자사 · 경쟁 · 품목 경계가 사내 기준과 다를 수 있습니다."))
     ru = bs.get("rules")
@@ -397,6 +397,15 @@ def check_block(c: Check, where, b, facts, ids):
         elif kind == "scatter":
             if not d.get("size_label") or not d.get("x_label") or not d.get("y_label"):
                 c.err(where, "산점도에 x_label · y_label · size_label(크기 범례)이 모두 있어야 한다")
+        elif kind == "radar":
+            axes = d.get("axes") or []
+            if len(axes) < 3:
+                c.err(where, f"레이더 축은 3개 이상 — 받은 {len(axes)}개")
+            for s in d.get("series") or []:
+                if len(s.get("values") or []) != len(axes):
+                    c.err(where, f"레이더 계열 «{s.get('name')}» 값 수가 축 수와 다르다")
+            if not d.get("value_unit"):
+                c.err(where, "레이더에 value_unit(값 단위)이 없다")
         elif kind == "flow":
             nodes, stages = d.get("nodes") or [], d.get("stages") or []
             ids = [n.get("id") for n in nodes]
@@ -968,9 +977,46 @@ def svg_flow(d):
     return f'<svg viewBox="-28 0 {W + 32} {26 + total * RH + 10:.0f}" class="chart flow" role="img">{heads}{"".join(out)}</svg>'
 
 
+def svg_radar(d):
+    """레이더 — axes(축 이름) · series[{name, values, dash?}] · value_unit. 첫 계열의 최댓값을 바깥 고리로 둔 선형 눈금.
+    첫 계열이 0 인 축은 «검색 신호 없음»으로 적고 다각형에 넣지 않는다(없는 값을 0 으로 그려 오해하지 않게)."""
+    axes, ser = d.get("axes") or [], [s for s in d.get("series") or [] if s.get("values")]
+    if len(axes) < 3 or not ser:
+        return '<p class="note">축 3개 미만 · 차트 생략</p>'
+    n, size = len(axes), 560
+    cx, cy, R = size / 2, size / 2 + 4, size * 0.31
+    base = ser[0]["values"]
+    mx = max([v or 0 for s in ser for v in s["values"]]) or 1
+    pt = lambda i, v: (cx + R * (v or 0) / mx * math.sin(2 * math.pi * i / n), cy - R * (v or 0) / mx * math.cos(2 * math.pi * i / n))
+    unit = d.get("value_unit") or ""
+    out = []
+    for g in (0.25, 0.5, 0.75, 1):
+        out.append('<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt(i, mx * g) for i in range(n))) + '" class="rd-grid"/>')
+    for i in range(n):
+        x, y = pt(i, mx)
+        out.append(f'<line x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" class="rd-grid{"" if base[i] else " off"}"/>')
+    x, y = pt(0, mx)
+    out.append(f'<text x="{x + 6:.1f}" y="{y - 6:.1f}" class="tick">{fmt(mx)}{esc(unit)}</text>')
+    for k, s in enumerate(ser):
+        vals = s["values"]
+        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt(i, v) for i, v in enumerate(vals) if base[i]))
+        cls = "rd-s0" if k == 0 else "rd-s1"
+        out.append(f'<polygon points="{pts}" class="{cls}"{" stroke-dasharray=\"6 4\"" if k else ""}/>')
+        out += [f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3.5" class="{cls} dot"/>' for x, y in (pt(i, v) for i, v in enumerate(vals) if v)]
+    for i, a in enumerate(axes):
+        x, y = pt(i, mx * 1.16)
+        anc = "middle" if abs(x - cx) < 8 else ("start" if x > cx else "end")
+        sub = f"{fmt(base[i])}{unit}" if base[i] else "검색 신호 없음"
+        out.append(f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anc}" class="lab{"" if base[i] else " off"}">{esc(a)}</text>'
+                   f'<text x="{x:.1f}" y="{y + 15:.1f}" text-anchor="{anc}" class="tick">{esc(sub)}</text>')
+    lg = "".join(f'<line x1="{20 + k * 190}" x2="{48 + k * 190}" y1="{size + 22}" y2="{size + 22}" class="{"rd-s0" if k == 0 else "rd-s1"} leg"{" stroke-dasharray=\"6 4\"" if k else ""}/>'
+                 f'<text x="{54 + k * 190}" y="{size + 26}" class="tick">{esc(s.get("name"))}</text>' for k, s in enumerate(ser[:2]))
+    return f'<svg viewBox="-60 0 {size + 120} {size + 40}" class="chart radar" role="img">{"".join(out)}{lg}</svg>'
+
+
 def chart_html(b, facts):
     m, d, kind = b.get("meta") or {}, b.get("data") or {}, b.get("chart")
-    body = {"line": svg_line, "bar": svg_bar, "heatmap": heatmap, "scatter": svg_scatter, "flow": svg_flow}.get(kind, lambda _: "")(d)
+    body = {"line": svg_line, "bar": svg_bar, "heatmap": heatmap, "scatter": svg_scatter, "flow": svg_flow, "radar": svg_radar}.get(kind, lambda _: "")(d)
     body = body.replace('role="img">', f'role="img" aria-label="{esc(m.get("title"))} · {esc(re.sub(r"<[^>]+>|\{\{\s*\w+\s*\}\}", "", m.get("takeaway") or ""))}">', 1)
     extra = ""
     if kind == "line" and d.get("raw"):
@@ -1061,7 +1107,7 @@ SKILL_UNLISTED = {"search-intent-shift": "검색 목적 이동 읽기", "draft-s
 
 
 def skill_link_html(q, facts) -> str:
-    """연계 스킬 — 스킬 라이브러리 링크 + 펼치는 칸(역할 · 인계 항목 · 인계 파일 · 실행 방법 · 비용). 스킬이 없으면 빈 글자."""
+    """연계 스킬 — 스킬 라이브러리 링크 + 펼치는 칸(역할 · 인계 항목 · 인계 파일 · 실행 방법 · 비용은 카드 본문). 스킬이 없으면 빈 글자."""
     sk = q.get("skill")
     if not sk:
         return ""
@@ -1072,8 +1118,7 @@ def skill_link_html(q, facts) -> str:
     rows = [("연계 스킬", f"{esc(name)} <code>{esc(sk)}</code>"),
             ("인계 항목", " · ".join(esc(x["label"]) + (f' <span class="note">{esc(x.get("value") if isinstance(x.get("value"), str) else "")}</span>' if isinstance(x.get("value"), str) else "") for x in ps) or "미반영"),
             ("인계 파일", f"<code>next/{esc(sk)}.json</code> (리포트와 같은 폴더)"),
-            ("실행 방법", f"Claude 에서 <code>/{esc(sk)}</code> 를 부르고 인계 파일을 함께 넘깁니다."),
-            ("비용", sub_facts(esc(q.get("cost")), facts) if q.get("cost") else "미반영")]
+            ("실행 방법", f"Claude에서 <code>/{esc(sk)}</code> 스킬을 부르고 인계 파일을 함께 넘깁니다.")]   # 비용은 카드 본문에만(같은 글자 두 번 · 2026-12-14 검토 지적)
     return (f'<details class="sk-tg"><summary><span class="sk">연계 스킬 · {esc(name)}</span>{link}</summary>'
             f'<table class="sk-kv">{"".join(f"<tr><th>{a}</th><td>{v}</td></tr>" for a, v in rows)}</table></details>')
 
@@ -1107,8 +1152,8 @@ def paa_html(questions, facts, steps=False) -> str:
     """후속 검증 과제 — 관련 질문 칩(돋보기 · 둥근 칸 · 핵심어 굵게). 누르면 검증 방법 · 판단 갈래 · 연계 스킬 · 비용이 펼쳐진다."""
     out = []
     for k, q in enumerate(questions or [], 1):
-        free = bool(re.search(r"크레딧\s*없음|비용\s*없음|0\s*크레딧", str(q.get("cost") or "")))
-        tag = f'<span class="paa-st">STEP {k} · {"비용 없음" if free else "크레딧 소요"}</span>' if steps else ""
+        free = q.get("free") if q.get("free") is not None else bool(re.search(r"크레딧\s*없음|비용\s*없음|0\s*크레딧|저장된 결과|추가 조회 없음", str(q.get("cost") or "")))   # 저장된 결과로 확인하는 과제는 비용 없음
+        tag = (f'<span class="paa-st">STEP {k}</span>' if q.get("cost") else f'<span class="paa-st">STEP {k} · {"비용 없음" if free else "크레딧 소요"}</span>') if steps else ""   # 비용 줄이 있으면 배지에 되풀이하지 않는다(2026-12-14 검토 지적)
         br = "".join(f'<li><b>{sub_facts(esc(x.get("if")), facts)}</b> → {sub_facts(esc(x.get("then")), facts)}</li>' for x in q.get("branches") or [])
         rows = ([f'<p><span class="paa-lb">검증 방법</span>{sub_facts(esc(q["how"]), facts)}</p>'] if q.get("how") else []) \
             + ([f'<div><span class="paa-lb">판단 기준</span><ul>{br}</ul></div>'] if br else []) \
@@ -1339,7 +1384,7 @@ table.heat td.hm b{display:block}table.heat td.hm small{color:var(--body)}table.
 .scroll{overflow-x:auto}.chart{width:100%;min-width:640px;height:auto;display:block}
 .chart .grid{stroke:var(--line)}.chart .axis{stroke:var(--mute);stroke-width:1.2}.chart .tick{fill:var(--mute);font-size:12px}
 .chart .lab{fill:var(--fg);font-size:12.5px;font-weight:600}.chart .ln{fill:none;stroke-width:2.4}
-.chart .bar{fill:var(--pos)}.chart .bar.neg{fill:var(--neg)}.chart .ln.own{stroke-width:4}.chart .bar.own{stroke:var(--fg);stroke-width:2}.chart .own{font-weight:800}.chart .pt{fill:color-mix(in srgb,var(--pri) 35%,transparent);stroke:var(--pri)}
+.chart .bar{fill:var(--pos)}.chart .bar.neg{fill:var(--neg)}.chart .ln.own{stroke-width:4}.chart .bar.own{stroke:var(--fg);stroke-width:2}.chart .own{font-weight:800}.chart .pt{fill:color-mix(in srgb,var(--pri) 35%,transparent);stroke:var(--pri)}.chart .rd-grid{fill:none;stroke:var(--line,#e3e1e8);stroke-width:1}.chart .rd-grid.off{stroke-dasharray:3 5;opacity:.6}.chart .rd-s0{fill:color-mix(in srgb,var(--focus,#ff5b60) 16%,transparent);stroke:var(--focus,#ff5b60);stroke-width:2.4}.chart .rd-s1{fill:color-mix(in srgb,var(--fg) 6%,transparent);stroke:var(--mute,#6b6878);stroke-width:2}.chart .rd-s0.dot{fill:var(--focus,#ff5b60)}.chart .rd-s1.dot{fill:var(--mute,#6b6878)}.chart .leg{fill:none}.chart .lab.off{fill:var(--mute,#6b6878);font-weight:500}.chart.radar{max-width:640px;margin:0 auto;display:block}
 .chart .pt.legend{fill:none}
 .chart.flow{min-width:900px}.flow .fl{fill:none;stroke:var(--line);stroke-opacity:1}.flow .fl.on{stroke-opacity:.6}
 .flow .fn rect{fill:var(--card);stroke:var(--line);stroke-width:1}.flow .fn.on rect{fill:var(--card);stroke-width:2}
@@ -2299,6 +2344,10 @@ def _chart_rows(b):
     if kind == "scatter":
         return [["항목", d.get("x_label") or "x", d.get("y_label") or "y", d.get("size_label") or "크기"]] + \
                [[p.get("label"), p.get("x"), p.get("y"), p.get("size")] for p in d.get("points") or []]
+    if kind == "radar":
+        ser = d.get("series") or []
+        return [["축"] + [x.get("name") or "값" for x in ser]] + \
+               [[a] + [(x.get("values") or [None] * len(d.get("axes") or []))[i] for x in ser] for i, a in enumerate(d.get("axes") or [])]
     if kind == "flow":
         stages, nodes = d.get("stages") or [], d.get("nodes") or []
         lab = {n.get("id"): n.get("label") for n in nodes}

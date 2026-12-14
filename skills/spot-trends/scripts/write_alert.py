@@ -304,30 +304,41 @@ def issue_only_count(a, fresh_canon):
     return sum(1 for o in O if o["reason"] != "범위 밖 제외" and o["canonical"] not in fresh_canon)
 
 
+def josa(word, pair):
+    """받침에 맞는 조사 — pair 는 «을를» · «은는» · «이가» · «과와» · «으로로»(받침 ㄹ 은 «로»)."""
+    ch = next((c for c in reversed(str(word)) if "가" <= c <= "힣"), "")
+    jong = (ord(ch) - 0xAC00) % 28 if ch else 0
+    if pair == "으로로":
+        return "로" if jong in (0, 8) else "으로"
+    return pair[0] if jong else pair[1]
+
+
 def fit(cands, n):
     """후보 문장 중 길이 n 이하인 첫 것 — 키워드가 길면 키워드를 뺀 문장으로 물러선다."""
     return next((c for c in cands if len(c.replace("**", "")) <= n), cands[-1])
 
 
-def answer_step(a, R, live, graded, meta, small, basis):
+def decide(a, R, live, graded, meta, small, basis):
+    """핵심 판단 · 실행 과제 · 후속 검증 과제를 정한다 — 알림(md)과 리포트(to_report.py)가 같은 결정을 쓴다.
+    주목할 변화는 같은 표기 묶음 안에서 부호가 갈리지 않는 등급 신호를 먼저 고른다(갈리면 표기 이동일 수 있다)."""
     ref = R[0]["data_ref_month"]
     seed = ((meta or {}).get("seeds") or [a.category])[0]
     fresh = fresh_rows(R)
     n_io = issue_only_count(a, {r["canonical"] for r, _ in fresh})
-    top = sorted(graded, key=lambda r: (GRADE_ORDER.get(r["grade"], 9), -float(r["growth"] or 0)))
+    top = sorted(graded, key=lambda r: (bool(r.get("group_growth_split")), GRADE_ORDER.get(r["grade"], 9), -float(r["growth"] or 0)))
     focus = top[0] if top else None
     fr = fresh[0][0] if fresh else None
     rising = [r["keyword"] for r in top[:5]]
     tasks, qs = [], []
-    kpi = "사내 유입 · 클릭 (기준값은 사내 지표)"
+    kpi = "자사 채널 유입 · 클릭 (기준값은 자사 지표)"
     if focus:
         kw = focus["keyword"]
         thesis = fit([f"«{kw}» 상승 신호에 맞춘 콘텐츠 파일럿부터 진행합니다.",
                       "등급 1위 상승 신호에 맞춘 콘텐츠 파일럿부터 진행합니다."], THESIS_MAX)
-        tag = "가설 기반 파일럿 · 사내 지표 검증"
+        tag = "가설 기반 파일럿 · 자사 지표 검증"
         tasks.append(("A1", "상승 신호 대응 콘텐츠 파일럿", f"«{kw}» 검색", kpi,
-                      "다음 기준월에도 전년 동기 대비 상승이 유지되고 사내 유입이 기준값 이상인 경우 단계적 확대",
-                      "다음 기준월 성장률이 0 이하로 바뀌거나 사내 유입이 기준값 미달인 경우 현행으로 원복"))
+                      "다음 기준월에도 전년 동기 대비 상승이 유지되고 자사 채널 유입이 기준값 이상인 경우 단계적 확대",
+                      "다음 기준월 증감률이 0 이하로 바뀌거나 자사 채널 유입이 기준값 미달인 경우 현행으로 원복"))
     elif fr:
         kw = fr["keyword"]
         thesis = fit([f"«{kw}» 신생 검색어는 확대 대신 모니터링부터 진행합니다.",
@@ -339,7 +350,7 @@ def answer_step(a, R, live, graded, meta, small, basis):
         tag = "등급 없음 · 모니터링"
     if fr:
         tasks.append((f"A{len(tasks) + 1}", "신생 검색어 모니터링 파일럿", f"«{fr['keyword']}» 검색",
-                      "최근 창 검색량 · 사내 유입 (기준값은 사내 지표)",
+                      "최근 창 검색량 · 자사 채널 유입 (기준값은 자사 지표)",
                       f"전년 동기 창이 게이트({a.gate:,}건) 이상이 되어 등급 판정이 가능한 경우 단계적 확대",
                       "다음 기준월 최근 창 검색량이 줄어드는 경우 현행으로 원복"))
 
@@ -357,26 +368,33 @@ def answer_step(a, R, live, graded, meta, small, basis):
     risks.append("상승 원인 미검토, 이슈 요약은 추정")
 
     q_cep = {"q": "이 상승은 **어떤 구매 상황**에서 생깁니까?",
-             "how": f"카테고리 키워드 «{seed}»로 map-entry-situations 를 실행해 상승 검색어가 속한 진입 상황을 확인합니다 (크레딧 소요 · 견적 승인 후).",
+             "how": f"«{seed}»{josa(seed, '을를')} 분석 키워드로 진입 상황 분석(map-entry-situations)을 실행해 상승 검색어가 속한 구매 상황을 확인합니다 (크레딧 소요 · 견적 승인 후).",
              "branches": [("특정 상황에 상승이 집중되는 경우", "A1 콘텐츠를 그 상황 중심으로 재설정"),
                           ("여러 상황에 고르게 퍼지는 경우", "A1 적용 대상 유지")],
              "skill": "map-entry-situations",
              "pass": [{"label": "카테고리 키워드", "values": [seed]}, {"label": "국가", "values": [a.gl or "확인 필요"]},
                       {"label": "상승 검색어", "values": rising or [kw]}]}
     q_sov = {"q": "상승이 **브랜드 간 검색 점유**를 바꿉니까?",
-             "how": "상승 검색어 중 브랜드 · 제품명을 브랜드 사전으로 정리해 track-search-share 로 전년 동기 대비 점유 변화를 확인합니다 (크레딧 소요 · 견적 승인 후).",
+             "how": "상승 검색어 중 브랜드 · 제품명을 브랜드 사전으로 정리한 뒤 브랜드 검색 점유 분석(track-search-share)으로 전년 동기 대비 점유 변화를 확인합니다 (크레딧 소요 · 견적 승인 후).",
              "branches": [("특정 브랜드 점유가 늘어나는 경우", "벤치마크 경쟁사 모니터링 대상에 추가"),
                           ("점유 변화가 없는 경우", "A1 실행 순서 유지")],
              "skill": "track-search-share",
              "pass": [{"label": "카테고리 키워드", "values": [seed]}, {"label": "국가", "values": [a.gl or "확인 필요"]},
                       {"label": "상승 검색어 (브랜드 · 제품명 후보 · 사람 확인 필요)", "values": rising or [kw]}]}
     q_keep = {"q": "다음 기준월에도 **상승이 유지**됩니까?",
-              "how": "다음 기준월 데이터로 같은 후보를 재집계합니다 (크레딧 소요 · 시계열 조회 10 × 판정 대상 수).",
+              "how": "다음 기준월 데이터로 같은 후보의 월별 검색량을 다시 조회해 재집계합니다 (크레딧 소요 · 월별 검색량 조회는 검색어마다 누적).",
               "branches": [("전년 동기 대비 상승이 유지되는 경우", "A1 단계적 확대"),
-                           ("성장률이 0 이하로 바뀌는 경우", "A1 현행으로 원복")],
+                           ("증감률이 0 이하로 바뀌는 경우", "A1 현행으로 원복")],
               "skill": "", "pass": []}
     qs = [q_cep, q_sov, q_keep] if focus else [q_cep, q_keep]
+    return {"ref": ref, "seed": seed, "thesis": thesis, "tag": tag, "kw": kw, "focus": focus, "fresh": fr,
+            "rising": rising, "tasks": tasks, "now": now, "risks": risks, "qs": qs, "n_issue_only": n_io}
 
+
+def answer_step(a, R, live, graded, meta, small, basis):
+    D = decide(a, R, live, graded, meta, small, basis)
+    thesis, tag, kw, focus, fr = D["thesis"], D["tag"], D["kw"], D["focus"], D["fresh"]
+    tasks, now, risks, qs = D["tasks"], D["now"], D["risks"], D["qs"]
     L = ["", "## 핵심 판단과 실행 과제", "",
          "### 전략적 핵심 판단", "", f"**{thesis}**", "", f"- 꼬리표: {tag}",
          f"- 주목할 변화: {('«' + kw + '»') if (focus or fr) else '없음'}", "",

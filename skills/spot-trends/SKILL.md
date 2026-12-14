@@ -23,7 +23,7 @@ description: |
   검색 점유를 바꾸는지는 `track-search-share`로 넘긴다(인계 파일 `next/<스킬>.json`).
 license: MIT
 metadata:
-  version: "1.8.0"
+  version: "1.9.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=trend_finder,keyword_info; flags=monthly; traps=T1,T2,T3,T4,T5,T6 -->
@@ -63,6 +63,10 @@ metadata:
 | `scripts/series_dedup.py` | 표기 정규화·같은 검색의 중복 판정 (공유 — `trend_signals.py`·`issue_candidates.py`가 import) | STEP 1 · STEP 5~6 |
 | `scripts/trend_yoy.py` | 개별 키워드 전년 동기 검증 (교차확인용) | STEP 7 |
 | `scripts/build_universe.py` | (선택) 후보군 CSV 재조립 · 그룹 볼륨 하한~상한 출력 | STEP 6 |
+| `scripts/to_report.py` | 실행 폴더 저장본 → 리포트 세 문서 입력(`report.json`) · 사실 목록 · 호출 기록 · 문안 길이 검사 (이 스킬 고유) | 리포트 |
+| `scripts/render_report.py` | 리포트 세 문서(분석 리포트 · 전략 브리프 · 부록) 렌더 (공유 사본) | 리포트 |
+| `scripts/metrics_check.py` · `references/metrics.json` | 지표 정의서 검사 · 사실마다 지표 붙이기 (검사기는 공유 사본) | 리포트 |
+| `assets/report.example.json` · `assets/report.sample.json` | 리포트 입력 예시(선크림 kr 실측) · 계약 견본(공유 사본) | 리포트 · selftest |
 | `scripts/selftest.py` | 공유 스크립트 계약 검증 + `selftest_*.py` 실행 | 스킬 수정 후 |
 | `scripts/selftest_trends.py` | 이 스킬 고유 회귀 검사(확산·절대 하한·가속도 게이트·작은 풀·작은 풀 절대 기준 등급(P0)·두 모드·컬럼 대조) | 스킬 수정 후 |
 | `scripts/selftest_issues.py` | 이슈 후보 경로 회귀 검사(후보 추출·시드 포함·canonical 병합·빈 결과 넓힘·빈 호출 0 크레딧·근거 결합·«검색량 미확인» 사유 분리·범위 밖 제외·띄어쓴 시드·표기 치환과 같은 검색 병합·신생·저기저 절·컬럼 대조) | 스킬 수정 후 |
@@ -370,6 +374,8 @@ CSV·`issue_meta.json` 값만 옮긴다(수기 수치 없음). 신호 CSV에 이
 `<출력 폴더>/next/<스킬>.json`(`lm-skill-next/v1`)을 쓴다. 국가는 `--gl`로 준다(없으면 «확인 필요»).
 
 ## 산출물
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 숫자는 사실 목록에서만 오고(지표 정의는 `references/metrics.json`), 핵심 판단 · 실행 과제 · 후속 검증 질문은 `write_alert.py`의 답 단계(`decide`)와 같다. 표기 묶음 안에서 증감 방향이 갈린 상승은 주목할 변화로 고르지 않는다. 예시는 `assets/report.example.json`(선크림 kr 실측).
 
 아래 컬럼 목록은 스크립트의 실제 출력이다(`selftest_trends.py`·`selftest_issues.py`가 대조한다).
 스크립트를 고치면 이 목록도 함께 고친다. `issue_*` 5컬럼과 `volume_window`~`grade_basis` 4컬럼은

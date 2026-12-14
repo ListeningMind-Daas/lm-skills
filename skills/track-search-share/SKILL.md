@@ -20,7 +20,7 @@ description: |
   `spot-trends`로 보낸다. 이 스킬은 **이미 정한 브랜드들의 검색 점유율**만 잰다.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info,intent_finder; flags=monthly,expand,share; traps=T1,T2,T3,T4,T5,T6,T7,T8 -->
@@ -337,6 +337,8 @@ python3 scripts/trend_yoy.py series.json -o trend.csv --gate 3000
    숫자는 스크립트 계산값뿐이다 — 문장을 고쳐 쓰더라도 숫자를 보태지 않는다
 
 1~6절의 문장은 위 콘솔 요약에서 옮기되 아래 «리포트 문체»로 다시 쓴다(콘솔 요약은 분석가용 출력이다).
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> [--trend <trend_yoy.py 출력 CSV>] -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 숫자는 사실 목록에서만 오고, 핵심 판단 · 실행 과제 · 후속 검증 질문은 `sov_calc.py`의 답 단계와 같은 규칙으로 고른다. 사용 크레딧은 실행 폴더의 호출 원장에서만 읽는다(월간 누적 사용량 아님). 예시는 `assets/report.example.json`(선크림 kr 실측).
 
 ## 산출물
 

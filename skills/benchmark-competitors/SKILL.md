@@ -19,7 +19,7 @@ description: |
   (브랜드 사전)를 받아 **월별 패널 · 메시지 수식어 구성 · 갭 경고**를 낸다.
 license: MIT
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=monthly,share; traps=T1,T2,T3,T4,T5,T6,T8 -->
@@ -304,6 +304,8 @@ python3 scripts/brand_benchmark.py stage2_all.json --config benchmark.json --cat
 - 점유율 변화의 **원인**(광고·출시·이슈·가격)은 이 스킬이 답하지 않는다. 경고는 "무엇이 변했는가"
   까지이고, 원인은 SERP·연관 검색어로 따로 확인한다. 인과로 단정하지 않는다.
 
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 숫자는 사실 목록에서만 오고, 핵심 판단 · 실행 과제 · 후속 검증 질문은 `brand_benchmark.py`의 답 단계와 같은 규칙으로 고른다. 사용 크레딧은 실행 폴더의 호출 원장에서만 읽는다(월간 누적 사용량 아님). 예시는 `assets/report.example.json`(선크림 kr 실측).
+
 ## 산출물
 
 아래 컬럼 목록은 스크립트 실제 출력이다(`selftest_benchmark.py`가 헤더와 순서까지 대조한다).
@@ -374,7 +376,7 @@ theme_coverage_{category}.csv — 수식어 테마 × 버킷 1행 (메시지 분
 | 전략적 핵심 판단 | 한 문장 60자 이하. 대상은 관점 브랜드(없으면 전년 동월 대비 점유율 변화가 가장 큰 브랜드 = 주목할 변화). 메시지 공백 → 하락 → 상승 → 유지 순으로 고른다 |
 | 경영진 요약 | 현황 · 우선 실행 과제 · 핵심 리스크 칸마다 셋까지, 개조식 명사형 |
 | 실행 과제 | ID · 과제 이름(30자 이하, «대상 + 조치 + 파일럿») · 적용 대상 · 측정 지표 · 확대 조건(«… 경우 단계적 확대») · 중단 조건(«… 경우 현행으로 원복») |
-| 후속 검증 과제 | 32자 이하 질문 칩(«?»로 끝, 핵심어 **굵게**) · 검증 방법 · 판단 기준(결과별로 바뀌는 과제) · 연계 스킬(`spot-trends` · `read-search-context` · `draft-search-campaigns`)과 인계 항목 |
+| 후속 검증 과제 | 32자 이하 질문 칩(«?»로 끝, 핵심어 **굵게**) · 검증 방법 · 판단 기준(결과별로 바뀌는 과제) · 연계 스킬(`read-search-context`)과 인계 항목 · 저장 결과 재계산과 사내 판매 · 유입 대조는 연계 스킬 없이 |
 
 ## 4-Label
 

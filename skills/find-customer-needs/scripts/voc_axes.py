@@ -493,7 +493,8 @@ def answer_step(a, it_rows, base_yoy, flips, tot, nb, last_mode):
         tid[axis] = i
         ac, nn = ACT[axis]
         ac2 = ac.removeprefix(nn + " ") if row["need_item"].endswith(nn) else ac
-        name = fit(30, f"«{row['need_item']}» {ac2} 파일럿", f"{axis} 1위 {ac} 파일럿")
+        sh = re.sub(r"\s*\([^)]*\)", "", row["need_item"]).strip() or row["need_item"]     # 괄호 풀이를 뺀 짧은 이름
+        name = fit(30, f"«{row['need_item']}» {ac2} 파일럿", f"«{sh}» {ac2} 파일럿", f"{axis} 1위 {ac} 파일럿")
         rep = row["top_keywords"].split(" · ")[0]
         tasks.append((i, name, f"대표 검색어 «{rep}» 외 상위 검색어" if rep else f"{axis} «{row['need_item']}»",
                       f"{nn} 검색량 기준선 대비 · 사내 CS · 리뷰 언급 건수",
@@ -506,7 +507,7 @@ def answer_step(a, it_rows, base_yoy, flips, tot, nb, last_mode):
     risk = ["검색 관심 지표 기준, 구매 · 만족도 미반영"]
     cov = a.coverage or ""
     if not cov or "보류" in cov:
-        risk.append(f"수집 범위 판정 {'보류' if cov else '미기재'}, 긴 꼬리 불편 누락 가능")
+        risk.append(f"수집 범위 판정 {'보류' if cov else '미기재'}, 검색량이 적은 개별 불편 검색어 누락 가능")
     if flips:
         risk.append(f"상한 기준 순위 · 판정 뒤집힘 {len(flips)}개 항목")
     elif base_yoy == "":
@@ -518,7 +519,9 @@ def answer_step(a, it_rows, base_yoy, flips, tot, nb, last_mode):
           "| ID | 실행 과제 | 적용 대상 (Scope) | 측정 지표 (KPI) | 확대 조건 (Scale) | 중단 조건 (Stop) |",
           "|---|---|---|---|---|---|"] + [f"| {' | '.join(t)} |" for t in tasks] + [""]
     pain = top["Pain"] or focus
-    qs = [(fit(32, f"{named(it, noun)}이 **사내 VOC에서도 상위**입니까?", f"이 {noun}이 **사내 VOC에서도 상위**입니까?"),
+    it_s = re.sub(r"\s*\([^)]*\)", "", it).strip() or it
+    qs = [(fit(32, f"{named(it, noun)}이 **사내 VOC에서도 상위**입니까?", f"{named(it_s, noun)}이 **사내 VOC에서도 상위**입니까?",
+               f"이 {noun}이 **사내 VOC에서도 상위**입니까?"),
            "사내 CS · 리뷰 분류 건수와 니즈 항목 순위 대조",
            f"상위인 경우 {tid[ax]} 단계적 확대 · 하위인 경우 {tid[ax]} 현행으로 원복",
            "해당 없음 (사내 CS · 리뷰 데이터)", "니즈 항목 · 대표 검색어 · 순위", "비용 없음")]

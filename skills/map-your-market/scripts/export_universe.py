@@ -61,8 +61,26 @@ def answer_lines(ans):
     L += ["", "본 판단은 검색 관심 지표에 근거한 가설이며, 판매 · 매출 · 광고 성과는 포함하지 않았습니다."]
     return L
 
-def map_answer(S, sub_nb, fallback, seed):
-    """커버리지 리포트 8절(답 · 과제 · 후속 질문). 자사가 없는 스킬이라 대상은 논브랜드 검색량이 가장 큰 세부 카테고리(주목할 지점)다."""
+def nb_trend(rd, trend):
+    """세부 카테고리별 논브랜드 검색어의 3개월 합 {세부 카테고리: [최근 3개월, 전년 같은 3개월, 검색어 수]} — 결측 월이 있는 검색어 · 중복 행 제외"""
+    agg = defaultdict(lambda: [0, 0, 0])
+    for r in rd:
+        if r["dup_of"] or r["brand"]:
+            continue
+        t = trend.get(r["keyword"])
+        if not t or t.get("missing_months_in_window") not in ("", "0"):
+            continue
+        try:
+            c, p = int(float(t["sum_3m_cur"])), int(float(t["sum_3m_prev_year"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        g = agg[r["theme_primary"]]; g[0] += c; g[1] += p; g[2] += 1
+    return dict(agg)
+
+
+def map_answer(S, sub_nb, fallback, seed, trend=None):
+    """커버리지 리포트 8절(답 · 과제 · 후속 질문). 자사가 없는 스킬이라 대상은 논브랜드 검색량이 가장 큰 세부 카테고리(주목할 지점)다.
+    trend = nb_trend() 결과(선택) — 주목 세부 카테고리의 논브랜드 검색이 전년 동기보다 줄고 있으면 후속 질문 1을 «감소가 이어지는가»로 바꾼다."""
     cov = S["coverage"].get("verdict", "판정 없음")
     closed = cov == "도달"
     cov = {"한 라운드 더": "추가 수집 필요", "판정 없음": "미반영"}.get(cov, cov)   # 화면 말(판정 코드는 summary 그대로)
@@ -74,7 +92,7 @@ def map_answer(S, sub_nb, fallback, seed):
     if focus and closed:
         thesis = fit([f"«{focus}» 논브랜드 검색 대응 콘텐츠부터 파일럿합니다.", "논브랜드 검색이 가장 큰 세부 카테고리부터 파일럿합니다."], THESIS_MAX)
     elif focus:
-        thesis = fit([f"수집 범위 미확정으로, «{focus}» 논브랜드 검색부터 검증합니다.", "수집 범위 미확정으로, 논브랜드 검색부터 검증합니다."], THESIS_MAX)
+        thesis = fit([f"논브랜드 검색이 가장 큰 «{focus}»부터 콘텐츠 파일럿으로 검증합니다.", "논브랜드 검색이 가장 큰 세부 유형부터 파일럿으로 검증합니다."], THESIS_MAX)
     else:
         thesis = "논브랜드 검색 공간이 없어, 브랜드 사전 점검부터 진행합니다."
     situation = [f"검색어 {S['rows']:,}개 · 최근 12개월 검색량 하한 {S['volume_lo']:,}건 ~ 상한 {S['volume_hi']:,}건",
@@ -87,32 +105,41 @@ def map_answer(S, sub_nb, fallback, seed):
                           scale="자사 유입이 늘어날 경우 단계적 확대", stop="유입 변화가 없을 경우 현행으로 원복"))
     tasks.append(dict(id=f"A{len(tasks) + 1}", title="브랜드 사전 점검 후 논브랜드 재집계",
                       scope="논브랜드 상위 50개 검색어", kpi="보강 전후 브랜드 수 · 논브랜드 비중",
-                      scale="브랜드 혼입이 없을 경우 진입 여지 판정 확정", stop="혼입이 있을 경우 사전 보강 후 판정 보류"))
+                      scale="브랜드 혼입이 없을 경우 논브랜드 비중 확정 후 단계적 확대", stop="사전 보강 후에도 혼입이 남을 경우 현행으로 원복"))
     if not closed:
-        tasks.append(dict(id=f"A{len(tasks) + 1}", title="확장 수집 후 커버리지 재판정",
-                          scope="마지막 수집 단계의 신규 상위 검색어", kpi="마지막 단계 기여율(하한 · 상한 중 큰 쪽)",
-                          scale="기여율이 임계 아래일 경우 결론 확정", stop="확장 3단계 뒤에도 임계 위일 경우 미도달로 기록"))
+        tasks.append(dict(id=f"A{len(tasks) + 1}", title="확장 수집 후 수집 범위 재판정",
+                          scope="조회 한도에 걸린 수집 단계의 기준 검색어", kpi="마지막 수집 단계의 신규 검색량 비율",
+                          scale="비율이 판정 기준치 아래일 경우 세부 카테고리 비율 확정 후 단계적 확대", stop="추가 수집 3회 뒤에도 기준치 위일 경우 현행으로 원복"))
     risks = ["검색량 기준 근사, 구매 · 판매 미반영", f"커버리지 판정 {cov}, 수집 범위 밖 검색어 미확인"]
     if S.get("no_volume_rows"):
         risks.append(f"검색량 없는 검색어 {S['no_volume_rows']:,}개 (미반영)")
     else:
         risks.append("분류 사전 구성에 따른 민감도")
     tgt = f"«{focus}»" if focus else "논브랜드"
+    jong = bool(fallback) and "가" <= fallback[-1] <= "힣" and (ord(fallback[-1]) - 0xAC00) % 28 > 0
+    excl = f"«{fallback}»{'을' if jong else '를'} 뺀 " if fallback else ""
+    ft = (trend or {}).get(focus) if focus else None
+    down = bool(ft and ft[1] > 0 and ft[0] < ft[1])
+    q1 = (dict(id="Q1", q=fit([f"{tgt} **논브랜드 감소**가 이어집니까?", "**논브랜드 감소**가 이어집니까?"], QUESTION_MAX),
+               how="다음 기준월 월별 검색량을 조회해 같은 전년 동기 3개월 비교를 다시 집계 (크레딧 소요)",
+               branches=f"감소가 이어질 경우 A1 대상을 {excl}세부 카테고리 중 논브랜드 검색이 늘고 있는 가장 큰 곳으로 재설정 · 멈출 경우 A1 유지",
+               skill="spot-trends", **{"pass": f"{tgt} 논브랜드 상위 검색어 · 국가"}) if down else
+          dict(id="Q1", q=fit([f"{tgt} **논브랜드 수요**가 늘고 있습니까?", "**논브랜드 수요**가 늘고 있습니까?"], QUESTION_MAX),
+               how="trend.csv 에서 해당 세부 카테고리 논브랜드 검색어의 전년 동기 대비 증감 확인 (비용 없음)",
+               branches=f"증가할 경우 A1 유지 · 감소할 경우 A1 대상을 {excl}세부 카테고리 중 논브랜드 검색이 늘고 있는 가장 큰 곳으로 재설정",
+               skill="spot-trends", **{"pass": f"{tgt} 논브랜드 상위 검색어 · 국가"}))
     qs = [
-        dict(id="Q1", q=fit([f"{tgt} **논브랜드 수요**가 늘고 있습니까?", "**논브랜드 수요**가 늘고 있습니까?"], QUESTION_MAX),
-             how="trend.csv 에서 해당 세부 카테고리 논브랜드 검색어의 전년 동기 대비 증감 확인 (비용 없음)",
-             branches="증가할 경우 A1 유지 · 감소할 경우 A1 대상을 다음 세부 카테고리로 재설정",
-             skill="spot-trends", **{"pass": f"{tgt} 논브랜드 상위 검색어 · 국가"}),
+        q1,
         dict(id="Q2", q="**논브랜드에 남은 브랜드**는 없습니까?",
-             how="논브랜드 상위 50개 검색어의 앞말 후보 점검 (브랜드 낱말 점검 · 비용 없음)",
-             branches="브랜드가 있을 경우 사전 보강 후 재집계 · 없을 경우 진입 여지 판정 확정",
+             how="논브랜드 상위 50개 검색어에서 브랜드 이름 후보 점검 (비용 없음)",
+             branches="브랜드가 있을 경우 사전 보강 후 재집계 · 없을 경우 논브랜드 비중 확정",
              skill="rank-category-brands", **{"pass": "확정 브랜드 · 제품 라인 목록 · 국가"}),
         dict(id="Q3", q=fit([f"{tgt} 검색은 **어떤 니즈**입니까?", "논브랜드 검색은 **어떤 니즈**입니까?"], QUESTION_MAX),
              how="논브랜드 상위 검색어의 기능 · 속성 · 불편 분류 (크레딧 소요)",
              branches="불편 · 요구가 뚜렷할 경우 A1 콘텐츠 주제로 반영 · 흩어질 경우 A1 범위 축소",
              skill="find-customer-needs", **{"pass": f"«{seed}» · {tgt} 논브랜드 상위 검색어"}),
     ]
-    return dict(thesis=thesis, tag="검색 관심 지표 기반 가설 · 사내 지표 검증", situation=situation,
+    return dict(thesis=thesis, tag="검색 관심 지표 기반 가설 · 사내 지표 검증" + ("" if closed else " · 수집 범위 판정 보류"), situation=situation,
                 action=[f"{t['id']} {t['title']}" for t in tasks], risks=risks, tasks=tasks, questions=qs)
 
 
@@ -213,7 +240,9 @@ def main():
     }
     json.dump(summary, open(os.path.join(U, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     # 리포트 8절 — 핵심 판단 · 경영진 요약 · 실행 과제 · 후속 검증 과제(숫자는 summary 값뿐)
-    ans = answer_lines(map_answer(summary, sub_nb, T.get("fallback_subcategory", ""), T.get("seed", "")))
+    with open(trend_csv, encoding="utf-8-sig") as f:
+        trend_rows = {r["keyword"]: r for r in csv.DictReader(f)}
+    ans = answer_lines(map_answer(summary, sub_nb, T.get("fallback_subcategory", ""), T.get("seed", ""), nb_trend(rd, trend_rows)))
     open(os.path.join(U, "answer.md"), "w", encoding="utf-8").write("\n".join(ans) + "\n")
     print(bu.strip().splitlines()[0] if bu.strip() else "")
     print(f"→ {uni}\n→ {trend_csv}\n→ {os.path.join(U, 'summary.json')}\n→ {os.path.join(U, 'answer.md')} (리포트 8절)")

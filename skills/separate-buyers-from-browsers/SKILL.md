@@ -19,7 +19,7 @@ description: |
   (검색 데이터에는 구매 기록이 없다).
 license: MIT
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 <!-- lm-skill: kind=task; connectors=keyword_info; flags=share; traps=T5,T8 -->
@@ -287,6 +287,8 @@ python3 scripts/buyer_share.py universe.csv --themes intent_themes.json \
 
 예산 배분 비율(«거래 의도에 60%» 같은)을 이 스킬이 정하지 않는다. 비중은 검색량 구성이지
 전환 가능성이 아니다.
+
+**리포트 세 문서**: `scripts/to_report.py <실행 폴더> -o report.json` → `scripts/render_report.py report.json -o report.html`. 분석 리포트 · 전략 브리프 · 부록을 저장본만으로(0크레딧) 그린다. 의도 구분 비중은 행 표(`intent_class_<품목>.csv`)에서 `buyer_share.py`와 같은 규칙으로 다시 계산하고, 숫자는 사실 목록에서만 온다(지표 정의는 `references/metrics.json`). 핵심 판단 · 실행 과제 · 후속 검증 질문은 `buyer_share.py`의 답 단계와 같은 규칙으로 고른다. 예시는 `assets/report.example.json`(선크림 kr 실측).
 
 ## 산출물
 
