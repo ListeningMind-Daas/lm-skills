@@ -3,7 +3,7 @@
 
     python3 scripts/to_report.py <실행 폴더> -o report.json [--category sunscreen-kr] [--queried-at 2026-12-09]
         [--review review.json]          # {"verdict": "PASS", "reviewer": "…", "date": "…", "note": "…"}
-    python3 scripts/render_report.py report.json -o report.html --no-pptx
+    python3 scripts/render_report.py report.json -o report.html
 
 읽는 파일(실행 폴더) — ledger.json(호출마다 endpoint · note · est · cost · returned · out · at) · 경로 응답(원장의 out) ·
 stages.json(단계 사전) · path_plan.csv(있으면 · 보류한 출발 후보) · start_metrics.json(있으면 · 분석 키워드 검색량) · path_budget.txt(있으면 · 예산)

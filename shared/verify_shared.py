@@ -76,6 +76,28 @@ def main():
             drift.append(rel)
             print(f"  ✗ {rel}  (정본 {digest(canon)} ≠ 사본 {digest(c)} · {canon.name})")
 
+    # 함께 실어야 하는 공유 파일 — 렌더러가 import 하는 모듈 · 문서가 가리키는 정의서 양식이 스킬에 없으면 그 경로에서 멈춘다
+    missing = []
+    for sk in sorted(x for x in (root / "skills").glob("*") if x.is_dir()):
+        need = []
+        if (sk / "scripts" / "render_report.py").is_file():
+            need.append(("scripts", "metrics_check.py"))
+        if any("references/metrics-schema.md" in f.read_text(encoding="utf-8", errors="ignore")
+               for f in sk.rglob("*") if f.is_file() and f.suffix in (".md", ".py", ".json")):
+            need.append(("references", "metrics-schema.md"))
+        for sub, name in need:
+            dst = sk / sub / name
+            if dst.is_file():
+                continue
+            if a.fix:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(root / "shared" / sub / name, dst); fixed.append(dst.relative_to(root))
+                print(f"  + {dst.relative_to(root)}  (빠진 공유 파일 실음)")
+            else:
+                missing.append(dst.relative_to(root))
+                print(f"  ✗ {dst.relative_to(root)}  (빠진 공유 파일)")
+    drift += missing
+
     total = sum(len(c) for _, c in targets)
     print(f"\n계약 v{ver} · 공유 자산 {len(targets)}종 · 사본 {total}개")
     if fixed:

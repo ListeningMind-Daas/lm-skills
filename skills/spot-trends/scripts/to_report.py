@@ -3,7 +3,7 @@
 
     python3 scripts/to_report.py <실행 폴더> -o report.json [--category 선크림] [--gl kr] [--queried-at 2026-12-09]
         [--review review.json]          # {"verdict": "PASS", "reviewer": "…", "date": "…", "note": "…"}
-    python3 scripts/render_report.py report.json -o report.html --no-pptx
+    python3 scripts/render_report.py report.json -o report.html
 
 읽는 파일(실행 폴더) — trend_signals_*.csv(주 모드 · _w12 · _inclast 제외) · trend_issue_only_*.csv · issue_meta.json ·
 check_refmonth.txt · ledger.json(호출마다 endpoint · note · est · cost · returned · out · at) · body_*.json(호출 조건)

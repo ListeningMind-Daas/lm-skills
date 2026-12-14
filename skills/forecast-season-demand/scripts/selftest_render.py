@@ -287,7 +287,7 @@ def xlsx_problems(path, r):
     if "호출 로그" in wb and len(wb["호출 로그"]) - 1 != len(calls):
         p.append("엑셀 호출 로그 행 수가 호출 수와 다르다")
     if "비용" in wb:
-        tot = next((row[1] for row in wb["비용"] if row and row[0] == "이번 산출물 소진"), None)
+        tot = next((row[1] for row in wb["비용"] if row and row[0] == "이번 분석 소진"), None)
         if tot != sum(c.get("cost") or 0 for c in calls):
             p.append(f"엑셀 비용 합계 {tot} ≠ 호출 비용 합")
     return p

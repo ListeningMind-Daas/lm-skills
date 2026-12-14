@@ -692,7 +692,7 @@ def cmd_assemble(a):
         {"type": "paragraph", "html": f"분석 범위는 검색어 그룹 {ref_('C_Q')}와 화면 문장 {ref_('C_S')}입니다. "
                                       f"판정 기준값은 피하는 쓰임 {ref_('TH_AVOID')} · 검색량 비중 {ref_('TH_SHARE')} · 화면 문장 {ref_('TH_SCREEN')}입니다 [가정]. "
                                       f"검색어에만 출현 기준은 검색량 {ref_('TH_QONLY')}, 근거 강도 기준은 {ref_('TH_UNITS')}입니다 [가정]. "
-                                      f"경계 의심 적중은 {ref_('C_SUSPECT_N')}이고, 이번 산출물 소진은 {ref_('C_COST')}입니다."},
+                                      f"경계 의심 적중은 {ref_('C_SUSPECT_N')}이고, 이번 분석 소진은 {ref_('C_COST')}입니다."},
         gate.review_table(rv),
         {"type": "details", "summary": "수집 범위 · 연관 검색어 호출별 조회 한도와 반환 수", "blocks": [
             {"type": "table", "caption": "호출별 조회 한도 · 반환 수",

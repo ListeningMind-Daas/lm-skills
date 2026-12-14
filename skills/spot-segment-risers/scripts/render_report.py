@@ -21,7 +21,7 @@ KIND_LABEL = {"summary": "분석 요약", "scope": "데이터 범위", "trend": 
               "structure": "관심 구조", "action": "기회와 실행", "appendix": "근거 부록"}
 SCOPE_FIELDS = ["collected_at", "latest_month", "gl", "selection", "missing", "excluded", "windows"]
 SCOPE_LABEL = {"collected_at": "데이터 조회일", "latest_month": "데이터 기준월", "gl": "국가", "selection": "분석 대상 검색어",
-               "missing": "데이터 공백", "excluded": "제외 대상", "windows": "비교 기간", "dictionary": "분류 사전"}
+               "missing": "데이터 공백", "excluded": "제외 대상", "windows": "분석 기간", "dictionary": "분류 사전"}
 SCOPE_OPTIONAL = ["dictionary"]                       # 있으면 데이터 범위에 줄을 더한다(회사 사전 · client_dict.py stamp)
 # 다음 질문의 «이어 쓸 스킬» — 공개 키트의 분석 스킬 이름(계약 §5 v1.5). 모르는 이름은 경고만 한다
 KIT_SKILLS = ("benchmark-competitors", "compare-markets-across-countries", "decode-search-intent", "discover-sub-markets",
@@ -1076,12 +1076,24 @@ def tasks_html(b, facts, acts):
     return f'<div class="tasks">{"".join(out)}</div>'
 
 
+def ex_line(b) -> str:
+    """메시지의 대표 검색어(examples) 한 줄 — 없으면 빈 문자열. 화면 · PPT 가 같은 줄을 쓴다."""
+    xs = [str(x) for x in (b.get("examples") or []) if str(x).strip()][:3]
+    return ("대표 검색어 " + " · ".join(f"«{x}»" for x in xs)) if xs else ""
+
+
+def ex_p(b) -> str:
+    ex = ex_line(b)
+    return f'<p class="note msg-ex">{esc(ex)}</p>' if ex else ""
+
+
 def message_html(b, facts):
+    ex = ex_p(b)
     pts = "".join(f"<li>{sub_facts(x, facts)}</li>" for x in b.get("points") or [])
     ch = chart_html(b["chart"], facts) if b.get("chart") else ""
     st = (f'<div class="conf">근거 강도 <b>{esc(b["strength"])}</b>{" · " + sub_facts(esc(b.get("note")), facts) if b.get("note") else ""}</div>'
           if b.get("strength") else "")
-    return (f'<article class="msg" id="{esc(b.get("id"))}"><h3>{sub_facts(esc(b.get("head")), facts)}</h3><ul>{pts}</ul>{ch}'
+    return (f'<article class="msg" id="{esc(b.get("id"))}"><h3>{sub_facts(esc(b.get("head")), facts)}</h3>{ex}<ul>{pts}</ul>{ch}'
             f'<p class="sowhat"><b>전략적 함의</b> {sub_facts(b.get("so_what"), facts)}</p>{st}</article>')
 
 
@@ -1312,18 +1324,31 @@ def _calls_sub(pv) -> str:
     return f"데이터 조회 이력{span} 및 크레딧 정산"
 
 
+CALL_STATUS = {"ok": "정상", "error": "오류", "partial": "일부", "skipped": "건너뜀"}
+
+
+def call_val(cl, k, blank="없음"):
+    """호출 기록 칸 — 상태는 한국어로, 응답에 데이터 마지막 달이 없으면 그렇게 적는다(빈칸이 «데이터 없음»으로 읽히지 않게)."""
+    v = cl.get(k)
+    if k == "status" and v is not None:
+        return CALL_STATUS.get(str(v), v)
+    if k == "data_through" and v is None:
+        return "응답에 표시 없음"
+    return v if v is not None else blank
+
+
 def provenance_html(pv, gl=None):
     calls = pv.get("calls") or []
     cs = cost_summary(pv)
     unit = esc(cs["unit"])
     seq = "".join(
-        f'<li id="call-{esc(cl.get("id"))}"><b>{esc(cl.get("id"))}</b> · {esc(cl.get("step") or "단계 없음")} · {esc(tool_label(cl.get("tool")))} · '
+        f'<li id="call-{esc(cl.get("id"))}"><b>{esc(cl.get("id"))}</b> · {esc(cl.get("step") or "단계 없음")} · {"" if tool_label(cl.get("tool")) == cl.get("step") else esc(tool_label(cl.get("tool"))) + " · "}'
         f'{esc(screen_words(cl.get("purpose") or cl.get("params"), gl))}'
         f'<span class="note"> → 반환 {fmt(cl.get("returned"))} · {fmt(cl.get("cost"))} {unit}'
         f'{" · 재사용: " + esc(cl.get("reused_from")) if cl.get("reused_from") else ""}</span></li>' for cl in calls)
     head = "".join(f'<th scope="col"{" class=num" if k in ("returned", "cost") else ""}>{lab}</th>' for k, lab in SCREEN_CALL_COLS)
     cell = lambda cl, k: (tool_label(cl.get(k)) if k == "tool" else screen_words(cl.get(k), gl) if k == "params" and cl.get(k) is not None
-                          else (cl.get(k) if cl.get(k) is not None else "없음"))
+                          else call_val(cl, k))
     rows = "".join("<tr>" + "".join(
         f'<td{" class=num" if k in ("returned", "cost") else ""}>{fmt(cl.get(k)) if k in ("returned", "cost") else esc(cell(cl, k))}</td>'
         for k, _ in SCREEN_CALL_COLS) + "</tr>" for cl in calls)
@@ -1337,7 +1362,7 @@ def provenance_html(pv, gl=None):
         return (f'<div class="tbl"><table><caption>{title}</caption><thead><tr><th scope="col"></th><th scope="col" class="num">호출</th>'
                 f'<th scope="col" class="num">비용({unit})</th><th scope="col" class="num">비중</th></tr></thead><tbody>{tr}</tbody></table></div>')
     est = cs["estimate"]
-    kv = [("이번 산출물 소진", f'{fmt(cs["total"])} {unit} · 호출 {cs["calls"]}건의 비용 합(응답에 적힌 호출별 비용)'),
+    kv = [("이번 분석 소진", f'{fmt(cs["total"])} {unit} · 호출 {cs["calls"]}건의 비용 합(응답에 적힌 호출별 비용)'),
           ("재사용 호출", f'{cs["reused"]}건 (비용 0)'),
           ("견적 대비", f'견적 {fmt(est)} {unit} · 차이 {"+" if cs["total"] - est > 0 else ""}{fmt(cs["total"] - est)} {unit}' if isinstance(est, (int, float)) else "견적 미반영"),
           ("월간 누적", f'{fmt(cs["monthly_used"])} {unit} · 이번 달 계정 전체 사용량(잔여량 아님)' if cs["monthly_used"] is not None else "미반영")]
@@ -1513,7 +1538,7 @@ def render_dashboard(r, facts, meta, secs, acts, title) -> str:
 {kpis_html(r, facts)}<p class="lede">{sub_facts(r.get("lede_html"), facts)}</p>
 <nav class="tabs" aria-label="섹션">{"".join(tabs)}</nav></header>
 {"".join(body)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v{CONTRACT_VERSION}</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))}</footer>
 </div><script>{JS}</script></body></html>"""
 
 
@@ -1585,7 +1610,7 @@ def render_consulting_total(r, facts, meta, secs, acts, title, theme) -> str:
         pts = "".join(f"<li>{sub_facts(x, facts)}</li>" for x in b.get("points") or [])
         ch = chart_html(b["chart"], facts) if b.get("chart") else ""
         der = f'근거 강도 {esc(b["strength"])}{" · " + sub_facts(esc(b.get("note")), facts) if b.get("note") else ""}' if b.get("strength") else ""
-        body = (f'<ul class="pts">{pts}</ul>{ch}<div class="ti-plain sowhat"><strong>전략적 함의</strong> {sub_facts(b.get("so_what"), facts)}</div>')
+        body = (f'{ex_p(b)}<ul class="pts">{pts}</ul>{ch}<div class="ti-plain sowhat"><strong>전략적 함의</strong> {sub_facts(b.get("so_what"), facts)}</div>')
         mods.append(tot_mod(num(), sub_facts(esc(b.get("head")), facts), der, body, mid=esc(b.get("id"))))
     if take["implication"]:
         mods.append(tot_mod("의미", "이 한 장이 뜻하는 것", "", "".join(f'<div class="ti-plain">{implication_html(b, facts).replace("<b>의미</b> ", "", 1)}</div>' for b in take["implication"]), flat=True))
@@ -1616,6 +1641,8 @@ def render_consulting_total(r, facts, meta, secs, acts, title, theme) -> str:
 
 
 DOWNLOADS = {"xlsx": None, "pptx": None}            # main 이 렌더 전에 채운다 — 같은 폴더의 파일 이름(버튼이 가리킨다)
+VIEWS_ONLY = False                                    # --views-only: 보기 탭(엑셀 · PPT 한 장)은 그리고 파일 · 받기 버튼은 싣지 않는다(공개 예시 · 2026-12-14)
+NO_FILE_NOTE = "예시 화면에는 파일을 싣지 않았습니다. 스킬을 실행하면 같은 파일이 함께 나옵니다."
 
 DOCS_CSS = r"""
 /* 세 문서(리스닝마인드 분석 리포트 · 전략 브리프 · 부록) — 회색 바탕 · 코랄(카드 이미지와 같은 #ff5b60 · 2026-12-13 사용자)은 답 선과 강조 한 곳에만 */
@@ -1797,18 +1824,20 @@ def xlsx_view_html(r, fname) -> str:
         body = "".join("<tr>" + "".join(f'<td{" class=n" if isinstance(v, (int, float)) and not isinstance(v, bool) else ""}>{cell(v)}</td>' for v in row) + "</tr>"
                        for row in rows[hdr:hdr + XV_ROWS])
         more = len(rows) - hdr - XV_ROWS
-        note = f'<p class="note">앞 {XV_ROWS}행만 보입니다 · 나머지 {more:,}행은 받은 파일에 있습니다</p>' if more > 0 else f'<p class="note">{max(len(rows) - hdr, 0):,}행</p>'
+        note = f'<p class="note">앞 {XV_ROWS}행만 보입니다 · 나머지 {more:,}행은 {"받은 파일" if fname else "스킬을 실행하면 나오는 엑셀 파일"}에 있습니다</p>' if more > 0 else f'<p class="note">{max(len(rows) - hdr, 0):,}행</p>'
         panes.append(f'<div class="xv-pane" id="{pid}"{"" if k == 0 else " hidden"}><div class="xv-tbl"><table><thead>{head}</thead><tbody>{body}</tbody></table></div>{note}</div>')
     return (f'<section class="d3-sheet first"><header class="d3-h xv-h"><div><span>엑셀 데이터 보기</span><strong>시트 {len(sheets)}개</strong>'
             f'<p>리포트의 숫자 · 표 · 그림 데이터 · 호출 기록을 같은 입력에서 옮겼습니다.</p></div>'
-            f'<a class="dl" href="{esc(fname)}" download>엑셀 받기</a></header><div class="xv-tabs" role="tablist">{"".join(tabs)}</div>{"".join(panes)}</section>')
+            + (f'<a class="dl" href="{esc(fname)}" download>엑셀 받기</a>' if fname else f'<span class="note">{NO_FILE_NOTE}</span>') + '</header>'
+            f'<div class="xv-tabs" role="tablist">{"".join(tabs)}</div>{"".join(panes)}</section>')
 
 
 def pptx_view_html(r, fname) -> str:
     """PPT 한 장 보기 — 받을 파일과 같은 도형을 SVG 로 그린 미리 보기. 글꼴은 보는 기기에 따라 조금 다를 수 있다."""
     return (f'<section class="d3-sheet first"><header class="d3-h xv-h"><div><span>PPT 한 장 보기</span><strong>16:9 한 장</strong>'
-            f'<p>받은 파일의 도형(막대 · 선 · 상자)은 PowerPoint 에서 고칠 수 있습니다. 글꼴은 여는 기기에 따라 조금 다를 수 있습니다.</p></div>'
-            f'<a class="dl" href="{esc(fname)}" download>PPT 받기</a></header><div class="slide-frame">{slide_svg(r)}</div></section>')
+            f'<p>{"받은 파일" if fname else "스킬을 실행하면 나오는 PPT 파일"}의 도형(막대 · 선 · 상자)은 PowerPoint 에서 고칠 수 있습니다. 글꼴은 여는 기기에 따라 조금 다를 수 있습니다.</p></div>'
+            + (f'<a class="dl" href="{esc(fname)}" download>PPT 받기</a>' if fname else f'<span class="note">{NO_FILE_NOTE}</span>') + '</header>'
+            f'<div class="slide-frame">{slide_svg(r)}</div></section>')
 
 
 def render_consulting_docs(r, facts, meta, secs, acts, title, theme) -> str:
@@ -1896,7 +1925,7 @@ def render_consulting_docs(r, facts, meta, secs, acts, title, theme) -> str:
         ch = chart_html(b["chart"], facts) if b.get("chart") else ""
         der = f'근거 강도 {esc(b["strength"])}{" · " + sub_facts(esc(b.get("note")), facts) if b.get("note") else ""}' if b.get("strength") else ""
         mods.append(tot_mod(f"{k:02d}", sub_facts(esc(b.get("head")), facts), der,
-                            f'<ul class="pts">{pts}</ul>{ch}<div class="ti-plain sowhat"><strong>전략적 함의</strong> {sub_facts(b.get("so_what"), facts)}</div>',
+                            f'{ex_p(b)}<ul class="pts">{pts}</ul>{ch}<div class="ti-plain sowhat"><strong>전략적 함의</strong> {sub_facts(b.get("so_what"), facts)}</div>',
                             flat=True, mid=esc(b.get("id"))))
     if mods:
         rep.append(("r3", "03. 핵심 인사이트", _sheet("r3", "03 · 핵심 인사이트", f"핵심 인사이트 {len(mods)}가지", "".join(mods))))
@@ -1922,7 +1951,7 @@ def render_consulting_docs(r, facts, meta, secs, acts, title, theme) -> str:
     for k, b in enumerate(take["message"], 1):
         der = f'근거 강도 {esc(b["strength"])}{" · " + sub_facts(esc(b.get("note")), facts) if b.get("note") else ""}' if b.get("strength") else ""
         cards.append(f'<article class="d3-card"><div class="hd"><span class="d3-no">INSIGHT {k:02d}</span><div><h4>{sub_facts(esc(b.get("head")), facts)}</h4>'
-                     f'{f"<div class=der>{der}</div>" if der else ""}</div></div><ul>{"".join(f"<li>{sub_facts(x, facts)}</li>" for x in b.get("points") or [])}</ul>'
+                     f'{f"<div class=der>{der}</div>" if der else ""}</div></div>{ex_p(b)}<ul>{"".join(f"<li>{sub_facts(x, facts)}</li>" for x in b.get("points") or [])}</ul>'
                      f'<div class="ti-plain sowhat"><strong>전략적 함의</strong> {sub_facts(b.get("so_what"), facts)}</div></article>')
     th_pts = "".join(f"<li>{x}</li>" for x in th_pts)
     thesis = (f'<div class="d3-thesis"><div class="lb">전략적 핵심 판단 (Strategic Thesis){f"<span class=tg>{tag}</span>" if tag else ""}</div>'
@@ -1988,11 +2017,11 @@ def render_consulting_docs(r, facts, meta, secs, acts, title, theme) -> str:
     ref = (r.get("scope") or {}).get("latest_month") or ""
     docs = [("report", "리스닝마인드 분석 리포트", rep), ("brief", "전략 브리프", brief), ("appx", "부록 데이터", ap)]
     views = []                                            # 받기 전에 보는 탭 — 엑셀 시트 · PPT 한 장. 같은 입력에서 그린다
-    if DOWNLOADS.get("xlsx"):
-        views.append(("xlsx-view", "엑셀 데이터 보기", xlsx_view_html(r, DOWNLOADS["xlsx"])))
-    if DOWNLOADS.get("pptx"):
+    if DOWNLOADS.get("xlsx") or VIEWS_ONLY:
+        views.append(("xlsx-view", "엑셀 데이터 보기", xlsx_view_html(r, DOWNLOADS.get("xlsx"))))
+    if DOWNLOADS.get("pptx") or VIEWS_ONLY:
         try:
-            views.append(("pptx-view", "PPT 한 장 보기", pptx_view_html(r, DOWNLOADS["pptx"])))
+            views.append(("pptx-view", "PPT 한 장 보기", pptx_view_html(r, DOWNLOADS.get("pptx"))))
         except Exception:                                 # noqa: BLE001 — 미리 보기가 안 돼도 렌더는 멈추지 않는다
             pass
     dl = "".join(f'<a class="tab vw" href="#{k_}" data-doc="{k_}">{lab}</a>' for k_, lab, _ in views)
@@ -2010,7 +2039,7 @@ def render_consulting_docs(r, facts, meta, secs, acts, title, theme) -> str:
                  f'<div class="ft">기준월<b>{esc(ref) or "없음"}</b>{esc(gl_label(gl)) if gl else ""}</div></nav><main class="d3-sheets">{"".join(h for *_, h in ss)}</main></div>')
     return f"""<!doctype html><html lang="ko" class="tot"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>{CSS}</style><style>{theme}</style><style>{THEME_BRIDGE}</style><style>{DOCS_CSS}</style></head><body class="view-mode-docs">
-{bar}{body}{"".join(f'<div class="d3-doc d3-view" id="{k_}"><main class="d3-sheets">{h_}</main></div>' for k_, _, h_ in views)}<p class="ti-foot">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v{CONTRACT_VERSION}</p>
+{bar}{body}{"".join(f'<div class="d3-doc d3-view" id="{k_}"><main class="d3-sheets">{h_}</main></div>' for k_, _, h_ in views)}<p class="ti-foot">{esc(meta.get("skill"))} {esc(meta.get("version"))}</p>
 <script>{DOCS_JS}</script><script>{JS}</script></body></html>"""
 
 
@@ -2060,7 +2089,7 @@ def render_consulting(r, facts, meta, secs, acts, title) -> str:
 <section class="two"><div class="box">{risk}</div><div class="box">{nxt}</div></section>
 <h2 class="bk">근거 자료</h2>
 {"".join(back)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v{CONTRACT_VERSION}</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))}</footer>
 </div><script>{JS}</script></body></html>"""
 
 
@@ -2099,7 +2128,7 @@ def render(r: dict) -> str:
 <h1>{title}</h1><p class="boundary" role="note">{sub_facts(esc(r.get("boundary")), facts)}</p><p class="basis-line" role="note">{basis_line(r)}</p>
 {kpis_html(r, facts)}<p class="lede">{sub_facts(r.get("lede_html"), facts)}</p></header>
 {"".join(body)}
-<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))} · 렌더링 계약 v{CONTRACT_VERSION}</footer>
+<footer class="note">{esc(meta.get("skill"))} {esc(meta.get("version"))}</footer>
 </main></div><script>{JS}</script></body></html>"""
 
 
@@ -2387,12 +2416,12 @@ def workbook_sheets(r: dict) -> list:
                 charts.append((b, w))
     win = sc.get("windows") or {}
     guide = [["항목", "내용"], ["제목", plain(meta.get("title"))], ["부제", plain(screen_words(meta.get("subtitle"), gl))],
-             ["스킬", f'{meta.get("skill") or ""} {meta.get("version") or ""}'.strip()], ["경계", plain(r.get("boundary"), facts)],
+             ["스킬", f'{meta.get("skill") or ""} {meta.get("version") or ""}'.strip()], ["분석 범위", plain(r.get("boundary"), facts)],
              ["조회일", sc.get("collected_at")], ["데이터 마지막 달", sc.get("latest_month")], ["국가", gl_label(gl) if gl else None],
-             ["고른 기준", plain(screen_words(sc.get("selection"), gl))], ["빠진 것", plain(sc.get("missing"))], ["뺀 것", plain(sc.get("excluded"))]]
-    guide += [[f"비교 창 · {k}", v] for k, v in win.items()]
+             [SCOPE_LABEL["selection"], plain(screen_words(sc.get("selection"), gl))], [SCOPE_LABEL["missing"], plain(sc.get("missing"))], [SCOPE_LABEL["excluded"], plain(sc.get("excluded"))]]
+    guide += [[f"분석 기간 · {k}", v] for k, v in win.items()]
     guide += [[], ["분석 전제 (Assumptions)", "사내 기준 보강 시 결과가 달라질 수 있습니다"]] + [[f"{k} · {st}", tx] for k, st, tx in basis_rows(r)]
-    guide += [[], ["이 파일", "리포트(HTML)와 같은 입력에서 만든 근거 자료입니다. 값은 숫자 그대로 두고 단위는 머리글에 적었습니다."],
+    guide += [[], ["파일 설명", "리포트(HTML)와 같은 입력에서 만든 근거 자료입니다. 값은 숫자 그대로 두고 단위는 머리글에 적었습니다."],
               ["시트", "사실 목록 · 지표와 계산식 · 표마다 한 장 · 그림마다 데이터 한 장 · 호출 로그 · 비용"]]
     sheets = [("읽는 법", guide, 1)]
     frows = [["ID", "값", "단위", "화면 표기"] + (["지표", "구분"] if by else []) + ["라벨", "계산", "출처"]]
@@ -2424,12 +2453,12 @@ def workbook_sheets(r: dict) -> list:
         sheets.append((f"그림 {n} {plain((b.get('meta') or {}).get('title') or '')}"[:31], top + _chart_rows(b), len(top) + 1))
     ccols = SCREEN_CALL_COLS + [("purpose", "목적"), ("reused_from", "재사용")]
     crow = lambda cl: [tool_label(cl.get(k)) if k == "tool" else screen_words(cl.get(k), gl) if k == "params" and cl.get(k) is not None
-                       else cl.get(k) for k, _ in ccols]
+                       else call_val(cl, k, blank=None) for k, _ in ccols]
     sheets.append(("호출 로그", [[lab for _, lab in ccols]] + [crow(cl) for cl in pv.get("calls") or []], 1))
     cs = cost_summary(pv)
     unit = cs["unit"]
-    cost = [["항목", "값", "설명"], ["이번 산출물 소진", cs["total"], f"{unit} · 호출 {cs['calls']}건의 비용 합"], ["재사용 호출", cs["reused"], "건 (비용 0)"],
-            ["견적", cs["estimate"], unit], ["월간 누적", cs["monthly_used"], f"{unit} · 이번 달 계정 전체 사용량(잔여량 아님)"], [],
+    cost = [["항목", "값", "설명"], ["이번 분석 소진", cs["total"], f"{unit} · 호출 {cs['calls']}건의 비용 합"], ["재사용 호출", cs["reused"], "건 (비용 0)"],
+            ["견적", cs["estimate"] if cs["estimate"] is not None else "미반영", unit], ["월간 누적", cs["monthly_used"] if cs["monthly_used"] is not None else "미반영", f"{unit} · 이번 달 계정 전체 사용량(잔여량 아님)"], [],
             ["도구", "호출", f"비용({unit})"]]
     tools = {}
     for k, v in cs["by_tool"].items():
@@ -2878,7 +2907,51 @@ def _ppt_flow(sl, d, x, y, w, h):
     return True
 
 
-PPT_DRAW = {"bar": _ppt_bar, "line": _ppt_line, "scatter": _ppt_scatter, "heatmap": _ppt_heat, "flow": _ppt_flow}
+def _ppt_radar(sl, d, x, y, w, h):
+    """레이더 — 화면(svg_radar)과 같은 규칙: 첫 계열 최댓값이 바깥 고리 · 첫 계열이 0 인 축은 «검색 신호 없음»으로 적고 다각형에서 뺀다.
+    고리 · 축 · 다각형 변은 연결선, 점은 원으로 그려 PowerPoint 에서 고칠 수 있다."""
+    axes, ser = list(d.get("axes") or []), [s for s in d.get("series") or [] if s.get("values")][:2]
+    if len(axes) < 3 or not ser:
+        return False
+    n, base, unit = len(axes), ser[0]["values"], d.get("value_unit") or ""
+    mx = max([v or 0 for s in ser for v in s["values"]]) or 1
+    LG = 0.3                                              # 아래 범례 줄
+    R = min(w * 0.30, (h - LG) * 0.36)
+    cx, cy = x + w / 2, y + (h - LG) / 2
+    pt = lambda i, v: (cx + R * (v or 0) / mx * math.sin(2 * math.pi * i / n), cy - R * (v or 0) / mx * math.cos(2 * math.pi * i / n))
+    for g in (0.25, 0.5, 0.75, 1):
+        for i in range(n):
+            (x1, y1), (x2, y2) = pt(i, mx * g), pt((i + 1) % n, mx * g)
+            sl.line(x1, y1, x2, y2, color=PPT_LINE if g == 1 else "E3E1E7", lw=0.5, name="고리")
+    for i in range(n):
+        x2, y2 = pt(i, mx)
+        sl.line(cx, cy, x2, y2, color=PPT_LINE if base[i] else "E3E1E7", lw=0.5, name="축")
+    for k, s in enumerate(ser):
+        col = PPT_FOCUS if k == 0 else PPT_BODY
+        ps = [pt(i, v) for i, v in enumerate(s["values"]) if base[i]]
+        for j in range(len(ps)):
+            (x1, y1), (x2, y2) = ps[j], ps[(j + 1) % len(ps)]
+            sl.line(x1, y1, x2, y2, color=col, lw=1.75 if k == 0 else 1.25, dash=None if k == 0 else "dash", name=f"{s.get('name') or '계열'} 변")
+        for i, v in enumerate(s["values"]):
+            if v:
+                px, py = pt(i, v)
+                sl.box(px - 0.04, py - 0.04, 0.08, 0.08, fill=col, geom="ellipse", name="점")
+    for i, a in enumerate(axes):
+        px, py = pt(i, mx * 1.2)
+        al = "ctr" if abs(px - cx) < 0.1 else ("l" if px > cx else "r")
+        bx = px - 0.8 if al == "ctr" else (px if al == "l" else px - 1.6)
+        sub = f"{fmt(base[i])}{unit}" if base[i] else "검색 신호 없음"
+        c = PPT_INK if base[i] else PPT_MUTE
+        sl.text(bx, py - 0.2, 1.6, 0.4, [(_short(a, 14), 9, bool(base[i]), c), (sub, 8, False, PPT_MUTE)], align=al, anchor="ctr", name="축 이름")
+    for k, s in enumerate(ser):
+        lx = x + w / 2 - 1.9 + k * 2.0
+        sl.line(lx, y + h - LG / 2, lx + 0.35, y + h - LG / 2, color=PPT_FOCUS if k == 0 else PPT_BODY, lw=1.75 if k == 0 else 1.25,
+                dash=None if k == 0 else "dash", name="범례")
+        sl.text(lx + 0.42, y + h - LG, 1.5, LG, [(_short(s.get("name"), 16), 8.5, False, PPT_BODY)], anchor="ctr", name="범례 글")
+    return True
+
+
+PPT_DRAW = {"bar": _ppt_bar, "line": _ppt_line, "scatter": _ppt_scatter, "heatmap": _ppt_heat, "flow": _ppt_flow, "radar": _ppt_radar}
 
 
 def slide_parts(r: dict) -> dict:
@@ -2895,7 +2968,7 @@ def slide_parts(r: dict) -> dict:
         chart = next((b["chart"] for b in summ if b.get("type") == "message" and isinstance(b.get("chart"), dict) and b["chart"].get("chart") in PPT_DRAW), None)
     if chart is None:
         chart = next((b for s in r.get("sections") or [] for b, _ in _walk_blocks(s.get("blocks"), "") if b.get("type") == "chart" and b.get("chart") in PPT_DRAW), None)
-    msgs = [plain(b.get("head"), facts) for b in summ if b.get("type") == "message"][:3]
+    msgs = [(plain(b.get("head"), facts), ex_line(b)) for b in summ if b.get("type") == "message"][:3]
     tasks = [it for b in summ if b.get("type") == "tasks" for it in b.get("items") or []]
     qs = [q for b in summ if b.get("type") == "next" for q in b.get("questions") or []]
     if tasks and not meta.get("no_tasks"):
@@ -2909,7 +2982,7 @@ def slide_parts(r: dict) -> dict:
             "slide_title": plain(meta.get("slide_title"), facts),
             "thesis": plain(((r.get("thesis") or {}).get("text") if isinstance(r.get("thesis"), dict) else r.get("thesis")) or "", facts),
             "answer": plain(r.get("lede_html"), facts), "chart": chart, "msgs": msgs, "first": first,
-            "basis": html.unescape(basis_line(r)), "cost": f'이번 산출물 {cs["total"]:,} {cs["unit"]}', "skill": f'{meta.get("skill") or ""} {meta.get("version") or ""}'.strip()}
+            "basis": html.unescape(basis_line(r)), "cost": f'이번 분석 소진 {cs["total"]:,} {cs["unit"]}', "skill": f'{meta.get("skill") or ""} {meta.get("version") or ""}'.strip()}
 
 
 def slide_xml(r: dict) -> str:
@@ -2947,10 +3020,14 @@ def draw_slide(r: dict):
     rx = 8.95
     sl.text(rx, 2.25, 3.9, 0.3, [("주요 발견", 12, True, PPT_INK)])
     yy = 2.62
-    for k, t in enumerate(sp["msgs"], 1):
+    for k, (t, ex) in enumerate(sp["msgs"], 1):
         hh = 0.42 if len(t) <= 34 else 0.62 if len(t) <= 60 else 0.82
         sl.text(rx, yy, 3.9, hh, [[(f"{k}  ", 10.5, True, PPT_FOCUS if k == 1 else PPT_MUTE), (t, 10.5, False, PPT_INK)]])
-        yy += hh + 0.1
+        yy += hh
+        if ex:                                            # 대표 검색어 — 발견이 무엇을 가리키는지 검색어로 보인다
+            sl.text(rx + 0.25, yy - 0.04, 3.65, 0.26, [(_short(ex, 46), 8.5, False, PPT_MUTE)], name="대표 검색어")
+            yy += 0.24
+        yy += 0.1
     if sp["first"]:
         yy = max(yy + 0.1, 4.6)
         sl.line(rx, yy, rx + 3.9, yy, color="E3E1E7")
@@ -3058,6 +3135,7 @@ def main():
     ap.add_argument("--no-metrics", action="store_true", help="지표 정의서를 붙이지 않는다")
     ap.add_argument("--no-xlsx", action="store_true", help="근거 자료 엑셀(<이름>.xlsx)을 쓰지 않는다")
     ap.add_argument("--no-pptx", action="store_true", help="PPT 한 장(<이름>.pptx)을 쓰지 않는다")
+    ap.add_argument("--views-only", action="store_true", help="엑셀 · PPT 파일은 쓰지 않고 보기 탭만 그린다(공개 예시용 · --no-xlsx --no-pptx 와 함께)")
     a = ap.parse_args()
     if a.schema:
         print(SCHEMA); return 0
@@ -3089,6 +3167,8 @@ def main():
     page = None
     out = pathlib.Path(a.out) if a.out else pathlib.Path(a.report).with_suffix(".html")
     deck = None
+    global VIEWS_ONLY
+    VIEWS_ONLY = bool(a.views_only)
     if not c.errors and not a.check:
         DOWNLOADS["xlsx"] = None if a.no_xlsx else out.with_suffix(".xlsx").name
         if not a.no_pptx:                                 # 한 장을 만들지 못해도 렌더는 멈추지 않는다 — 버튼만 빼고 알린다
