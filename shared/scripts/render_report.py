@@ -1106,13 +1106,13 @@ def implication_html(b, facts):
 SKILL_CATALOG = "https://lm-skill-catalog.vercel.app/skills/"   # 연계 스킬 링크 — 공개 스킬 라이브러리의 스킬 페이지
 SKILL_TITLES = {                                      # 스킬 라이브러리의 스킬 이름(한국어). 라이브러리에 없는 스킬은 링크 없이 이름만
     "benchmark-competitors": "경쟁 브랜드 월간 벤치마크", "compare-markets-across-countries": "나라별 시장 비교하기",
-    "decode-search-intent": "검색하는 이유 해독하기", "discover-sub-markets": "주변 하위 시장 찾기",
-    "find-customer-needs": "고객 불편 · 니즈 찾기", "find-journey-leaks": "검색 여정이 경쟁 브랜드로 이탈하는 지점 찾기",
-    "find-taste-words": "문구에 쓸 취향 낱말 찾기", "forecast-season-demand": "시즌 수요와 준비 시점 가늠하기",
-    "map-entry-situations": "카테고리에 들어오는 상황 지도 그리기", "map-your-market": "카테고리 검색어 지도 그리기",
-    "rank-category-brands": "분야별 브랜드 검색 순위 보기", "read-search-context": "검색 맥락 읽기",
-    "separate-buyers-from-browsers": "살 사람과 둘러보는 사람 나누기", "spot-segment-risers": "떠오르는 고객층 세그먼트 찾기",
-    "spot-trends": "초기 트렌드 신호 잡기", "trace-search-journey": "검색 앞뒤 여정 따라가기",
+    "decode-search-intent": "검색 의도 분석하기", "discover-sub-markets": "제품 유형별 세그먼트 발굴하기",
+    "find-customer-needs": "고객 불편 · 니즈 찾기", "find-journey-leaks": "경쟁 브랜드로의 이탈 지점 찾기",
+    "find-taste-words": "카피용 감성 키워드 찾기", "forecast-season-demand": "시즌 수요 · 준비 시점 분석하기",
+    "map-entry-situations": "카테고리 진입점(CEP) 찾기", "map-your-market": "카테고리 키워드 맵 만들기",
+    "rank-category-brands": "카테고리별 브랜드 검색 순위", "read-search-context": "SERP로 검색 맥락 분석하기",
+    "separate-buyers-from-browsers": "구매 의도별 키워드 분류하기", "spot-segment-risers": "고객층별 성장 세그먼트 찾기",
+    "spot-trends": "성장 트렌드 키워드 찾기", "trace-search-journey": "검색 전후 경로 분석하기",
     "track-search-share": "브랜드 검색 점유율 추적하기", "validate-product-ideas": "상품 아이디어 수요 검증하기",
 }
 SKILL_UNLISTED = {"search-intent-shift": "검색 목적 이동 읽기", "draft-search-campaigns": "검색 캠페인 초안 만들기"}

@@ -24,7 +24,7 @@ metadata:
 
 <!-- lm-skill: kind=task; connectors=intent_finder,keyword_info; flags=expand,share; traps=T5,T7,T8 -->
 
-# Decode Search Intent — 검색하는 이유 해독하기
+# Decode Search Intent — 검색 의도 분석하기
 
 > **핵심 원칙**: 검색어 하나에는 층이 있다 — 불편(니즈) → 원하는 결과(목표) → 해결책 유형 →
 > 구체 제품 → 브랜드. 그런데 `intent_finder`는 **볼륨 순으로 잘라서** 돌려주므로, 그대로 세면
