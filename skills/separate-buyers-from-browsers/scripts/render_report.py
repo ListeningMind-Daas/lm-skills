@@ -1105,7 +1105,7 @@ def implication_html(b, facts):
 
 SKILL_CATALOG = "https://lm-skill-catalog.vercel.app/skills/"   # 연계 스킬 링크 — 공개 스킬 라이브러리의 스킬 페이지
 SKILL_TITLES = {                                      # 스킬 라이브러리의 스킬 이름(한국어). 라이브러리에 없는 스킬은 링크 없이 이름만
-    "benchmark-competitors": "경쟁 브랜드 월간 벤치마크", "compare-markets-across-countries": "나라별 시장 비교하기",
+    "benchmark-competitors": "경쟁 브랜드 월간 벤치마크", "compare-markets-across-countries": "국가별 시장 비교하기",
     "decode-search-intent": "검색 의도 분석하기", "discover-sub-markets": "제품 유형별 세그먼트 발굴하기",
     "find-customer-needs": "고객 불편 · 니즈 찾기", "find-journey-leaks": "경쟁 브랜드로의 이탈 지점 찾기",
     "find-taste-words": "카피용 감성 키워드 찾기", "forecast-season-demand": "시즌 수요 · 준비 시점 분석하기",
